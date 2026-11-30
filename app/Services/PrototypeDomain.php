@@ -713,8 +713,8 @@ class PrototypeDomain
         $v['evidence'] = $old['evidence'] ?? '';
         unset($v['approvedWithProject']);
         unset($v['_payeeReady']);
-        unset($v['financialFlow'], $v['payeeVersion'], $v['masterMandor']);
-        foreach (['financialFlow', 'payeeVersion', 'masterMandor'] as $field) {
+        unset($v['financialFlow'], $v['payeeVersion'], $v['masterMandor'], $v['legacyMandorLink']);
+        foreach (['financialFlow', 'payeeVersion', 'masterMandor', 'legacyMandorLink'] as $field) {
             if (isset($old[$field])) {
                 $v[$field] = $old[$field];
             }

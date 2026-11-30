@@ -1,5 +1,9 @@
 # Catatan perubahan it's Area 3
 
+## 30 November 2026 — Master Mandor pada SPK dari BA KH lama Sah
+
+Hilangkan kebuntuan staleMaster→pilihulangBAKHterkunci: firstsave SPK Draft boleh, lalu pengaitan/periksaversiterbaru padaSPK dengan konfirmasiidentitas+catatan. BA KH Sah/PP tetap, UUIDsumber/NIKharuscocok, perubahanorang/issued/downstream tetapditahan. Privateprofile+fotocopy/audit atomik existing, helper0SQL/latestprofile+version reuse/decryptonce/cleanupbatch;54HTTPquerykeduaunit.584PHP17970assertions/534frontend/build/assets diverifikasi. Tanpa migrationbaru/workerrestartkhusus. [Panduan](LEGACY_MANDOR_SPK.md).
+
 ## 30 November 2026 — Sinkronisasi draf BA KH/SPK setelah perubahan PP
 
 Tambah tombol Simpan & Sync Draf BA KH / Sync Draf BA KH / Lanjutkan Draf BA KH sesuai kondisi, konfirmasi YA/TIDAK berisi perubahan, serta pembukaan ulang dokumen tersimpan alih-alih membuat UUID duplikat. Volume penuh mengikuti PP, subset/harga valid tetap; koreksi batas wajib diperiksa dan disimpan di BA KH sebelum ajukan paket. UUID/nomor/rekening/file dan riwayat terjaga; penghapusan yang merusak riwayat tetap ditahan. Transaksi atomik dan batch komponen100,69query26item, tanpa schema/migration/API/poller baru. Aturan optimasi setiap perubahan ditambahkan ke AGENTS.md.579PHP/17826assertions,532frontend/build/assets dan browsermock keduaunit lulus. [Panduan/QA](PP_DRAFT_SYNC.md).

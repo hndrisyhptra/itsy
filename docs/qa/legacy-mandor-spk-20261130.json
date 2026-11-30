@@ -1,0 +1,167 @@
+{
+  "date": "2026-11-30",
+  "feature": "Explicit Master Mandor identity link at Draft SPK from historical Sah BA KH",
+  "authorization": "User approved the proposed legacy SPK-only linking concept and relevant script/query optimization.",
+  "eligibility": "Exact Sah nonbundle PP + Sah BA KH + new/saved Draft SPK; no new bundle/SahSPK/Headcorrection/Cancel/term/descendant bypass.",
+  "implementation": {
+    "first_save": "Pure legacy helper skips stale automatic master inheritance. Save Draft first, then existing SPK mandor endpoint explicit confirmation/current version.",
+    "identity": "Same known master UUID across BA KH/SPK/payee required; existing payee NIK must match; without source/NIK, normalized same name plus explicit identity confirmation/reason, never automatic name adoption.",
+    "receipt": "Existing workspace/master lock/revision/actor+payload-bound UUID, confirmation/reason included in new payload hash; original no-new-field hash compatible.",
+    "snapshots": "Only SPK+encrypted payee/copied private files+encrypted audit updated. Signed BA KH document_data/name, PP and actual approvals remain. Shared contracts SPK address/no projections may change normally.",
+    "trusted_marker": "SPK document_data legacyMandorLink non-PII pinned server-side through ordinary SPK saves. Reason only in encrypted mandor_changes audit.",
+    "lifecycle": "Issued/Sah SPK and any term refused. Modern Draft behavior unchanged. No GET mutation/repricing/status reset/historical adoption.",
+    "failure": "Late audit failure rolls back source/profiles/file metadata/revision/receipt. Batched cleanup deletes only proven unlinked copies, preserves originals/committed copies on uncertainty."
+  },
+  "optimization": {
+    "queries": {
+      "legacy_link_http_construction": 54,
+      "legacy_link_http_operation": 54,
+      "modern_existing_link_http_both_units": 54,
+      "master_list_10_20_50_100": 9,
+      "500_boq": 59,
+      "500_barp_http": 50,
+      "actual_component_detail": 13,
+      "20PPfull_write": 353,
+      "incremental_write": 8
+    },
+    "changes": [
+      "Pure eligibility reuses loaded graph, zero helper SQL.",
+      "Legacy first-save avoids irrelevant master query/decryption/filecopy.",
+      "Latest payee query provides both identity and next version, replacing separate MAX version query.",
+      "Master profile decrypted once and reused by copySnapshot.",
+      "Two photo source IDs in one catalog query; failed-copy cleanup one linked-ID read instead of per-file EXISTS.",
+      "Existing bounded20/debounce350ms/abort private lookup, no new polling/endpoints/dependencies.",
+      "Known historical master UUID loads exact current detail after explicit click, avoiding catalog search; only unlinked source uses name search. Search closes after confirmed link."
+    ],
+    "server_load_claim": false
+  },
+  "qa": {
+    "php": {
+      "runtime": "XAMPP PHP8.2.4",
+      "database": "SQLite :memory: strict failclosed/fake disk",
+      "process_limit_mb": 512,
+      "full": {
+        "tests": 584,
+        "assertions": 17970,
+        "failures": 0,
+        "errors": 0,
+        "seconds": 125.664,
+        "memory_mb": 146.5
+      },
+      "legacy_filter": {
+        "tests": 6,
+        "assertions": 164,
+        "seconds": 1.84,
+        "memory_mb": 60.5
+      },
+      "existing_before_new_tests": {
+        "tests": 15,
+        "assertions": 463,
+        "seconds": 3.078,
+        "memory_mb": 62.5
+      }
+    },
+    "frontend": {
+      "tests": 534,
+      "failed": 0,
+      "skipped": 0,
+      "milliseconds": 4889.945625
+    },
+    "build": "TypeScript/Vite passed",
+    "assets": {
+      "refs": 54,
+      "preloads": 45,
+      "profiles": 3
+    },
+    "pint": "passed",
+    "diff_check": "passed",
+    "browser": {
+      "app": "actual React App source",
+      "api": "mocked; synthetic private identity/approvals/dates; external network blocked",
+      "results": [
+        {
+          "unit": "construction",
+          "legacy_first_save": true,
+          "source_reference": "known_uuid_with_stale_version",
+          "identity_requires_note_and_confirmation": true,
+          "cancel_zero_link_post": true,
+          "link_post": 1,
+          "signed_bakh_pp_unchanged": true,
+          "private_not_localStorage": true,
+          "viewports": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "js_errors": []
+        },
+        {
+          "unit": "operation",
+          "legacy_first_save": true,
+          "source_reference": "manual_search_without_source",
+          "identity_requires_note_and_confirmation": true,
+          "cancel_zero_link_post": true,
+          "link_post": 1,
+          "signed_bakh_pp_unchanged": true,
+          "private_not_localStorage": true,
+          "viewports": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "js_errors": []
+        }
+      ],
+      "screenshots_inspected": [
+        "construction-1440-light",
+        "operation-375-dark",
+        "construction-identity-review"
+      ],
+      "root_overflow": false,
+      "private_localStorage": false
+    }
+  },
+  "coverage": [
+    "both units immutable BA KH document_data/name and whole PP; stable SPK ID/no",
+    "first-save with stale historical BA KH master marker then explicit current link",
+    "no implicit update on master edit; explicit same-ID refresh and old payee snapshots retained",
+    "missing confirmation, different master/person/NIK rejected",
+    "replay sameUUID safe, changed reason conflict, stale master conflict",
+    "Finance403, out-of-branch404, modernSah/head/issued/Sah/term/pending upload422",
+    "late synthetic SQLite audit trigger failure rollback and no dangling copies",
+    "server-owned source marker retained on later ordinary SPK save",
+    "pure UI eligibility nonmutation/wrong parents/newbundle/Head/issued guards"
+  ],
+  "qa_corrections": [
+    "Initial test asserted whole contracts row immutable despite approved change to its shared SPK address/no projection. Corrected to signed BA KH document_data/name plus whole project_plans; no production guard changed.",
+    "Repeated scenario master NIK made unique to retain existing dedup behavior.",
+    "Browser confirmation locator updated to actual global confirmation buttons. Synthetic Sah PP fixture supplied complete approval count and valid issueDate rather than weakening date/approval validation."
+  ],
+  "deployment": [
+    "source PHP/TS including LegacyMandorSpk.php and legacy-mandor-spk.ts",
+    "npm run build",
+    "npm run check:assets",
+    "operator clear Laravel/site OPcache when needed",
+    "no new migration or specific worker restart"
+  ],
+  "limits": [
+    "No physical MySQL/MariaDB/aaPanel or production load/concurrency testing.",
+    "No real Telegram/queueworker/new Word-PDF render verification; templates unchanged.",
+    "Browser uses mocked API; backend persistence tested via actual HTTP against memory database.",
+    "Query-count evidence does not guarantee server latency/bottleneck-free operation.",
+    "Replacing a different Mandor/person or changing issued/downstream recipients requires a separate correction process, not this feature."
+  ],
+  "not_performed": [
+    "active its data/schema/env/worker/server/Dompis mutation",
+    "live import/backfill/reset/migration/resubmission",
+    "commit/push/deploy"
+  ]
+}

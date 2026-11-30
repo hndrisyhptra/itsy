@@ -1,5 +1,9 @@
 # Master Mandor — 26 November 2026
 
+## 30 November 2026 — BA KH lama Sah tidak perlu dibuka ulang
+
+[LEGACY_MANDOR_SPK.md](LEGACY_MANDOR_SPK.md) menggantikan instruksi “pilih ulang pada BA KH” **hanya untuk PP Sah nonbundle + BA KH Sah pada jalur lama**. Simpan SPK sebagai Draft terlebih dahulu; pengaitan versi master dilakukan eksplisit pada SPK dengan konfirmasi identitas/catatan, UUID sumber dan NIK yang sama bila sudah tersimpan. BA KH Sah tidak ditulis ulang. Terbit/Sah/downstream tetap ditahan. Draft paket modern tetap mengikuti aturan sebelumnya. Transaksi, snapshot terenkripsi, foto privat dan audit existing digunakan ulang;54HTTPqueries keduaunit/no newmigration/endpoint/worker.
+
 ## Terbaru — pilih Mandor sejak Negosiasi & BA KH Baru
 
 Pada **Penugasan Mandor & Lingkup → Nama Mandor**, klik dropdown lalu ketik nama Mandor terdaftar. Daftar memakai master bersama seluruh Branch dan unit, maksimal20opsi; nama lebih spesifik mempersempit hasil. Tombol panah/Enter memilih, Escape menutup. Pencarian berjeda350ms, permintaan lama dibatalkan dan hasil lama tidak dipakai. Pilihan kosong tidak mengambil Mandor pertama otomatis. Label foto lengkap hanya menunjukkan kedua foto sudah tersedia, bukan seluruh rekening lengkap.

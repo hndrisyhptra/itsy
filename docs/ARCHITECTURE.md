@@ -1,5 +1,9 @@
 # Arsitektur aplikasi it's Area 3
 
+## 30 November 2026 — Explicit legacy Mandor source at SPK
+
+Pure LegacyMandorSpk PHP/TS identifies trusted exactnonbundleSahPP/Sahdeal/DraftSPK. Firstsave bypasses stale automaticinherit; existing applyendpoint checks confirmedidentity+note/currentmaster/revision/actorpayloadreceipt/scope/downstream. Latestprivateprofile replaces separateMAXquery, sourceprofiledecodedonce/copyreused; cleanupbatchlookup. Internalcommand preserves signeddeal and PP, writes SPKsource/privatepayeeversion+nonPIIlegacyMandorLink and encryptedaudit; sharedcontractsSPKaddress/no projection still updates normally. ModernDraftsource/hash compatibility unchanged, no GETbackfill/API/schema/migration/poller/dependency. [Rules, metrics, QA/deploy](LEGACY_MANDOR_SPK.md).
+
 ## 30 November 2026 — Atomic Draft source synchronization
 
 Pure PHP/TS ProjectDraftSync indexes canonical BOQ/Mandor/source maps and produces exact Draft child changes. Existing saveProjectBundle explicit third flag operates under existing workspace/PID locks/revision/receipt transaction; server pins contractBundle draftSources/draftReview/draftSync, actual before-after audit. Validated children updated before BOQ reference/ledger checks; safe contract prune precedes BOQ prune, deterministic identity check and upsert100 preserve component IDs. Historical references remain protected by FK/422rollback. Normal GET/paid/pending history untouched; no endpoint/schema/migration/dependency/poller. Source projection memoized, confirmation20+20DOM, child form cache bound SyncUUID, exact saved-route resume. Approver-only input changes still save. [Lifecycle, query metrics, QA and deployment](PP_DRAFT_SYNC.md).

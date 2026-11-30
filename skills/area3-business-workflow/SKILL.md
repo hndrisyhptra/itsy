@@ -3,6 +3,11 @@ name: area3-business-workflow
 description: Implement its Area 3 Project Plan, BOQ, mandor contracting, assigned two-stage approvals, scan verification and full APM settlement, APM gating, BA PP and continuation state transitions.
 ---
 
+## 30 November 2026 — Legacy Sah BA KH Mandor linking
+
+Follow docs/LEGACY_MANDOR_SPK.md. Explicit exception only nonbundleSahPP/SahBAKH→DraftSPK, scope/identity/currentversion/receipt/transaction guarded. Save first without staleinherit, then link/update sameperson atSPK with confirmation+note; oldknownsourceUUID/NIK retained, no BAKHsnapshot/PP/history/payment rewrite. ModernDraftflow unchanged, issued/downstream/Head/Cancel blocked. Latestprofileversion/decryptonce/batchcleanup/20catalog/no newpoller; test actualHTTP bothunits/scope/replay/rollback and distinguish browsermock from physicalserver. Build/checkassets, no newmigration/specificworkerrestart.
+
+
 ## 30 November 2026 — Explicit Draft synchronization
 
 Follow docs/PP_DRAFT_SYNC.md and the standing optimization rule in AGENTS.md. Only explicit saved editable package Sync may align exact Draft BA KH/SPK before reference validation; stable identities/private snapshots/receipt+revision+scope/ledger/PID remain. Valid subsets/prices retained, corrected caps require real BA KH Save before submission. No GET/backfill/reset or unsafe history deletion; movement/release/actual/payment references still422rollback. Sync-only upsert100/bounded maps+UI, test bothunits/stale/replay/latefailure/query budgets and distinguish mock browser from memoryHTTP/physicalserver evidence. No newmigration/endpoint/poller/worker/liveits/server/Dompis mutation.

@@ -3,6 +3,11 @@ name: area3-design-system
 description: Build or revise the its Area 3 interface with its specific enterprise design tokens, responsive shell, tables, and accessible interaction states. Do not apply its brand to Dompis Prov.
 ---
 
+## 30 November 2026 — Legacy Sah BA KH Mandor linking
+
+Follow docs/LEGACY_MANDOR_SPK.md. Explicit exception only nonbundleSahPP/SahBAKH→DraftSPK, scope/identity/currentversion/receipt/transaction guarded. Save first without staleinherit, then link/update sameperson atSPK with confirmation+note; oldknownsourceUUID/NIK retained, no BAKHsnapshot/PP/history/payment rewrite. ModernDraftflow unchanged, issued/downstream/Head/Cancel blocked. Latestprofileversion/decryptonce/batchcleanup/20catalog/no newpoller; test actualHTTP bothunits/scope/replay/rollback and distinguish browsermock from physicalserver. Build/checkassets, no newmigration/specificworkerrestart.
+
+
 ## 26 November 2026 — BA KH searchable Master Mandor choice
 
 Follow latest docs/MASTER_MANDOR.md. AuthenticatednewBAKH usesglobalmastercombobox20/debounce350/abort/key/keyboard, missing→explicitconfirm→required3Masterform→savedUUIDselection; noPIIdetail/localStorage. Servercanonicalname/idversion inDealJSON underworkspace/sourceversion/role/projectBranchunit lock; dropforgedmarkers, legacyunchosencommandscompatible/noGETadoption. FirstnewDraftSPK lazyprivateautofill and atomiccopiedfiles+encryptedpayeev1+audit; laterSPKsaves/issuedkasbon/paid noautosync. Sourcechange409requiresBAKHreselect; existingSPKrequireschangeviaallowedSPKselection, formalrequirePayee stillallfields/photosmandatory. SameactorrawpayloadUUIDauditreplay/no duplicatecopy, latefailurecleanuponlyprovenunlinked/conservativeondbuncertain. No migration/API/dependency/poller/newworker/liveits/env/server/Dompis writes. Testbothunits BAKHcanonical/stale/replay/forged/crossscope/inherit/privacy/optionalDraft/formalblock/rollback/photoimmutability; browseractualAppmockdropdown20/search1/keys/missingYA-TIDAK/newbasic/masterautofill/readonlySPK/3width2theme/PIInolocalStorage. Recordactualfull/focused/query61BAKH48SPK/list9 and physicalDDL/export/serverlimits, build/checkassets.

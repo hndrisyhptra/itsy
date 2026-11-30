@@ -288,17 +288,25 @@ trait FinancePaymentWorkflow
         $v = $this->record('spks', $id);
         $d = $this->record('deals', $v['dealId']);
         $p = $this->record('projects', $d['projectId']);
+        $legacy = LegacyMandorSpk::eligible($p, $d, $v);
         $this->assertBundleDocumentEditable($p, 'save');
-        if (! in_array($p['status'], ['Draft', 'Dikembalikan', 'Ditolak'], true) || $v['status'] !== 'Draft' || $d['status'] !== 'Draft'
-            || collect($this->state['terms'])->contains('spkId', $id)) {
+        if ((! $legacy && (! in_array($p['status'], ['Draft', 'Dikembalikan', 'Ditolak'], true) || $v['status'] !== 'Draft' || $d['status'] !== 'Draft'))
+            || collect($this->state['terms'])->contains('spkId', $id) || collect($this->state['projects'])->contains('parentId', $p['id'])) {
             $this->fail('Pilih Mandor hanya pada draf paket sebelum BA RP/pembayaran.');
         }
-        $d['mandor'] = $data['name'];
-        $d['masterMandor'] = ['id' => $data['id'], 'version' => (int) $data['version']];
+        if ($legacy) {
+            if (! in_array($data['legacyIdentity'] ?? '', ['nik-match', 'admin-confirmed'], true)) {
+                $this->fail('Konfirmasi identitas Mandor lama belum tersedia.');
+            }
+            $v['legacyMandorLink'] = ['version' => 1, 'dealId' => $d['id'], 'actorUserId' => $this->state['actorUserId'], 'at' => now()->toISOString(), 'identity' => $data['legacyIdentity'], 'masterId' => $data['id'], 'masterVersion' => (int) $data['version'], 'payeeVersion' => (int) $data['payeeVersion']];
+        } else {
+            $d['mandor'] = $data['name'];
+            $d['masterMandor'] = ['id' => $data['id'], 'version' => (int) $data['version']];
+            $this->put('deals', $d);
+        }
         $v['address'] = $data['address'];
         $v['payeeVersion'] = (int) $data['payeeVersion'];
         $v['masterMandor'] = ['id' => $data['id'], 'version' => (int) $data['version']];
-        $this->put('deals', $d);
         $this->put('spks', $v);
         $this->log('Mandor dipilih dari master', 'Identitas dan rekening disalin sebagai versi penerima SPK.', '/spk/'.$id);
 

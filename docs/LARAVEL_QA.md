@@ -1,5 +1,13 @@
 # Laravel rebuild QA — 2 November 2026
 
+## 30 November 2026 — Legacy Master Mandor / Sah BA KH
+
+Full **584PHP/17.970assertions**0failure/error,125,664s146,50MB, PHPXAMPP8.2.4/process512M/SQLite`:memory:`failclosed/fakedisk. Focuslegacy **6/164**,1,840s60,50MB; existing15/463 passed before newtests. Frontend **534**0fail/skip4889,95ms, TypeScript/Vite/build/checkassets/Pint/diffcheck verified. Bothunitslegacyselection **54HTTPqueries**, unchangedmodern54; original500BOQ59/500BARP50/detail13/full20PP353/incremental8 retained.
+
+ActualHTTP coversSahlegacyfirstsave with staleBAKHmaster/noautoPIIcopy→explicitlink, exactBAKHdocument_data/name/PP retention, SPKID/no kept, refreshcurrentmasterversion frozenuntilconfirm, NIK/person mismatch, note/confirmation, sameUUIDreplay/body409, role403/scope404, modernSah/Head/issued/Sah/term/pendingupload422 and lateaudittrigger rollback including copies/profiles/receipt/revision. Initialfixture incorrectly expected wholecontractsrow unchanged although mandor_address/spk_no are sharedSPKprojection; assertion corrected to immutableBAKHdocument_data/name and wholePP, no productionguard loosened. Repeatedmasterfixture NIK madeunique per scenario to retain globaldedup tests.
+
+BrowseractualApp/API mock bothunits: legacyfirstsave→knownUUIDdetail/manualsearch→note+checkbox→TIDAK0link/YA1link,BAKHlock retained,375/768/1440×lightdark0JSerror/rootOverflow/noNIKorbanklocalStorage; screenshots inspected. InitialmockSahfixture needed fullapprovalcount+issueDate, fixture corrected without changing validation. Physicalserver/export limits recorded in [audit](qa/legacy-mandor-spk-20261130.json); no liveits/env/worker/server/Dompis/deploy/migration changes. [Contract](LEGACY_MANDOR_SPK.md). Deploysource+build/checkassets/operatorcacheclear, no newmigration/specificworkerrestart.
+
 ## 30 November 2026 — PP / BA KH / SPK Draft sync
 
 Full PHP **579tes/17.826assertions**,0failure/error,124,943s/148,50MB, process512M/XAMPP8.2.4/SQLite`:memory:`failclosed/fakedisk. Sync focused **6/115**,2,588s66,50MB. Compatibility AgreementThreshold/SphThreshold/BudgetPidAllocation **29/461**,6,081s60,50MB. Latest frontend **532tes**0fail/skip,4684,56ms; TypeScript/Vite/build/checkassets **54refs45preloads×3**,Pint/diffcheck passed.

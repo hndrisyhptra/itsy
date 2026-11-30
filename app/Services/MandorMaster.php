@@ -197,6 +197,11 @@ class MandorMaster
                 continue;
             }
             $deal = collect($state['deals'])->firstWhere('id', $v['dealId']);
+            $project = collect($state['projects'])->firstWhere('id', $deal['projectId']);
+            if (LegacyMandorSpk::eligible($project, $deal, $v)) {
+                // Historical BA KH is immutable. Link an explicitly reviewed current master on saved Draft SPK instead.
+                return null;
+            }
             $choice = $deal['masterMandor'] ?? null;
             if (! $choice) {
                 return null;
@@ -249,10 +254,10 @@ class MandorMaster
         }
     }
 
-    private function copySnapshot(PrototypeWorkspace $w, object $master, string $spk, string $sqlSpk, array &$copied): array
+    private function copySnapshot(PrototypeWorkspace $w, object $master, string $spk, string $sqlSpk, array &$copied, ?array $sourceProfile = null): array
     {
         $sources = DB::table('mandor_files')->where('mandor_id', $master->id_mandor)->whereIn('id_mandor_file', [$master->ktp_file_id, $master->bank_file_id])->get()->keyBy('kind');
-        $profile = $this->unpack($master);
+        $profile = $sourceProfile ?? $this->unpack($master);
         $profile['masterMandorId'] = $master->id_mandor;
         $profile['masterMandorVersion'] = (int) $master->version;
         $profile['ktpFileId'] = $profile['bankFileId'] = '';
@@ -285,7 +290,11 @@ class MandorMaster
                 $data = $input['data'];
                 $r = app(FinanceDocuments::class)->authorize($w, $spk, false, true, true);
                 $master = $this->authorize($w, $data['id'], true);
-                $hash = hash('sha256', json_encode([$spk, $data['id'], (int) $data['version'], (int) $input['revision']], JSON_THROW_ON_ERROR));
+                $body = [$spk, $data['id'], (int) $data['version'], (int) $input['revision']];
+                if (array_key_exists('identityConfirmed', $data) || array_key_exists('reason', $data)) {
+                    $body[] = ['identityConfirmed' => $data['identityConfirmed'] ?? false, 'reason' => $data['reason'] ?? ''];
+                }
+                $hash = hash('sha256', json_encode($body, JSON_THROW_ON_ERROR));
                 if ($this->replay($input['request_id'], $hash)) {
                     return app(PrototypeWorkspaceService::class)->payload($w) + ['replayed' => true];
                 }
@@ -293,26 +302,38 @@ class MandorMaster
                 $p = json_decode($r->pp_data, true, 512, JSON_THROW_ON_ERROR);
                 $d = json_decode($r->deal_data, true, 512, JSON_THROW_ON_ERROR);
                 $v = json_decode($r->spk_data, true, 512, JSON_THROW_ON_ERROR);
-                abort_unless(in_array($p['status'], ['Draft', 'Dikembalikan', 'Ditolak'], true) && $d['status'] === 'Draft' && $v['status'] === 'Draft', 422, 'Pilih Mandor pada draf paket sebelum approval. Dokumen terbit/Sah tetap memakai identitas tersimpan.');
+                $legacy = LegacyMandorSpk::eligible($p, $d, $v);
+                abort_unless($legacy || (in_array($p['status'], ['Draft', 'Dikembalikan', 'Ditolak'], true) && $d['status'] === 'Draft' && $v['status'] === 'Draft'), 422, 'Pilih Mandor pada draf paket atau SPK Draft dari BA KH lama yang Sah. Dokumen terbit/Sah tetap memakai identitas tersimpan.');
                 abort_if(DB::table('payment_terms')->where('work_order_id', $r->id_spk)->exists(), 422, 'SPK sudah memiliki BA RP/pembayaran; penerima tersimpan tidak diganti dari master.');
                 abort_if(DB::table('upload_tasks')->where('workspace_id', $w->id)->whereIn('document_id', [$spk, $master->id_mandor])->whereIn('status', ['queued', 'processing'])->exists(), 422, 'Tunggu upload SPK selesai sebelum memilih Mandor.');
-                [$profile, $files] = $this->copySnapshot($w, $master, $spk, $r->id_spk, $copied);
+                $previous = $legacy ? DB::table('mandor_payee_profiles')->where('spk_id', $r->id_spk)->orderByDesc('version')->first(['private_data', 'version']) : null;
+                $identity = $newProfile = null;
+                if ($legacy) {
+                    abort_unless(($data['identityConfirmed'] ?? false) === true, 422, 'Konfirmasikan bahwa Master Mandor adalah orang yang sama dengan Mandor pada BA KH Sah.');
+                    Validator::make($data, ['reason' => 'required|string|min:10|max:500'])->validate();
+                    $oldProfile = $previous ? $this->unpack($previous) : [];
+                    $newProfile = $this->unpack($master);
+                    $sourceIds = array_filter([$d['masterMandor']['id'] ?? null, $v['masterMandor']['id'] ?? null, $oldProfile['masterMandorId'] ?? null]);
+                    abort_if(count(array_unique($sourceIds)) > 1 || ($sourceIds && ! in_array($master->id_mandor, $sourceIds, true)), 422, 'Mandor berbeda dari sumber BA KH/SPK tersimpan. Gunakan proses koreksi dokumen untuk mengganti orang.');
+                    $nik = trim($oldProfile['nik'] ?? '');
+                    abort_if($nik !== '' && $nik !== ($newProfile['nik'] ?? ''), 422, 'NIK Master Mandor berbeda dari identitas SPK tersimpan. Penerima tidak diganti.');
+                    $normalize = fn ($name) => mb_strtoupper(preg_replace('/\s+/u', ' ', trim($name)), 'UTF-8');
+                    abort_if(! $sourceIds && $nik === '' && $normalize($d['mandor']) !== $normalize($master->name), 422, 'Nama berbeda dan NIK lama belum tersedia. Periksa identitas atau gunakan proses koreksi dokumen.');
+                    $identity = $nik !== '' ? 'nik-match' : 'admin-confirmed';
+                }
+                [$profile, $files] = $this->copySnapshot($w, $master, $spk, $r->id_spk, $copied, $newProfile);
                 foreach ($files as $file) {
                     DB::table('finance_private_files')->insert($file);
                 }
-                $version = (int) DB::table('mandor_payee_profiles')->where('spk_id', $r->id_spk)->max('version') + 1;
+                $version = ($legacy ? (int) ($previous->version ?? 0) : (int) DB::table('mandor_payee_profiles')->where('spk_id', $r->id_spk)->max('version')) + 1;
                 DB::table('mandor_payee_profiles')->insert(['id_payee' => (string) Str::uuid(), 'spk_id' => $r->id_spk, 'version' => $version, 'private_data' => $this->pack($profile), 'created_by' => auth()->id(), 'created_at' => now(), 'request_uuid' => $input['request_id'], 'input_sha256' => $hash]);
-                $result = app(PrototypeWorkspaceService::class)->command($w, ['command' => '_selectMasterMandor', 'args' => [$spk, ['id' => $master->id_mandor, 'version' => (int) $master->version, 'name' => $master->name, 'address' => $profile['address'], 'payeeVersion' => $version]], 'revision' => $w->revision, 'request_id' => $input['request_id']]);
-                $this->audit($master->id_mandor, $input['request_id'], 'select', $hash, null, ['spk' => $spk, 'version' => $master->version, 'payeeVersion' => $version]);
+                $result = app(PrototypeWorkspaceService::class)->command($w, ['command' => '_selectMasterMandor', 'args' => [$spk, ['id' => $master->id_mandor, 'version' => (int) $master->version, 'name' => $master->name, 'address' => $profile['address'], 'payeeVersion' => $version, ...($legacy ? ['legacyIdentity' => $identity] : [])]], 'revision' => $w->revision, 'request_id' => $input['request_id']]);
+                $this->audit($master->id_mandor, $input['request_id'], $legacy ? 'link-legacy-spk' : 'select', $hash, $legacy ? ['deal' => $d['id'], 'master' => $v['masterMandor'] ?? null, 'payeeVersion' => $previous->version ?? 0] : null, ['spk' => $spk, 'version' => $master->version, 'payeeVersion' => $version, ...($legacy ? ['deal' => $d['id'], 'identity' => $identity, 'reason' => $data['reason']] : [])]);
 
                 return $result;
             });
         } catch (Throwable $e) {
-            foreach ($copied as $id => $path) {
-                if (! DB::table('finance_private_files')->where('id_finance_file', $id)->exists()) {
-                    Storage::disk('local')->delete($path);
-                }
-            }
+            $this->cleanupCopies($copied);
             throw $e;
         }
     }

@@ -89,7 +89,7 @@ class MandorMasterController extends Controller
     public function apply(Request $request, string $spk, MandorMaster $master, PrototypeWorkspaceService $workspaces)
     {
         $master->account();
-        $input = $request->validate(['request_id' => 'required|uuid', 'revision' => 'required|integer|min:0', 'data' => 'required|array:id,version', 'data.id' => 'required|uuid', 'data.version' => 'required|integer|min:1']);
+        $input = $request->validate(['request_id' => 'required|uuid', 'revision' => 'required|integer|min:0', 'data' => 'required|array:id,version,identityConfirmed,reason', 'data.id' => 'required|uuid', 'data.version' => 'required|integer|min:1', 'data.identityConfirmed' => 'sometimes|boolean', 'data.reason' => 'sometimes|string|min:10|max:500']);
 
         return response()->json($master->apply($workspaces->workspace($request), $spk, $input));
     }

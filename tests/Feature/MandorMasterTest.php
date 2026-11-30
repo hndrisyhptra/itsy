@@ -6,6 +6,7 @@ use App\Models\PrototypeWorkspace;
 use App\Services\AccountAccess;
 use App\Services\FinanceDocuments;
 use App\Services\MandorMaster;
+use App\Services\PrototypeWorkspaceService;
 use App\Services\RelationalWorkflowStore;
 use App\Services\UploadQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -128,6 +129,207 @@ class MandorMasterTest extends TestCase
     private function command(string $command, array $args, ?string $uuid = null, ?int $revision = null)
     {
         return $this->postJson('/api/prototype/commands', ['command' => $command, 'args' => $args, 'request_id' => $uuid ?? (string) Str::uuid(), 'revision' => $revision ?? PrototypeWorkspace::first()->revision]);
+    }
+
+    private function legacySpk(bool $operation = false, ?array $choice = null): array
+    {
+        [$v, $d, $p] = $this->draftSpk($operation);
+        $w = PrototypeWorkspace::first();
+        $store = app(RelationalWorkflowStore::class);
+        $before = $store->read($w);
+        $next = $before;
+        foreach ($next['projects'] as &$row) {
+            if ($row['id'] === $p['id']) {
+                unset($row['contractBundle']);
+                $row['status'] = 'Sah';
+            }
+        } unset($row);
+        foreach ($next['deals'] as &$row) {
+            if ($row['id'] === $d['id']) {
+                $row['status'] = 'Sah';
+                $row['mandor'] = 'Mandor Uji Saja';
+                if ($choice) {
+                    $row['masterMandor'] = $choice;
+                }
+            }
+        } unset($row);
+        DB::transaction(fn () => $store->write($w, $next, $before));
+
+        return [$v, collect($next['deals'])->firstWhere('id', $d['id']), collect($next['projects'])->firstWhere('id', $p['id'])];
+    }
+
+    private function legacyRequest(array $m, ?string $uuid = null): array
+    {
+        return ['request_id' => $uuid ?? (string) Str::uuid(), 'revision' => PrototypeWorkspace::first()->revision, 'data' => ['id' => $m['id'], 'version' => $m['version'], 'identityConfirmed' => true, 'reason' => 'Identitas telah dicocokkan dengan dokumen Mandor lama.']];
+    }
+
+    public function test_legacy_sah_bakh_links_only_draft_spk_with_explicit_identity_and_preserves_original_documents_both_units(): void
+    {
+        foreach ([false, true] as $operation) {
+            [$v, $d, $p] = $this->legacySpk($operation);
+            $in = $this->input();
+            $in['data']['nik'] = $operation ? '0000000000000002' : '0000000000000001';
+            $m = $this->complete($this->create($in));
+            $beforeDeal = DB::table('contracts')->where('source_id', $d['id'])->first();
+            $beforePp = DB::table('project_plans')->where('source_id', $p['id'])->first();
+            $request = $this->legacyRequest($m);
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $response = $this->apply($m, $v['id'], $request)->assertOk();
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+            fwrite(STDERR, "\nLegacy Mandor ".($operation ? 'Operation' : 'Construction').": {$queries} HTTP queries.\n");
+            $this->assertLessThanOrEqual(60, $queries);
+            $saved = collect($response->json('state.spks'))->firstWhere('id', $v['id']);
+            $this->assertSame($v['no'], $saved['no']);
+            $this->assertSame('Draft', $saved['status']);
+            $this->assertSame($m['id'], $saved['masterMandor']['id']);
+            $this->assertSame('admin-confirmed', $saved['legacyMandorLink']['identity']);
+            $this->assertSame($beforeDeal->document_data, DB::table('contracts')->where('source_id', $d['id'])->value('document_data'));
+            $this->assertSame($beforeDeal->mandor_name, DB::table('contracts')->where('source_id', $d['id'])->value('mandor_name'));
+            $this->assertEquals($beforePp, DB::table('project_plans')->where('source_id', $p['id'])->first());
+            $payee = app(FinanceDocuments::class)->requirePayee(PrototypeWorkspace::first(), $v['id']);
+            $this->assertSame($in['data']['nik'], $payee['nik']);
+            $this->assertStringNotContainsString($in['data']['nik'], $response->getContent());
+            $this->apply($m, $v['id'], $request)->assertOk()->assertJsonPath('replayed', true);
+            $changed = $request;
+            $changed['data']['reason'] = 'Alasan berbeda untuk permintaan yang sama.';
+            $this->apply($m, $v['id'], $changed)->assertConflict();
+            $this->assertDatabaseCount('mandor_payee_profiles', 1);
+            $in['version'] = $m['version'];
+            $in['request_id'] = (string) Str::uuid();
+            $in['data']['accountNumber'] = '00000999';
+            $updated = $this->create($in);
+            $this->assertSame($payee, app(FinanceDocuments::class)->requirePayee(PrototypeWorkspace::first(), $v['id']));
+            $this->apply($m, $v['id'], $this->legacyRequest($m))->assertConflict();
+            $r = $this->apply($updated, $v['id'], $this->legacyRequest($updated))->assertOk();
+            $saved = collect($r->json('state.spks'))->firstWhere('id', $v['id']);
+            $this->assertSame('nik-match', $saved['legacyMandorLink']['identity']);
+            $saved['phone'] = '08000000001';
+            $this->command('saveSpkFinance', [$saved, 'save'])->assertOk();
+            $this->assertSame($beforeDeal->document_data, DB::table('contracts')->where('source_id', $d['id'])->value('document_data'));
+            $this->assertSame($beforeDeal->mandor_name, DB::table('contracts')->where('source_id', $d['id'])->value('mandor_name'));
+            $this->assertEquals($beforePp, DB::table('project_plans')->where('source_id', $p['id'])->first());
+        }
+    }
+
+    public function test_legacy_identity_rejects_missing_confirmation_different_person_and_nik_without_writing(): void
+    {
+        [$v, $d] = $this->legacySpk();
+        $m = $this->create();
+        $request = $this->legacyRequest($m);
+        unset($request['data']['identityConfirmed']);
+        $this->apply($m, $v['id'], $request)->assertUnprocessable();
+        $in = $this->input();
+        $in['data']['name'] = 'Orang Lain';
+        $in['data']['nik'] = '0000000000000003';
+        $other = $this->create($in);
+        $this->apply($other, $v['id'], $this->legacyRequest($other))->assertUnprocessable();
+        $this->apply($m, $v['id'], $this->legacyRequest($m))->assertOk();
+        $this->apply($other, $v['id'], $this->legacyRequest($other))->assertUnprocessable();
+        $in = $this->input();
+        $in['id'] = $m['id'];
+        $in['version'] = $m['version'];
+        $in['data']['nik'] = '0000000000000004';
+        $changed = $this->create($in);
+        $revision = PrototypeWorkspace::first()->revision;
+        $this->apply($changed, $v['id'], $this->legacyRequest($changed))->assertUnprocessable();
+        $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        $this->assertDatabaseCount('mandor_payee_profiles', 1);
+        $this->asRole('Finance');
+        $this->apply($changed, $v['id'], $this->legacyRequest($changed))->assertForbidden();
+    }
+
+    public function test_legacy_new_spk_can_save_with_stale_bakh_source_then_explicitly_link_current_identity(): void
+    {
+        $m = $this->complete($this->create());
+        [$v, $d] = $this->legacySpk(false, ['id' => $m['id'], 'version' => $m['version'] - 1]);
+        $w = PrototypeWorkspace::first();
+        $sqlId = app(RelationalWorkflowStore::class)->id($w->id, 'spks', $v['id']);
+        DB::table('work_orders')->where('id_spk', $sqlId)->delete();
+        $beforeDeal = DB::table('contracts')->where('source_id', $d['id'])->first();
+        $r = $this->command('saveSpkFinance', [$v, 'save'])->assertOk();
+        $saved = collect($r->json('state.spks'))->firstWhere('id', $v['id']);
+        $this->assertArrayNotHasKey('masterMandor', $saved);
+        $this->assertDatabaseCount('mandor_payee_profiles', 0);
+        $this->apply($m, $v['id'], $this->legacyRequest($m))->assertOk();
+        $this->assertSame($beforeDeal->document_data, DB::table('contracts')->where('source_id', $d['id'])->value('document_data'));
+        $this->assertSame($beforeDeal->mandor_name, DB::table('contracts')->where('source_id', $d['id'])->value('mandor_name'));
+        $this->assertDatabaseCount('mandor_payee_profiles', 1);
+    }
+
+    public function test_legacy_link_refuses_locked_downstream_scope_and_pending_upload_states(): void
+    {
+        foreach (['bundle', 'issued', 'sah', 'bakh-draft', 'head', 'term'] as $index => $case) {
+            [$v, $d, $p] = $this->legacySpk();
+            $in = $this->input();
+            $in['data']['nik'] = str_pad((string) ($index + 10), 16, '0', STR_PAD_LEFT);
+            $m = $this->create($in);
+            $w = PrototypeWorkspace::first();
+            $store = app(RelationalWorkflowStore::class);
+            $before = $store->read($w);
+            $next = $before;
+            foreach ($next['projects'] as &$row) {
+                if ($row['id'] !== $p['id']) {
+                    continue;
+                } if ($case === 'bundle') {
+                    $row['contractBundle'] = ['version' => 1, 'submissions' => []];
+                } if ($case === 'head') {
+                    $row['headApprovalReopen'] = ['version' => 1];
+                }
+            } unset($row);
+            foreach ($next['spks'] as &$row) {
+                if ($row['id'] === $v['id'] && in_array($case, ['issued', 'sah'])) {
+                    $row['status'] = $case === 'issued' ? 'Terbit' : 'Sah';
+                }
+            } unset($row);
+            foreach ($next['deals'] as &$row) {
+                if ($row['id'] === $d['id'] && $case === 'bakh-draft') {
+                    $row['status'] = 'Draft';
+                }
+            } unset($row);
+            if ($case === 'term') {
+                $t = app(PrototypeWorkspaceService::class)->scenario('E')['terms'][0];
+                $t['id'] = 'term-legacy-'.Str::uuid();
+                $t['spkId'] = $v['id'];
+                $t['actuals'] = [];
+                $next['terms'][] = $t;
+            }
+            DB::transaction(fn () => $store->write($w, $next, $before));
+            $revision = PrototypeWorkspace::first()->revision;
+            $this->apply($m, $v['id'], $this->legacyRequest($m))->assertUnprocessable();
+            $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+            $this->assertDatabaseCount('mandor_payee_profiles', 0);
+        }
+        [$v, $d, $p] = $this->legacySpk();
+        $m = $this->create();
+        $this->upload($m['id'], 'master-ktp');
+        $this->apply($m, $v['id'], $this->legacyRequest($m))->assertUnprocessable();
+        $actor = auth()->user();
+        $other = (int) DB::table('branches')->where('name', '<>', $p['branch'])->value('id_branch');
+        app(AccountAccess::class)->assign($actor, 'ADMIN_KONSTRUKSI', [$other]);
+        $this->apply($m, $v['id'], $this->legacyRequest($m))->assertNotFound();
+    }
+
+    public function test_legacy_link_late_audit_failure_rolls_back_profile_copies_and_bakh(): void
+    {
+        [$v, $d] = $this->legacySpk();
+        $m = $this->complete($this->create());
+        $beforeDeal = DB::table('contracts')->where('source_id', $d['id'])->first();
+        $files = Storage::disk('local')->allFiles();
+        $revision = PrototypeWorkspace::first()->revision;
+        DB::unprepared("CREATE TRIGGER fail_legacy_mandor BEFORE INSERT ON mandor_changes WHEN NEW.action = 'link-legacy-spk' BEGIN SELECT RAISE(ABORT, 'synthetic late audit failure'); END");
+        try {
+            $this->apply($m, $v['id'], $this->legacyRequest($m))->assertStatus(500);
+        } finally {
+            DB::unprepared('DROP TRIGGER fail_legacy_mandor');
+        }
+        $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        $this->assertDatabaseCount('mandor_payee_profiles', 0);
+        $this->assertDatabaseCount('finance_private_files', 0);
+        $this->assertEqualsCanonicalizing($files, Storage::disk('local')->allFiles());
+        $this->assertSame($beforeDeal->document_data, DB::table('contracts')->where('source_id', $d['id'])->value('document_data'));
+        $this->assertSame($beforeDeal->mandor_name, DB::table('contracts')->where('source_id', $d['id'])->value('mandor_name'));
     }
 
     public function test_bakh_master_choice_inherits_identity_into_new_spk_atomically_for_both_units_without_historical_sync(): void
