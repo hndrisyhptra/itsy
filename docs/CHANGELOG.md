@@ -1,5 +1,9 @@
 # Catatan perubahan it's Area 3
 
+## 30 November 2026 — Sinkronisasi draf BA KH/SPK setelah perubahan PP
+
+Tambah tombol Simpan & Sync Draf BA KH / Sync Draf BA KH / Lanjutkan Draf BA KH sesuai kondisi, konfirmasi YA/TIDAK berisi perubahan, serta pembukaan ulang dokumen tersimpan alih-alih membuat UUID duplikat. Volume penuh mengikuti PP, subset/harga valid tetap; koreksi batas wajib diperiksa dan disimpan di BA KH sebelum ajukan paket. UUID/nomor/rekening/file dan riwayat terjaga; penghapusan yang merusak riwayat tetap ditahan. Transaksi atomik dan batch komponen100,69query26item, tanpa schema/migration/API/poller baru. Aturan optimasi setiap perubahan ditambahkan ke AGENTS.md.579PHP/17826assertions,532frontend/build/assets dan browsermock keduaunit lulus. [Panduan/QA](PP_DRAFT_SYNC.md).
+
 ## 26 November 2026 — Card Nilai Pengajuan Pembayaran
 
 Ganti SisaBudgetPID dengan total nilai bruto pengajuan aktif dan sudah dibayar, jumlah pengajuan/PID serta rincian/pencarian/pagination. Draf/revisi/ditolak/Cancel dikecualikan; perhitungan matriks disamakan termasuk pengembalianFinance belumlunas. Koreksi scan setelah lunas tetap mempertahankan tagihan dan nilai terbayar. Tidak mengubah data/approval/PPh, tidak ada lagi requestbudget dariDashboard; sembilan card dan diagramtetaptersembunyi. Build/checkassets diperlukan, tanpa migration/workerrestart.

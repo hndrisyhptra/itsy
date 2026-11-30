@@ -1,0 +1,177 @@
+{
+  "date": "2026-11-30",
+  "feature": "Explicit PP -> Draft BA KH -> Draft SPK synchronization",
+  "authorization": "User approved execution plus relevant script/query optimization and standing AGENTS.md optimization rule.",
+  "cause": {
+    "path": "PP save continued to new BA KH with new UUID despite saved Draft; duplicate number and self-reserved volume conflicts",
+    "scope": "Exact saved PP UUID, never shared ProjectCode/first record"
+  },
+  "implementation": {
+    "command": "Existing saveProjectBundle(input,false,true), no new endpoint/schema",
+    "atomic": "Current role/scope/workspace+PID locks/revision/actor+payload-bound UUID receipt, all writes rollback together",
+    "identity": "Stable PP/BOQ/BAKH/SPK/contract component IDs and numbers; private Mandor/payee versions/files retained",
+    "draft_source": "Server-owned bounded contractBundle draftSources/draftReview/draftSync and event before-after financial rows/period, no private PII",
+    "quantity": "Full old Mandor quantity follows new Owner full quantity, valid manual subset remains; Deal full plan follows new plan, excessive subset needs review",
+    "price": "Valid SPH/agreed prices remain; above new Mandor/KHS cap corrected with review; offers unchanged",
+    "review": "Pending source blocks BA KH save/package submission; explicit Sync then actual valid BA KH Save acknowledges own correction notes",
+    "dates": "BAKH period follows PP work schedule; valid manual SPK interval remains, following/outside bounds adjust; invalid inverted interval refused",
+    "ui": "Contextual save+sync/sync/resume, YA-TIDAK, bounded20changes+20notes, SyncUUID cache key, exact BA KH/SPK new-route resumes unique saved document, ambiguity chooser",
+    "safety": "Activeapproval/Headcorrection/nonDraftchildren/terms/descendants/pendingupload blocked; actual/release/movement references remain, no GET backfill/reset/FKdisable/historydelete"
+  },
+  "optimization": {
+    "pure": "Loaded Map/Set/indexes, memoized editor source projection, no per-row catalog/private fetch",
+    "sql": "One indexed pendingupload EXISTS; persisted identity catalog+hidden downstream guard; safe Draft contract prune before BOQ prune; sync-only upsert100",
+    "queries": {
+      "26row_sync_http_both_units": 69,
+      "component_upsert_batches": 1,
+      "ordinary_reimport_with_children": 61,
+      "500boq": 59,
+      "500barp_http": 50,
+      "actual_component_detail": 13,
+      "20PPfull_write": 353,
+      "incremental_write": 8
+    },
+    "additional_read_queries": 0,
+    "new_endpoint": false,
+    "new_poller": false,
+    "new_dependency": false,
+    "new_migration": false
+  },
+  "qa": {
+    "php": {
+      "runtime": "XAMPP8.2.4",
+      "database": "SQLite :memory: failclosed/fake disk",
+      "process_limit_mb": 512,
+      "full": {
+        "tests": 579,
+        "assertions": 17826,
+        "seconds": 124.943,
+        "memory_mb": 148.5,
+        "failures": 0,
+        "errors": 0
+      },
+      "sync_focused": {
+        "tests": 6,
+        "assertions": 115,
+        "seconds": 2.588,
+        "memory_mb": 66.5
+      },
+      "compatibility": {
+        "tests": 29,
+        "assertions": 461,
+        "seconds": 6.081,
+        "memory_mb": 60.5
+      }
+    },
+    "frontend": {
+      "tests": 532,
+      "failed": 0,
+      "skipped": 0,
+      "milliseconds": 4684.555834
+    },
+    "build": "TypeScript+Vite passed",
+    "assets": {
+      "refs": 54,
+      "preloads": 45,
+      "profiles": 3
+    },
+    "pint": "passed",
+    "diff_check": "passed",
+    "coverage": [
+      "actualqueued26row workbook bothunits with preexisting DraftBAKHSPK",
+      "sameIDs/numbers/SQLcomponents, replay200 and changedbody409",
+      "saved sourcepending, duplicate prevention, loweredprice review blocks submit then real BAKH Save clears",
+      "locked422/stale409/Branch422/Finance403",
+      "useditem removal422 with FKactive/unchangedhistory/whole rollback",
+      "synthetic lateSQLtrigger failure rolls back all tables/receipt/revision",
+      "500row pure planner and no source mutation/sibling unchanged",
+      "approver-only change must save despite unchanged BOQ/Head"
+    ],
+    "browser": {
+      "app": "actualReactApp",
+      "api": "mocked synthetic/external network blocked",
+      "results": [
+        {
+          "unit": "construction",
+          "change10to8": true,
+          "mandor_follows_full_owner_volume": true,
+          "confirmation_cancel_zero_write": true,
+          "one_atomic_post": true,
+          "same_bakh_spk_ids": true,
+          "resume_new_route": true,
+          "viewports": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "js_errors": [],
+          "writes": [
+            {
+              "command": "saveProjectBundle",
+              "args": 3
+            }
+          ]
+        },
+        {
+          "unit": "operation",
+          "change10to8": true,
+          "mandor_follows_full_owner_volume": true,
+          "confirmation_cancel_zero_write": true,
+          "one_atomic_post": true,
+          "same_bakh_spk_ids": true,
+          "resume_new_route": true,
+          "viewports": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "js_errors": [],
+          "writes": [
+            {
+              "command": "saveProjectBundle",
+              "args": 3
+            }
+          ]
+        }
+      ],
+      "screenshots_inspected": [
+        "construction-confirmation",
+        "operation-375-light",
+        "operation-1440-dark"
+      ],
+      "root_overflow": false,
+      "spk_resume_checked": true
+    }
+  },
+  "qa_corrections": [
+    "Malformed unmarked legacy threshold fixture exposed unnecessary pending source calculation: early exit before source read, no data normalization.",
+    "Existing Operation/BudgetPID regression fixtures now explicitly Sync before resubmission, preserving original history/cap assertions.",
+    "Browser SPK mock lacked actual privateprofile and queue shape: fixture corrected, no production guard relaxed."
+  ],
+  "limits": [
+    "Deletion with persisted volume_movements/actuals/releases remains422; no retirement/history repair added.",
+    "No physicalMySQL/MariaDB/aaPanel/load/concurrency/realworker/Telegram/newWordPDF render verification.",
+    "Browser API mock is simulation; actual HTTP persistence tests use only synthetic SQLite memory.",
+    "Query counts measure fixtures, not production smoothness or bottleneck-free assurance."
+  ],
+  "deployment": [
+    "deploy PHP+TS including new ProjectDraftSync/helper",
+    "npm run build",
+    "npm run check:assets",
+    "operator clears Laravel/site OPcache if needed",
+    "no new migration or specificworkerrestart for this feature"
+  ],
+  "not_performed": [
+    "active its reads/writes/migration/reset/import/backfill",
+    "ENV/APP_KEY/workers/server/Dompis mutation",
+    "commit/push/deploy"
+  ]
+}

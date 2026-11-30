@@ -30,7 +30,7 @@ class PrototypeDomain
         ProjectCancellation::assertCommandAllowed($state, $command, $args);
         $result = match ($command) {
             'saveProject' => ($state['schema'] ?? 1) >= 2 ? $this->saveProjectV2($this->object($args[0] ?? null), (bool) ($args[1] ?? false)) : $this->saveProject($this->object($args[0] ?? null), (bool) ($args[1] ?? false)),
-            'saveProjectBundle' => $this->saveProjectBundle($this->object($args[0] ?? null), (bool) ($args[1] ?? false)),
+            'saveProjectBundle' => $this->saveProjectBundle($this->object($args[0] ?? null), (bool) ($args[1] ?? false), ($args[2] ?? false) === true),
             'submitProjectBundle' => $this->submitProjectBundle($args[0] ?? '', $args[1] ?? null),
             'cancelProject' => $this->cancelProject($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', $args[3] ?? []),
             'resetProjectApproval' => $this->resetApproval($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', true, $args[3] ?? []),
@@ -634,6 +634,13 @@ class PrototypeDomain
         $this->enum($action, ['save', 'generate', 'attest']);
         $old = $this->existing('deals', $d['id'] ?? '');
         $this->assertBundleDocumentEditable($this->record('projects', $d['projectId'] ?? ''), $action);
+        $bundleProject = $this->record('projects', $d['projectId'] ?? '');
+        if (ProjectDraftSync::pending($this->state, $bundleProject)) {
+            $this->fail(ProjectDraftSync::REQUIRED);
+        }
+        if (! $old && self::usesContractBundle($bundleProject) && collect($this->state['deals'])->contains('projectId', $bundleProject['id'])) {
+            $this->fail('PP sudah memiliki BA KH. Buka kembali dokumen yang tersimpan.');
+        }
         $choice = $d['_selectedMandor'] ?? null;
         unset($d['masterMandor'], $d['mandorSelection'], $d['_selectedMandor']);
         if ($choice) {
@@ -689,6 +696,10 @@ class PrototypeDomain
         $this->validateDeal($d, $action !== 'save', ($old['status'] ?? '') !== 'Terbit');
         $d['status'] = $action === 'attest' ? 'Sah' : ($action === 'generate' ? 'Terbit' : 'Draft');
         $this->put('deals', $d);
+        if (isset($bundleProject['contractBundle']['draftReview'][$d['id']])) {
+            $bundleProject['contractBundle']['draftReview'][$d['id']] = [];
+            $this->put('projects', $bundleProject);
+        }
         $this->log($action === 'attest' ? 'BA KH disahkan' : 'BA KH disimpan', $d['no'], '/ba-kh/'.$d['id']);
 
         return $d['id'];

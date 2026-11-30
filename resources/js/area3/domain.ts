@@ -1,3 +1,4 @@
+import {draftSyncPending,DRAFT_SYNC_REQUIRED} from './project-draft-sync';
 import type {OperationApprovalRevision} from './project-revision';
 import type { ApprovalResetRecord } from './approval-reset';
 import { isWholeVolume, isHistoricalVolume, VOLUME_MESSAGE } from './whole-volume';
@@ -45,7 +46,7 @@ export interface WorkEvidence {id:string;name:string;mime:string;extension:strin
 export interface BarpAttestation {status:'Sah';source:ReturnType<typeof bappBasis>;at:string;by:string}
 export interface Term {approvalResetVersion?:number;approvalResets?:ApprovalResetRecord[];barpFlow?:'attest-before-bapp-v1';barpAttestation?:BarpAttestation;barpAttestationHistory?:(BarpAttestation&{invalidatedAt:string;invalidatedBy:string;reason:string})[]; completionFlow?:'bapp-before-payment-v1'|'bapp-each-payment-v2'; unit?:string; legacySettlementReview?:LegacySettlementReview;legacySettlementReviewHistory?:LegacySettlementReview[]; kasbonPrintSigners?:Record<string,KasbonPrintSigner>;kasbonPrintSignerHistory?:{kasbonId:string;before:KasbonPrintSigner|null;after:KasbonPrintSigner}[]; moneyPolicy?:'idr-trunc-v1'|'idr-whole-v1'; kasbon?:KasbonSummary;kasbonHistory?:KasbonSummary[];financePayment?:FinancePayment;financePaymentHistory?:(Approval&{kasbonId:string})[];transferProof?:{kasbonId:string;id:string;uploadedBy:string;uploadedAt:string};transferProofHistory?:{kasbonId:string;id:string;uploadedBy:string;uploadedAt:string}[];paymentFlow?:'partial-payment-v1'|'kasbon-v1'|'kasbon-settlement-v2'; paymentRequest?:PartialPaymentRequest; paymentRequestHistory?:PartialPaymentRequest[]; barp?:BarpData; barpHistory?:{at:string;document:BarpData}[]; approvalOrderChange?:{previousBusinessSupportUserId?:string;projectSupportUserId:string;actorUserId?:string;at:string}; approvalScheme?:'project-support-first'|'project-support'|'business-support'|'operation-v1'; workEvidence?:WorkEvidence[]; approverUserIds?: Partial<Record<Role,string>>; financeApproval?: Approval; financeHistory?: Approval[]; workflowVersion?: number; pmUserId?: string; managerUserId?: string; scan?: SignedScan; scanHistory?: SignedScan[]; id: string; spkId: string; number: number; type: 'Parsial' | 'Final'; status: 'Draft' | 'Diajukan' | 'Dikembalikan' | 'Ditolak' | 'Disetujui'; actuals: Record<string, { m: number; s: number }>; approvals: Approval[]; history: Approval[]; submitted?: string; apm: string; apmStatus: 'Belum Terbit' | 'Valid' | 'Perlu Koreksi'; paid: number; paymentHistory: { amount: number; ref: string; at: string; source?:string;actor?:string }[] }
 export interface Bapp {date?:string; completionPolicy?:'barp-before-approval-v1'|'barp-each-payment-v2';source?:ReturnType<typeof bappBasis>;attestedBy?:string;attestedAt?:string;attestationHistory?:{source:ReturnType<typeof bappBasis>;at:string;by:string;invalidatedAt:string;invalidatedBy:string;reason:string}[]; id: string; termId: string; no: string; status: 'Draft' | 'Sah'; evidence: string; released: Record<string, { m: number; s: number }>; releaseHistory: { quantities: Record<string, { m: number; s: number }>; at: string; actor: Role }[] }
-export interface Event { id: string; title: string; detail: string; route: string; actor: Role; at: string }
+export interface Event { draftSync?:import('./project-draft-sync').DraftSyncRecord; id: string; title: string; detail: string; route: string; actor: Role; at: string }
 export interface User { workUnits?:string[];accessScope?:'BRANCH'|'REGION'; jabatan?:string; nik?:string; id: string; name: string; email: string; role: Role; active: boolean; branches?: string[] }
 export interface SignedScan { id: string; name: string; extension: string; mime: string; size: number; sha256: string; status: 'Menunggu Verifikasi' | 'Valid' | 'Perlu Koreksi'; note?: string; uploadedAt: string; verifiedAt?: string; verifiedBy?: string }
 export interface State { actorUserId?: string; settings?: { ppNumberFormat: string; nextPpSequence: number; ppNumberFormatVersion?: number; issuedPpNumbers?: Record<string,{sequence:number;pattern:string;branch:string;period:string;at:string}> }; branches?: { id: string; code: string; name: string; active: boolean; regionId?:string|null; regionName?:string }[]; schema: number; generation: string; role: Role; scenario: string; projects: Project[]; khs: Khs[]; deals: Deal[]; spks: Spk[]; terms: Term[]; bapps: Bapp[]; events: Event[]; users: User[]; profile: { name: string; email: string }; lastSaved: string }
@@ -150,6 +151,7 @@ export function blankDeal(s: State, projectId: string): Deal {
 }
 export function dealErrors(s: State, d: Deal, formal = false, wholeVolumes = true) {
   const e: string[] = [], p = getProject(s, d.projectId);
+  const checkMandor=sphThresholdApplies(s,d),sourceRows=new Map(getProject(s,p.rootId).boq.map(row=>[row.id,row])),catalog=new Map(s.khs.map(k=>[k.id,k])),mandorRows=new Map(p.planBudget?.mandor.map(row=>[row.rowId,row])??[]);
   if (!usesContractBundle(p)&&(p.boqStatus !== 'Final' || p.status !== 'Sah' || ((p.workflowVersion ?? 1) >= 2 && p.approvals?.length !== approvalRoles(p, true).length))) e.push('PP harus sah dan BOQ harus final.');
   if (!d.no.trim() || !d.mandor.trim()) e.push('Nomor BA KH dan Mandor wajib diisi.');
   if (s.deals.some(v => v.id !== d.id && v.no === d.no.trim())) e.push('Nomor BA KH sudah digunakan.');
@@ -157,12 +159,12 @@ export function dealErrors(s: State, d: Deal, formal = false, wholeVolumes = tru
   if(wholeVolumes&&d.rows.some(r=>!validVolume(r.qm)||!validVolume(r.qs)))e.push(VOLUME_MESSAGE);
   for (const r of d.rows) for (const c of ['m', 's'] as Component[]) if (r[c]) {
     const q = c === 'm' ? r.qm : r.qs, price = c === 'm' ? r.pm : r.ps, cap = c === 'm' ? r.capM : r.capS;
-    if (cap === null || !(wholeVolumes?validVolume:isHistoricalVolume)(q) || q <= 0 || q > capacity(s, p, r.rowId, c, d.id)) e.push(`${r.rowId.split('-row-').at(-1)} · Volume ${c === 'm' ? 'Material' : 'Jasa'} melebihi ketersediaan atau tidak valid.`);
+    if (cap === null || !(wholeVolumes?validVolume:isHistoricalVolume)(q) || q <= 0 || q > capacity(s, p, r.rowId, c, d.id)) e.push(`${catalog.get(sourceRows.get(r.rowId)?.khsId??'')?.code??r.rowId} · Volume ${c === 'm' ? 'Material' : 'Jasa'} melebihi ketersediaan atau tidak valid.`);
     if (!Number.isFinite(price) || price < 0 || price > (cap ?? 0)) e.push(`Harga ${c === 'm' ? 'Material' : 'Jasa'} harus 0 sampai harga KHS komponen tersebut.`);
     for (const proposal of c === 'm' ? [r.sphM, r.offerM] : [r.sphS, r.offerS]) if (!Number.isFinite(proposal) || proposal < 0) e.push('Harga SPH/penawaran harus angka nonnegatif.');
-    if(sphThresholdApplies(s,d)) {
-      const threshold=mandorSphThreshold(p,r.rowId,c),sph=c==='m'?r.sphM:r.sphS,component=c==='m'?'Material':'Jasa';
-      const root=getProject(s,p.rootId),source=root.boq.find(row=>row.id===r.rowId),code=s.khs.find(k=>k.id===source?.khsId)?.code??r.rowId;
+    if(checkMandor) {
+      const candidate=c==='m'?mandorRows.get(r.rowId)?.priceM:mandorRows.get(r.rowId)?.priceS,threshold=typeof candidate==='number'&&Number.isFinite(candidate)&&candidate>=0?candidate:null,sph=c==='m'?r.sphM:r.sphS,component=c==='m'?'Material':'Jasa';
+      const code=catalog.get(sourceRows.get(r.rowId)?.khsId??'')?.code??r.rowId;
       if(threshold===null)e.push(`Referensi BOQ TA - Mandor ${component} ${code} belum tersedia.`);
       else if(sph>threshold)e.push(`SPH ${component} ${code} melebihi threshold BOQ TA - Mandor (maksimal ${money(threshold)} per satuan).`);
       if(threshold!==null&&price>threshold)e.push(`Harga kesepakatan ${component} ${code} melebihi threshold BOQ TA - Mandor (maksimal ${money(threshold)} per satuan).`);
@@ -179,7 +181,7 @@ export function dealErrors(s: State, d: Deal, formal = false, wholeVolumes = tru
 }
 export function saveDeal(s: State, input: Deal, action: 'save' | 'generate' | 'attest' = 'save') {
   recordCommand('saveDeal', [input, action]);
-  requireAdmin(s);assertBundleEditable(getProject(s,input.projectId),action); const old = s.deals.find(v => v.id === input.id); if (old?.status === 'Sah') throw new Error('Snapshot BA KH sah tidak dapat diedit.'); const d = syncBakhSigner(s,syncDealNumber(s,syncBakhPeriod(s,structuredClone(input)))); d.evidence = old?.evidence ?? '';delete d.signingPlace;
+  requireAdmin(s);const parent=getProject(s,input.projectId);if(draftSyncPending(s,parent))throw Error(DRAFT_SYNC_REQUIRED);if(!s.deals.some(v=>v.id===input.id)&&usesContractBundle(parent)&&s.deals.some(v=>v.projectId===parent.id))throw Error('PP sudah memiliki BA KH. Buka kembali dokumen yang tersimpan.');assertBundleEditable(parent,action); const old = s.deals.find(v => v.id === input.id); if (old?.status === 'Sah') throw new Error('Snapshot BA KH sah tidak dapat diedit.'); const d = syncBakhSigner(s,syncDealNumber(s,syncBakhPeriod(s,structuredClone(input)))); d.evidence = old?.evidence ?? '';delete d.signingPlace;
   if(old?.status!=='Terbit'&&!bakhPeriod(getProject(s,d.projectId)))throw new Error('Jadwal PP belum lengkap atau total HK belum valid untuk periode BA KH otomatis.');
   if(input.mandorSelection){d.masterMandor={...input.mandorSelection};}else if(old?.masterMandor){d.masterMandor={...old.masterMandor};d.mandor=old.mandor;}else delete d.masterMandor;
   delete d.mandorSelection;
@@ -189,6 +191,7 @@ export function saveDeal(s: State, input: Deal, action: 'save' | 'generate' | 'a
   if (old?.status === 'Terbit') { if (action !== 'attest') throw new Error('BA KH terbit terkunci; hanya pengesahan dokumen tersedia.'); Object.assign(d, structuredClone(old)); } else { d.documentDatePolicy=DOCUMENT_DATE_POLICY;d.signingPlace=projectSigningPlace(getProject(s,d.projectId));d.place=old?.place??input.place??''; }
   const e = dealErrors(s, d, action !== 'save', old?.status!=='Terbit'); if (e.length) throw new Error(e.join('\n'));
   d.status = action === 'attest' ? 'Sah' : action === 'generate' ? 'Terbit' : 'Draft';
+  if(parent.contractBundle?.draftReview?.[d.id])parent.contractBundle.draftReview[d.id]=[];
   if (old) s.deals[s.deals.indexOf(old)] = d; else s.deals.push(d); log(s, action === 'attest' ? 'BA KH disahkan' : action === 'generate' ? 'BA KH diterbitkan' : 'Negosiasi disimpan', d.no, `/ba-kh/${d.id}`); return d.id;
 }
 export function blankSpk(s: State, dealId: string): Spk { const d = getDeal(s, dealId),p=getProject(s,d.projectId); return syncSpkSigner(s,syncSpkIssuance({ documentDatePolicy:DOCUMENT_DATE_POLICY,id: uid('spk'), dealId, no: contractNumber(p.no,'02'), status: 'Draft', date: issueDateSuggestion(p,'spk'), start: d.start, end: d.end, place: d.place, address: '', supervisor: '', phone: '', signer: d.signer, position: '', evidence: '' },p)); }

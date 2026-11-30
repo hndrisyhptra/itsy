@@ -1,5 +1,15 @@
 # Laravel rebuild QA — 2 November 2026
 
+## 30 November 2026 — PP / BA KH / SPK Draft sync
+
+Full PHP **579tes/17.826assertions**,0failure/error,124,943s/148,50MB, process512M/XAMPP8.2.4/SQLite`:memory:`failclosed/fakedisk. Sync focused **6/115**,2,588s66,50MB. Compatibility AgreementThreshold/SphThreshold/BudgetPidAllocation **29/461**,6,081s60,50MB. Latest frontend **532tes**0fail/skip,4684,56ms; TypeScript/Vite/build/checkassets **54refs45preloads×3**,Pint/diffcheck passed.
+
+Real queued synthetic workbook26rows→PP→DraftBAKH/SPK→Sync bothunits: same IDs/numbers/contractcomponents, Owner10→8fullMandor follows, replay sameUUID/no duplication/body409, lowerMandorPrice review blocks submit until validBAKHSave. Source pending/duplicate prevention/locked422/Branch422/Finance403/stale409 and lateSQLtrigger failure fullrollback; useditemremoval retains FK/history and422rollback. Existing Operation revision/BudgetPID cap tests now explicitly Sync before resubmit, retaining actual previousapproval/PID assertions. Query69HTTP/onecomponentbatch bothunits; normal reimport61,500BOQ59/500BARP50/detail13/full20PP353/incremental8 retained.
+
+ActualReactApp/API **mock** bothunits: Owner10→8 autoMandor, confirmationTIDAK0POST/YA1POST, existingBAKH/SPKresume,375/768/1440×lightdark0rootOverflow/0JSerror; screenshots inspected. Initial SPK browser mock omitted privateprofile/queue response shapes; corrected fixture to actual contracts, no productionguard loosened. Initial full run exposed malformedlegacy source and stalebudget test; pending helper now exits before unnecessarysource reads for unmarkedlegacy, budgetfixture uses requiredexplicitSync. Finalfull result above passed.
+
+No activeits/ENV/key/worker/server/Dompis/migration/deploy writes, no physicalMySQL/MariaDB/aaPanel/load/concurrency/newWordPDF/realworker claim. Feature complete; browser API simulated separately from actualSQLiteHTTP tests. Source+build/checkassets/operatorcacheclear, no newmigration/specificworkerrestart. [Contract](PP_DRAFT_SYNC.md), [audit](qa/pp-draft-sync-20261130.json).
+
 ## 26 November 2026 — Nilai Pengajuan Pembayaran replaces Budget card
 
 Frontend-only readmodel/view correction, **523tests passed**,0failed/skipped4,885s. TypeScript/Vite/build and assets **54refs45preloads×3**, diffcheck passed. Two new tests verify card/matrixgross600 (pending+ready+paid), exclude financialreturn/Draft/reject/revision/Cancel, retainnetpaid195/outstanding390/exactroutes/uniquePID and fullypaid late scan correction. Existing matrix/detail/requestsum/oldmoney/Operation tests remain green. No fresh fullPHPsuite because PHP/API/schema unchanged.

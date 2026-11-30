@@ -79,7 +79,7 @@ class PrototypeWorkspaceService
     {
         if (($before['schema'] ?? 1) < 3 || $input['revision'] >= $currentRevision
             || ! in_array($input['command'], ['saveProject', 'saveProjectBundle'], true)
-            || ($input['args'][1] ?? false) !== false) {
+            || ($input['args'][1] ?? false) !== false || ($input['args'][2] ?? false) === true) {
             return false;
         }
         $p = $input['args'][0] ?? null;
@@ -171,9 +171,19 @@ class PrototypeWorkspaceService
                 $ids = array_column($input['args'][0], 'id');
                 abort_if(DB::table('upload_tasks')->where('workspace_id', $row->id)->whereIn('document_id', $ids)->where('kind', 'transfer-proof')->whereIn('status', ['queued', 'processing'])->exists(), 422, 'Tunggu antrean bukti transfer selesai sebelum memindahkan pengajuan.');
             }
+            if ($input['command'] === 'saveProjectBundle' && ($input['args'][2] ?? false) === true) {
+                $project = collect($before['projects'])->firstWhere('id', $input['args'][0]['id'] ?? '');
+                abort_unless($project, 422, 'Simpan PP sebelum sinkronisasi draf.');
+                [$deal, $orders] = ProjectDraftSync::guard($before, $project);
+                abort_if(DB::table('upload_tasks')->where('workspace_id', $row->id)->whereIn('document_id', [$project['id'], $deal['id'], ...array_column($orders, 'id')])->whereIn('status', ['queued', 'processing'])->exists(), 422, 'Tunggu seluruh upload paket selesai sebelum sinkronisasi draf.');
+            }
             if ($input['command'] === 'submitProjectBundle') {
                 $project = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
                 abort_unless($project && PrototypeDomain::usesContractBundle($project), 422, 'Paket PP tidak ditemukan.');
+                abort_if(ProjectDraftSync::pending($before, $project), 422, ProjectDraftSync::REQUIRED);
+                foreach ($project['contractBundle']['draftReview'] ?? [] as $notes) {
+                    abort_if(! empty($notes), 422, 'Periksa penyesuaian harga/volume di BA KH lalu Simpan Draft sebelum Ajukan Paket.');
+                }
                 $dealIds = collect($before['deals'])->where('projectId', $project['id'])->pluck('id')->all();
                 foreach (collect($before['spks'])->whereIn('dealId', $dealIds) as $spk) {
                     app(FinanceDocuments::class)->requirePayee($row, $spk['id']);

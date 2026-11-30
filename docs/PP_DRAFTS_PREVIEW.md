@@ -1,5 +1,11 @@
 # Draft PP, cap preview dan penghapusan batas BOP — 5 November 2026
 
+## 30 November 2026 — Explicit Sync supersedes Draft-only reference handling
+
+[PP_DRAFT_SYNC.md](PP_DRAFT_SYNC.md) is the current rule for explicit editable package synchronization. After relevant PP edits, reuse exact saved Draft BA KH/SPK via Simpan & Sync Draf BA KH or Sync Draf BA KH; keep UUIDs/numbers/private payee snapshots. Full planned quantities follow new full quantities; valid manual scope/prices remain, excess needs review+valid BA KH Save before submit. Atomic source/children update is validated before existing reference/ledger checks. Normal save does not silently rewrite children and GET never syncs.
+
+The older blanket child-reference removal restriction below is superseded **only** for explicit safe Draft sync. Persisted movement/release/actual/payment references still block physical deletion with422/fullrollback; no FKdisable/cascade/history deletion. Pending/Sah/Terbit/downstream/ambiguous packages stay protected. ExistingnewDraft concurrency/response-loss receipt recovery and legacyflow rules remain. Source+build/checkassets, no newmigration/workerrestart. [QA](qa/pp-draft-sync-20261130.json).
+
 ## 26 November 2026 — Server Error PP: komponen BOQ sudah dirujuk BA KH
 
 Log aaPanel yang dikirim pengguna menunjukkan **MySQL1451/a3_fk_037**: `contract_components.boq_component_id` masih merujuk `boq_components.id_boq_component` yang hendak dihapus oleh `RelationalWorkflowStore::projectChildren`. Ini bukti penyebab SQL500; bukan error validasi Header. Tombol **Validasi** memeriksa formulir di browser, sedangkan **Simpan & Lanjut BA KH** menjalankan saveProjectBundle(false) dan baru membuka BA KH setelah konfirmasi penyimpanan server.

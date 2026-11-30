@@ -478,7 +478,7 @@ class BudgetPidAllocationTest extends TestCase
         $p['planBudget']['excludedMaterialRowIds'] = ['material-row'];
         $p['planBudget']['materials'][] = ['id' => 'manual-extra', 'name' => 'Extra', 'unit' => 'pcs', 'qty' => 1, 'price' => 1000];
         $p['planBudgetTotals'] = ['mandorM' => 0, 'mandorS' => 0, 'ownerM' => 0, 'ownerS' => 0, 'bop' => 0];
-        $this->api('saveProjectBundle', [$p, false])->assertOk();
+        $this->api('saveProjectBundle', [$p, false, true])->assertOk(); // Explicitly sync draft contracts before exercising current PID caps.
         $p = $this->project($p['id']);
         $this->assertEquals(400, $p['planBudgetTotals']['mandorM']);
         $this->assertEquals(500, $p['planBudgetTotals']['mandorS']);

@@ -1,5 +1,7 @@
 # it's Area 3 — Construction Workspace
 
+**30 November 2026 — Sync draf BA KH/SPK setelah edit PP:** tombol berubah menjadi Simpan & Sync Draf BA KH / Sync Draf BA KH sesuai perubahan. Konfirmasi menampilkan rinciannya; nomor/UUID BA KH/SPK yang sama digunakan kembali. Harga/volume khusus yang disesuaikan wajib diperiksa dan BA KH disimpan sebelum pengajuan. Dokumen terkunci serta riwayat tetap dilindungi. Optimasi diwajibkan di AGENTS.md. Deploy source+build/checkassets, tanpa migration baru/restart worker khusus. [Cara pakai, pengujian dan batas](docs/PP_DRAFT_SYNC.md).
+
 **26 November 2026 — Card Nilai Pengajuan Pembayaran:** menggantikan Sisa Budget PID, menampilkan total bruto sebelum PPh, jumlah pengajuan dan ID Project. Klik membuka rincian/pencarian/pagination; nilai konsisten dengan matriks, draf/revisi/ditolak/Cancel dikecualikan. Dashboard tidak lagi meminta ringkasan Budget PID; diagram tetap disembunyikan. Build/checkassets diperlukan, tanpa migration/workerrestart. [Aturan dan QA](docs/DASHBOARD_EXECUTIVE.md).
 
 **26 November 2026 — Diagram dashboard disembunyikan sementara:** diagram batang pembayaran bulanan dan pilihan tahun tidak ditampilkan. Sembilan card, rincian, filter dan tabel monitoring tetap tersedia. Deploy build terbaru; tanpa migration atau restart worker.

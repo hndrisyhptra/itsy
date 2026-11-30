@@ -168,7 +168,6 @@ trait PrototypeWorkflowV2
         if ($stableBudget !== null) {
             $input['planBudget'] = $stableBudget;
         }
-        $boqReferences = ProjectBoqIdentity::references($this->state, $p + ['boq' => $rows]);
         if ($automaticPrices) {
             $p['budget'] = $this->boqTotal(['boq' => $rows, 'moneyPolicy' => $p['moneyPolicy'] ?? null]);
         }
@@ -191,6 +190,7 @@ trait PrototypeWorkflowV2
                     $p[$key] = $old[$key];
                 }
             }
+            $p = ProjectDraftSync::alignVolumes($p, $old, $source);
             $p = ProjectPlanBudget::apply($p, $owners, $submit, true);
             $actor = $this->existing('users', $this->state['actorUserId'] ?? '') ?? [];
             $p['preparedBy'] = $old['preparedBy'] ?? ['userId' => $actor['id'] ?? '', 'name' => $actor['name'] ?? '', 'nik' => $actor['nik'] ?? '', 'role' => $this->state['role'], 'at' => now()->toISOString()];
@@ -207,6 +207,18 @@ trait PrototypeWorkflowV2
                 $p['signatureUsers'][$role] = ['userId' => $u['id'], 'name' => $u['name'], 'nik' => $u['nik'] ?? '', 'job' => trim($u['jabatan'] ?? '')];
             }
         }
+        if ($version >= 3) {
+            $p['approverUserIds'] = $assignments;
+        }
+        if ($this->syncingContractDrafts) {
+            [$this->state, $p] = ProjectDraftSync::apply($this->state, $old, array_replace($old, $p, ['boq' => $rows]));
+            foreach ($this->state['deals'] as $deal) {
+                if ($deal['projectId'] === $p['id']) {
+                    $this->validateDeal($deal, false, true);
+                }
+            }
+        }
+        $boqReferences = ProjectBoqIdentity::references($this->state, $p + ['boq' => $rows]);
         $p['no'] = $old['no'] ?? $this->nextProjectNumber($p);
         $id = $this->saveProject($p, $submit, $automaticPrices && ! $submit);
         $p = $this->record('projects', $id);
@@ -241,7 +253,7 @@ trait PrototypeWorkflowV2
         if ($marker = OperationProjectRevision::marker($old, $scheme, $this->state['actorUserId'], $this->state)) {
             $p['operationApprovalRevision'] = $marker;
         }
-        if (isset($old['contractBundle'])) {
+        if (isset($old['contractBundle']) && ! $this->syncingContractDrafts) {
             $p['contractBundle'] = $old['contractBundle'];
         }
         if (isset($old['headApprovalReopen'])) {

@@ -10,12 +10,14 @@ trait ProjectContractBundle
 {
     private ?string $submittingContractBundle = null;
 
+    private bool $syncingContractDrafts = false;
+
     public static function usesContractBundle(array $project): bool
     {
         return ($project['contractBundle']['version'] ?? null) === 1;
     }
 
-    private function saveProjectBundle(array $input, bool $submit): string
+    private function saveProjectBundle(array $input, bool $submit, bool $syncDrafts = false): string
     {
         $old = $this->existing('projects', $input['id'] ?? '');
         if ($old && ($old['workflowVersion'] ?? 1) < 3) {
@@ -27,9 +29,26 @@ trait ProjectContractBundle
         if ($submit) {
             $this->fail('Simpan PP, lengkapi BA KH dan SPK, lalu Ajukan Paket dari SPK.');
         }
-        $id = $this->saveProjectV2($input, false);
+        if ($syncDrafts) {
+            if (! $old) {
+                $this->fail('Simpan PP sebelum sinkronisasi draf.');
+            }
+            ProjectDraftSync::guard($this->state, $old);
+        }
+        $this->syncingContractDrafts = $syncDrafts;
+        try {
+            $id = $this->saveProjectV2($input, false);
+        } finally {
+            $this->syncingContractDrafts = false;
+        }
         $p = $this->record('projects', $id);
-        $p['contractBundle'] = $old['contractBundle'] ?? ['version' => 1, 'submissions' => []];
+        $p['contractBundle'] ??= $old['contractBundle'] ?? ['version' => 1, 'submissions' => []];
+        if (! $syncDrafts) {
+            $p = ProjectDraftSync::remember($this->state, $old, $p);
+        } else {
+            $this->log('Draf BA KH dan SPK disinkronkan', $p['no'], '/project-plan/'.$id);
+            $this->state['events'][0]['draftSync'] = $p['contractBundle']['draftSync'];
+        }
         $this->put('projects', $p);
 
         return $id;
@@ -50,6 +69,14 @@ trait ProjectContractBundle
         $p = $this->record('projects', $id);
         if (! self::usesContractBundle($p) || ! $this->canReviseSubmission($p)) {
             $this->fail('Paket PP belum dapat diajukan pada status ini.');
+        }
+        if (ProjectDraftSync::pending($this->state, $p)) {
+            $this->fail(ProjectDraftSync::REQUIRED);
+        }
+        foreach ($p['contractBundle']['draftReview'] ?? [] as $notes) {
+            if ($notes) {
+                $this->fail('Periksa penyesuaian harga/volume di BA KH lalu Simpan Draft sebelum Ajukan Paket.');
+            }
         }
         [$deals, $spks] = $this->bundleDocuments($id);
         if (! $deals || count($spks) !== count($deals)) {

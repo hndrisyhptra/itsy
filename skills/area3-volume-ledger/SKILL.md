@@ -3,6 +3,11 @@ name: area3-volume-ledger
 description: Implement and reconcile its Area 3 BOQ component volume reservations, commitments, accepted actuals, authorized release and continuation allocation without double use.
 ---
 
+## 30 November 2026 — Explicit Draft synchronization
+
+Follow docs/PP_DRAFT_SYNC.md and the standing optimization rule in AGENTS.md. Only explicit saved editable package Sync may align exact Draft BA KH/SPK before reference validation; stable identities/private snapshots/receipt+revision+scope/ledger/PID remain. Valid subsets/prices retained, corrected caps require real BA KH Save before submission. No GET/backfill/reset or unsafe history deletion; movement/release/actual/payment references still422rollback. Sync-only upsert100/bounded maps+UI, test bothunits/stale/replay/latefailure/query budgets and distinguish mock browser from memoryHTTP/physicalserver evidence. No newmigration/endpoint/poller/worker/liveits/server/Dompis mutation.
+
+
 ## 26 November 2026 — PP referenced BOQ components
 
 Follow latest docs/PP_DRAFTS_PREVIEW.md. UseraaPanellog1451/a3_fk_037 provesBOQprunecontractFK. Rooteditable sameexactPP+KHS ID stable across reupload/order/newUUID, editablebudgetreferenceIDs only remapped (Mandor/materialsource/exclusions), prices/manualrows/provenanceunchanged; no sibling/name/code/order fallback oroldIDrebind. Loadedgraphrootdeals/childallocations blockusedcomponentremoval, existingledgeravailable guardsqtybelowused evenReview. SQLpruneEXISTScontract/movement/releaseonlyactualcandidates≤3,0newnormalSQL,422rollback/noFKdisable/cascade/historydeletion/repair. ExistingSah/paid/private/approval/PIDmanifest/receipt/sourceguards retained. Reproreal26queue+BAKH/SPK+reimportbothunits61HTTP, normal64;567PHP17559assertions/510frontend/29focused450assertions/build/assets/browsermock4cases passed. No newmigration/API/dependency/poller/liveits/env/worker/server/Dompiswrite. Deploysource+build/checkassets/cacheclear, no specificworkerrestart; distinguishserverlog frommemory/mock tests and physicalserver/exportlimits.

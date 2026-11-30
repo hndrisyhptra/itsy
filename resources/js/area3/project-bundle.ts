@@ -1,25 +1,28 @@
+import {type DraftSource,type DraftSyncRecord,rememberDraftSources,draftSyncPending,DRAFT_SYNC_REQUIRED} from './project-draft-sync';
 import { spkIssuanceError } from './document-issuance';
-import { type State, type Project, type Deal, getProject, getDeal, requireAdmin, dealErrors, now } from './domain';
+import { type State, type Project, type Deal, getProject, getDeal, requireAdmin, dealErrors, now, log } from './domain';
 import { saveProjectV2, canReviseSubmission } from './workflow';
 import { recordCommand } from './commands';
 import { spkCalendarDate, spkPeriodError } from './spk-issuance';
 
-export type ContractBundle={version:1;submissions:{id:string;at:string;documents:Record<string,Record<string,string>>}[]};
+export type ContractBundle={version:1;draftSources?:Record<string,DraftSource>;draftReview?:Record<string,string[]>;draftSync?:DraftSyncRecord;submissions:{id:string;at:string;documents:Record<string,Record<string,string>>}[]};
 export const usesContractBundle=(p:Pick<Project,'contractBundle'>)=>p.contractBundle?.version===1;
 export function bundleDocuments(s:State,p:Project){const deals=s.deals.filter(d=>d.projectId===p.id),ids=new Set(deals.map(d=>d.id));return {deals,spks:s.spks.filter(v=>ids.has(v.dealId))};}
 export function bundleEditable(p:Project){return usesContractBundle(p)&&canReviseSubmission(p);}
 export function assertBundleEditable(p:Project,action:string){if(usesContractBundle(p)&&(!canReviseSubmission(p)||action!=='save'))throw new Error('BA KH dan SPK paket hanya dapat diedit sebagai draf sebelum pengajuan bersama PP.');}
-export function saveProjectBundle(s:State,input:Project,submit=false){
-  recordCommand('saveProjectBundle',[input,submit]);requireAdmin(s);
+export function saveProjectBundle(s:State,input:Project,submit=false,syncDrafts=false){
+  recordCommand('saveProjectBundle',syncDrafts?[input,submit,true]:[input,submit]);requireAdmin(s);
   const old=s.projects.find(p=>p.id===input.id);
   if(old&&(old.workflowVersion??1)<3)throw new Error('PP historis tetap memakai alur tersimpan.');
   if(old&&!usesContractBundle(old)&&((old.approvalHistory?.length??0)>0||(old.approvals?.length??0)>0||old.status!=='Draft'))throw new Error('PP dengan riwayat approval tetap memakai alur tersimpan.');
   if(submit)throw new Error('Lengkapi BA KH dan SPK lalu ajukan paket dari SPK.');
-  const id=saveProjectV2(s,input,false),p=getProject(s,id);p.contractBundle=structuredClone(old?.contractBundle??{version:1,submissions:[]});return id;
+  const id=saveProjectV2(s,input,false,false,syncDrafts),p=getProject(s,id);p.contractBundle??=structuredClone(old?.contractBundle??{version:1,submissions:[]});if(!syncDrafts)rememberDraftSources(s,old,p);else{log(s,'Draf BA KH dan SPK disinkronkan',p.no,'/project-plan/'+p.id);s.events[0].draftSync=structuredClone(p.contractBundle.draftSync);}return id;
 }
 export function submitProjectBundle(s:State,id:string){
   recordCommand('submitProjectBundle',[id]);requireAdmin(s);const p=getProject(s,id);
   if(!bundleEditable(p))throw new Error('Paket PP belum dapat diajukan pada status ini.');
+  if(draftSyncPending(s,p))throw Error(DRAFT_SYNC_REQUIRED);
+  if(Object.values(p.contractBundle?.draftReview??{}).some(notes=>notes.length))throw Error('Periksa penyesuaian harga/volume di BA KH lalu Simpan Draft sebelum Ajukan Paket.');
   const {deals,spks}=bundleDocuments(s,p);
   if(!deals.length||deals.length!==spks.length)throw new Error('Lengkapi BA KH dan SPK sebelum mengajukan paket PP.');
   saveProjectV2(s,p,true,true);const saved=getProject(s,id);

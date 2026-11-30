@@ -1,3 +1,4 @@
+import {applyDraftSync,alignDraftPlanVolumes} from './project-draft-sync';
 import {stabilizeProjectBoq,validateProjectBoq} from './project-boq-identity';
 import { planningDates, projectIssueError } from './document-issuance';
 import { isOperation, OPERATION_APPROVERS, eligibleApprover, unitOptions } from './work-unit';
@@ -68,7 +69,7 @@ export function assertAssigned(s: State, document: AssignedDocument, role: Role)
 export function projectApprovalRole(p: Project): Role | undefined { return p.status === 'Diajukan' ? nextApprovalRole(p,true) : undefined; }
 export function canApproveProject(s: State, p: Project) { const role = projectApprovalRole(p); return !!role && role === s.role && s.actorUserId === selectedApprover(p,role) && s.users.some(u => u.id === s.actorUserId && u.active && u.role === role); }
 export function canApproveTerm(s: State, t: Term) { const role = t.status === 'Diajukan' ? nextApprovalRole(t) : undefined; return !!role && role === s.role && ((t.workflowVersion ?? 1) < 2 || ((s.actorUserId === selectedApprover(t,role)||t.paymentFlow==='kasbon-settlement-v2'&&role==='Finance'&&!t.approverUserIds?.Finance) && s.users.some(u => u.id === s.actorUserId && u.active && u.role === role))); }
-export function saveProjectV2(s: State, input: Project, submit: boolean, submittingBundle=false) {
+export function saveProjectV2(s: State, input: Project, submit: boolean, submittingBundle=false,syncDrafts=false) {
   requireAdmin(s); const p = structuredClone(input), old = s.projects.find(x => x.id === p.id);
   delete p.budgetPidSelection;
   if(submit&&old?.contractBundle&&!submittingBundle)throw new Error('Lengkapi BA KH dan SPK lalu ajukan paket dari SPK.');
@@ -94,18 +95,20 @@ export function saveProjectV2(s: State, input: Project, submit: boolean, submitt
     const catalog=new Map(s.khs.map(k=>[k.id,k]));
     p.boq = p.boq.map(r => { const k = catalog.get(r.khsId); if (!k?.active || !validVolume(r.qty) || r.qty <= 0) throw new Error('BOQ harus memakai designator aktif dan volume positif bilangan bulat tanpa desimal.'); const mismatch=!!p.boqUpload && (r.excelM!==k.m || r.excelS!==k.s); const reviewed=version>=3 || !mismatch || (r.reviewed && !!r.note.trim() && r.version===k.version && r.m===k.m && r.s===k.s); if(submit && !reviewed) throw new Error('Review selisih harga Excel dengan Master KHS dan isi alasan sebelum pengajuan.'); return { ...r, m: k.m, s: k.s, excelM: p.boqUpload?r.excelM:k.m, excelS: p.boqUpload?r.excelS:k.s, version: k.version, reviewed, note: version>=3?AUTO_KHS_NOTE:p.boqUpload?r.note:'Input manual dari Master KHS' }; });
     Object.assign(p,stabilizeProjectBoq(p,old));
-    validateProjectBoq(s,p,old);
     if(version>=3){p.budget=boqTotal(p);p.boqPricingPolicy=AUTO_KHS_POLICY;}else delete p.boqPricingPolicy;
     p.boqStatus = submit ? 'Final' : p.boq.length ? 'Review' : 'Belum diimpor';
   }
   if (version >= 3) {
     p.planBudget ??= old?.planBudget; p.riskLevel ??= old?.riskLevel; p.signatureRows ??= old?.signatureRows;
     const actor=s.users.find(u=>u.id===s.actorUserId);
+    Object.assign(p,alignDraftPlanVolumes(p,old));
     Object.assign(p,applyBudgetPlan(s,p,submit,true));
     p.preparedBy={...(old?.preparedBy??{userId:actor?.id??'',name:actor?.name??'',nik:actor?.nik??'',role:s.role,at:now()}),job:s.users.find(u=>u.id===(old?.preparedBy?.userId??actor?.id))?.jabatan?.trim()??''};
     p.previousPlanning=old?.previousPlanning??(old&&!old.planBudget?{costs:structuredClone(old.costs),risk:old.risk,communication:old.communication,quality:old.quality}:undefined);
     p.signatureUsers=Object.fromEntries(Object.entries(chain).map(([role,id])=>{const u=s.users.find(u=>u.id===id)!;return [role,{userId:u.id,name:u.name,nik:u.nik??'',job:u.jabatan?.trim()??''}];}));
   }
+  if(syncDrafts){if(!old)throw Error('Simpan PP sebelum sinkronisasi draf.');applyDraftSync(s,old,p);}
+  validateProjectBoq(s,p,old);
   const dateError=projectIssueError(p,submit);if(dateError)throw new Error(dateError);
   const errors = projectErrors(s, p,version>=3&&!p.parentId&&!submit); if (errors.length) throw new Error(errors.join('\n'));
   if (submit && (!p.intro.trim() || (!p.planTemplateVersion && (!p.team.length || p.team.some(t => !t.name.trim() || !t.job.trim()))) || (!p.planBudget && !p.risk.trim()) || !p.communication.trim() || !p.quality.trim() || p.schedule.some(v => (!p.planTemplateVersion || v.days > 0) && (!v.start || !v.end)))) throw new Error('Lengkapi seluruh rencana PP sebelum diajukan.');

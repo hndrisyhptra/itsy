@@ -1,5 +1,9 @@
 # Arsitektur aplikasi it's Area 3
 
+## 30 November 2026 — Atomic Draft source synchronization
+
+Pure PHP/TS ProjectDraftSync indexes canonical BOQ/Mandor/source maps and produces exact Draft child changes. Existing saveProjectBundle explicit third flag operates under existing workspace/PID locks/revision/receipt transaction; server pins contractBundle draftSources/draftReview/draftSync, actual before-after audit. Validated children updated before BOQ reference/ledger checks; safe contract prune precedes BOQ prune, deterministic identity check and upsert100 preserve component IDs. Historical references remain protected by FK/422rollback. Normal GET/paid/pending history untouched; no endpoint/schema/migration/dependency/poller. Source projection memoized, confirmation20+20DOM, child form cache bound SyncUUID, exact saved-route resume. Approver-only input changes still save. [Lifecycle, query metrics, QA and deployment](PP_DRAFT_SYNC.md).
+
 ## 26 November 2026 — Requested payment instead of remaining PID budget
 
 ExecutiveDashboard removes budget hook/modal/refresh and uses requested metric from loaded matrix contributors via indexedMap. Same scoped gross sources/card/table/detail, normalizeduniquePID count, exactpayment route/labels; shared read predicate excludes unpaidfinanceReturn/correction but retains fullypaid late scan gross and all recordedpaid.0additionalSQL/API/request/poller/dependency/schema/businesswrites; previous readonlybudget API retained for compatibility, never called by Dashboard. [Current contract](DASHBOARD_EXECUTIVE.md).

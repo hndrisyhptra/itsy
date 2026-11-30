@@ -1,5 +1,9 @@
 # Optimasi query dan respons aplikasi
 
+## 30 November 2026 — Draft sync without per-component writes
+
+Sync uses loaded maps for BOQ/KHS/Mandor/deal lookups, memoized editor projection and bounded confirmation20changes+20notes. Existing saveProjectBundle third flag avoids separate PP/BAKH/SPK POSTs. One indexed upload EXISTS, persisted contract-component identity batch and downstream EXISTS guard the transaction; sync-only contract upsert buffers100 replace per-component updateOrInsert. 26BOQ actualHTTP fixture bothunits: **69queries/one componentbatch**. Ordinary26rowreimportwithchildren61,500BOQ59,500BARP50/detail13,20PPfull353/incremental8 unchanged. No GET queries/new endpoint/poller/dependency/schema; metadata is bounded current source plus actual-change audit within existing JSON. Existing graph still loads, movement history prevents unsafe prune, and query counts are fixture evidence rather than production latency guarantees. AGENTS.md now requires relevant optimization and measured QA for every feature/fix. [Evidence and limits](PP_DRAFT_SYNC.md).
+
 ## 26 November 2026 — Requested payment card without budget reads
 
 Dashboard no longer mounts useDashboardBudget/BudgetModal, eliminating the prior summary3HTTPqueries/detail4query requests for this view. NilaiPengajuanPembayaran reuses existing scoped matrix and one Map of termID→gross, no pertermfind/SQL/privatefetch/newendpoint/poller. Existing generic modal20DOM and normalizedPID Set reused; all source money/ledger/history intact. Previous budgetAPI remains compatible but is not fetched by Dashboard. Not a server-load benchmark.

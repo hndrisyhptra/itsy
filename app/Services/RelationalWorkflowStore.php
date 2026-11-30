@@ -17,6 +17,8 @@ class RelationalWorkflowStore
 
     private array $khsIndex = [];
 
+    private array $syncDeals = [];
+
     private const RECORDS = [
         'projects' => ['project_plans', 'id_pp'], 'deals' => ['contracts', 'id_contract'],
         'spks' => ['work_orders', 'id_spk'], 'terms' => ['payment_terms', 'id_payment_term'],
@@ -100,6 +102,7 @@ class RelationalWorkflowStore
         }
         $this->userCache = [];
         $this->khsIndex = array_column($state['khs'], null, 'id');
+        $this->syncDeals = $this->prepareDraftSync($workspace, $state, $previous ?? []);
         $changed = [];
         foreach (self::RECORDS as $collection => $_) {
             $old = array_column($previous[$collection] ?? [], null, 'id');
@@ -237,18 +240,29 @@ class RelationalWorkflowStore
             if ($oldDeal && $oldDeal['projectId'] === $d['projectId'] && $oldDeal['rows'] === $d['rows']) {
                 continue; // Status/signature corrections retain identical component snapshots.
             }
+            $componentRows = [];
             foreach ($d['rows'] as $r) {
                 foreach (['m', 's'] as $c) {
                     if (empty($r[$c]) || ($r[$c === 'm' ? 'qm' : 'qs'] ?? 0) <= 0) {
                         continue;
                     }
                     $component = $key('boq-component', $p['rootId'].'|'.$r['rowId'].'|'.$c);
-                    DB::table('contract_components')->updateOrInsert(['id_contract_component' => $key('contract-component', $d['id'].'|'.$r['rowId'].'|'.$c)], [
+                    $componentRow = ['id_contract_component' => $key('contract-component', $d['id'].'|'.$r['rowId'].'|'.$c)] + [
                         'contract_id' => $key('deals', $d['id']), 'boq_component_id' => $component,
                         'quantity' => $r[$c === 'm' ? 'qm' : 'qs'], 'khs_ceiling_snapshot' => $r[$c === 'm' ? 'capM' : 'capS'],
                         'sph_price' => $r[$c === 'm' ? 'sphM' : 'sphS'], 'offered_price' => $r[$c === 'm' ? 'offerM' : 'offerS'], 'agreed_price' => $r[$c === 'm' ? 'pm' : 'ps'],
-                    ]);
+                    ];
+                    if (isset($this->syncDeals[$d['id']])) {
+                        $componentRows[] = $componentRow;
+                    } else {
+                        $pk = $componentRow['id_contract_component'];
+                        unset($componentRow['id_contract_component']);
+                        DB::table('contract_components')->updateOrInsert(['id_contract_component' => $pk], $componentRow);
+                    }
                 }
+            }
+            foreach (array_chunk($componentRows, 100) as $chunk) {
+                DB::table('contract_components')->upsert($chunk, ['id_contract_component'], ['contract_id', 'boq_component_id', 'quantity', 'khs_ceiling_snapshot', 'sph_price', 'offered_price', 'agreed_price']);
             }
             $keep = collect($d['rows'])->flatMap(fn ($r) => collect(['m', 's'])->filter(fn ($c) => ! empty($r[$c]) && $r[$c === 'm' ? 'qm' : 'qs'] > 0)->map(fn ($c) => $key('contract-component', $d['id'].'|'.$r['rowId'].'|'.$c)))->all();
             DB::table('contract_components')->where('contract_id', $key('deals', $d['id']))->whereNotIn('id_contract_component', $keep)->delete();
@@ -482,6 +496,63 @@ class RelationalWorkflowStore
         }
     }
 
+    private function prepareDraftSync(PrototypeWorkspace $w, array $state, array $previous): array
+    {
+        $old = array_column($previous['projects'] ?? [], null, 'id');
+        $beforeDeals = array_column($previous['deals'] ?? [], null, 'id');
+        $afterDeals = array_column($state['deals'], null, 'id');
+        $sync = [];
+        foreach ($state['projects'] as $p) {
+            $prior = $old[$p['id']] ?? null;
+            $marker = $p['contractBundle']['draftSync']['id'] ?? null;
+            if (! $prior || ! $marker || $marker === ($prior['contractBundle']['draftSync']['id'] ?? null)) {
+                continue;
+            }
+            [$deal] = ProjectDraftSync::guard($previous, $prior);
+            $current = $afterDeals[$deal['id']] ?? null;
+            if (! $current || $current['projectId'] !== $p['id'] || $current['status'] !== 'Draft') {
+                throw new RuntimeException('Relasi sinkronisasi draf tidak sesuai.');
+            }
+            $contract = $this->id($w->id, 'deals', $deal['id']);
+            // A hidden persisted work/payment relation is not permission to rewrite history.
+            if (DB::table('payment_terms as t')->join('work_orders as v', 'v.id_spk', '=', 't.work_order_id')->where('v.contract_id', $contract)->exists()) {
+                throw ValidationException::withMessages(['boq' => 'BA RP/pembayaran tersimpan sudah merujuk SPK ini; sinkronisasi ditahan.']);
+            }
+            $existing = DB::table('contract_components')->where('contract_id', $contract)->get(['id_contract_component', 'boq_component_id']);
+            $expected = [];
+            foreach ($beforeDeals[$deal['id']]['rows'] as $r) {
+                foreach (['m', 's'] as $c) {
+                    if (! empty($r[$c]) && $r[$c === 'm' ? 'qm' : 'qs'] > 0) {
+                        $expected[$this->id($w->id, 'boq-component', $prior['rootId'].'|'.$r['rowId'].'|'.$c)] = $this->id($w->id, 'contract-component', $deal['id'].'|'.$r['rowId'].'|'.$c);
+                    }
+                }
+            }
+            foreach ($existing as $row) {
+                if (($expected[$row->boq_component_id] ?? null) !== $row->id_contract_component) {
+                    throw ValidationException::withMessages(['boq' => 'Identitas komponen kontrak tersimpan tidak sesuai; sinkronisasi ditahan.']);
+                }
+            }
+            $keep = [];
+            foreach ($current['rows'] as $r) {
+                foreach (['m', 's'] as $c) {
+                    if (! empty($r[$c]) && $r[$c === 'm' ? 'qm' : 'qs'] > 0) {
+                        $keep[] = $this->id($w->id, 'contract-component', $deal['id'].'|'.$r['rowId'].'|'.$c);
+                    }
+                }
+            }
+            $removed = $existing->whereNotIn('id_contract_component', $keep)->pluck('id_contract_component')->all();
+            foreach (array_chunk($removed, 500) as $ids) {
+                if (DB::table('term_actuals')->whereIn('contract_component_id', $ids)->exists() || DB::table('volume_releases')->whereIn('contract_component_id', $ids)->exists()) {
+                    throw ValidationException::withMessages(['boq' => 'Komponen draf sudah memiliki realisasi/pelepasan tersimpan; perubahan ditahan.']);
+                }
+                DB::table('contract_components')->where('contract_id', $contract)->whereIn('id_contract_component', $ids)->delete();
+            }
+            $sync[$deal['id']] = $p['rootId'];
+        }
+
+        return $sync;
+    }
+
     private function projectChildren(PrototypeWorkspace $workspace, array $p, array $state): void
     {
         $key = fn ($type, $source) => $this->id($workspace->id, $type, $source);
@@ -560,7 +631,11 @@ class RelationalWorkflowStore
             DB::table('boq_components')->upsert($chunk, ['id_boq_component'], ['boq_line_id', 'component', 'quantity', 'official_unit_price']);
         }
         $removed = DB::table('boq_lines')->where('root_pp_id', $pp)->whereNotIn('id_boq', $keep)->pluck('id_boq');
-        $components = DB::table('boq_components')->whereIn('boq_line_id', $removed)->pluck('id_boq_component');
+        $componentQuery = DB::table('boq_components')->whereIn('boq_line_id', $removed);
+        if (in_array($p['id'], $this->syncDeals, true)) {
+            $componentQuery = DB::table('boq_components')->whereIn('boq_line_id', DB::table('boq_lines')->where('root_pp_id', $pp)->select('id_boq'))->whereNotIn('id_boq_component', array_column($componentsToWrite, 'id_boq_component'));
+        }
+        $components = $componentQuery->pluck('id_boq_component');
         if ($components->isNotEmpty()) {
             // Fail closed for persisted references absent from the loaded document graph too.
             $referenced = DB::table('contract_components')->whereIn('boq_component_id', $components)->exists()
