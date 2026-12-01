@@ -969,6 +969,133 @@ class BundleSettlementTest extends TestCase
         return [$p, $d, $v];
     }
 
+    public static function atomicPackageUnits(): array
+    {
+        return ['Construction' => [false], 'Operation' => [true]];
+    }
+
+    #[DataProvider('atomicPackageUnits')]
+    public function test_atomic_package_submit_saves_spk_once_after_unrelated_revision_and_binds_replay(bool $operation): void
+    {
+        [$p, $d, $v] = $this->package($operation);
+        $loaded = $this->getJson('/api/prototype/state')->assertOk()->json();
+        $p = collect($loaded['state']['projects'])->firstWhere('id', $p['id']);
+        $v = collect($loaded['state']['spks'])->firstWhere('id', $v['id']);
+        $base = $p['draftSyncBase'];
+        $v['phone'] = '08123456789';
+        $v['supervisor'] = 'Updated Waspang';
+        $v['draftSyncBase'] = $base;
+        // This is only unrelated activity; the exact target package remains unchanged.
+        $this->asRole('Superadmin');
+        $this->api('setNumberFormat', ['{SEQ}/LG.000/TA-03{BRANCH}/{MM}-{YYYY}'])->assertOk();
+        $this->asRole($operation ? 'Admin Operation' : 'Admin Konstruksi');
+        $before = PrototypeWorkspace::first()->revision;
+        $request = ['command' => 'submitProjectBundle', 'args' => [$p['id'], ['spk' => $v, 'draftSyncBase' => $base]], 'revision' => $loaded['revision'], 'request_id' => (string) Str::uuid()];
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $result = $this->postJson('/api/prototype/commands', $request)->assertOk();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        fwrite(STDERR, "\nAtomic package submit ".($operation ? 'Operation' : 'Construction').": {$queries} HTTP queries.\n");
+        $this->assertLessThanOrEqual(95, $queries);
+        $this->assertSame($before + 1, PrototypeWorkspace::first()->revision);
+        $saved = collect($result->json('state.spks'))->firstWhere('id', $v['id']);
+        $this->assertSame('Updated Waspang', $saved['supervisor']);
+        $this->assertSame('08123456789', $saved['phone']);
+        $this->assertArrayNotHasKey('draftSyncBase', $saved);
+        $pp = collect($result->json('state.projects'))->firstWhere('id', $p['id']);
+        $this->assertSame('Diajukan', $pp['status']);
+        $this->assertCount(1, $pp['contractBundle']['submissions']);
+        $this->assertSame($request['request_id'], $pp['contractBundle']['submissions'][0]['requestId']);
+        $this->assertDatabaseCount('approval_runs', 1);
+        $this->assertDatabaseCount('approval_steps', 5);
+        $this->assertDatabaseCount('approval_decisions', 0);
+        $revision = PrototypeWorkspace::first()->revision;
+        $this->postJson('/api/prototype/commands', $request)->assertOk();
+        $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        $request['args'][1]['spk']['phone'] = '08999999999';
+        $this->postJson('/api/prototype/commands', $request)->assertConflict();
+        $this->assertDatabaseCount('approval_runs', 1);
+        $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+    }
+
+    public function test_atomic_submit_rolls_back_spk_edit_when_formal_validation_fails_and_refuses_target_changes(): void
+    {
+        [$p, $d, $v] = $this->package();
+        $loaded = $this->getJson('/api/prototype/state')->assertOk()->json();
+        $p = collect($loaded['state']['projects'])->firstWhere('id', $p['id']);
+        $v = collect($loaded['state']['spks'])->firstWhere('id', $v['id']);
+        $snapshot = fn () => array_map(fn ($t) => DB::table($t)->orderByRaw('1')->get()->toJson(), ['project_plans', 'contracts', 'contract_components', 'work_orders', 'volume_movements', 'approval_runs', 'prototype_audits', 'command_receipts']);
+        $before = $snapshot();
+        $request = ['command' => 'submitProjectBundle', 'args' => [$p['id'], ['spk' => array_replace($v, ['phone' => '', 'supervisor' => 'Must rollback']), 'draftSyncBase' => $p['draftSyncBase']]], 'revision' => $loaded['revision'], 'request_id' => (string) Str::uuid()];
+        $this->postJson('/api/prototype/commands', $request)->assertUnprocessable();
+        $this->assertSame($before, $snapshot());
+        $request['args'][1]['spk'] = array_replace($v, ['dealId' => 'wrong-deal']);
+        $this->postJson('/api/prototype/commands', $request)->assertUnprocessable();
+        $this->assertSame($before, $snapshot());
+        $changed = $v;
+        $changed['supervisor'] = 'Saved by another session';
+        $this->api('saveSpkFinance', [$changed, 'save'])->assertOk();
+        $before = $snapshot();
+        $request['args'][1]['spk'] = $v;
+        $this->postJson('/api/prototype/commands', $request)->assertConflict()->assertJsonFragment(['message' => 'Versi paket PP/BA KH/SPK berubah. Pilih Muat ulang isian SPK, periksa paket terbaru lalu ajukan kembali. Isian belum ditimpa.']);
+        $request['revision'] = PrototypeWorkspace::first()->revision;
+        $this->postJson('/api/prototype/commands', $request)->assertConflict();
+        $this->assertSame($before, $snapshot());
+    }
+
+    public function test_atomic_submit_respects_pending_source_and_database_failure_and_rejects_internal_slot_injection(): void
+    {
+        [$p, $d, $v] = $this->package();
+        $loaded = $this->getJson('/api/prototype/state')->assertOk()->json();
+        $p = collect($loaded['state']['projects'])->firstWhere('id', $p['id']);
+        $v = collect($loaded['state']['spks'])->firstWhere('id', $v['id']);
+        $revision = PrototypeWorkspace::first()->revision;
+        DB::statement("CREATE TRIGGER reject_package_submit BEFORE INSERT ON approval_runs BEGIN SELECT RAISE(ABORT, 'synthetic atomic submit rollback'); END");
+        $request = ['command' => 'submitProjectBundle', 'args' => [$p['id'], ['spk' => array_replace($v, ['phone' => '08111111111']), 'draftSyncBase' => $p['draftSyncBase']]], 'revision' => $revision, 'request_id' => (string) Str::uuid()];
+        $this->postJson('/api/prototype/commands', $request)->assertStatus(500);
+        $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        $this->assertDatabaseCount('approval_runs', 0);
+        $saved = collect($this->state()['spks'])->firstWhere('id', $v['id']);
+        $this->assertSame($v['phone'], $saved['phone']);
+        DB::statement('DROP TRIGGER reject_package_submit');
+        // The legacy public command cannot inject the new internal domain slot.
+        $this->api('submitProjectBundle', [$p['id'], null, array_replace($v, ['phone' => 'FORGED'])])->assertUnprocessable();
+        $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        $p['name'] .= ' changed';
+        $this->api('saveProjectBundle', [$p, false])->assertOk();
+        $current = collect($this->state()['projects'])->firstWhere('id', $p['id']);
+        $request['revision'] = PrototypeWorkspace::first()->revision;
+        $request['args'][1]['draftSyncBase'] = $current['draftSyncBase'];
+        $this->postJson('/api/prototype/commands', $request)->assertUnprocessable();
+        $this->assertDatabaseCount('approval_runs', 0);
+    }
+
+    #[DataProvider('atomicPackageUnits')]
+    public function test_legacy_two_request_submission_remains_compatible_and_cannot_inject_internal_spk(bool $operation): void
+    {
+        [$p, $d, $v] = $this->package($operation);
+        $v = collect($this->state()['spks'])->firstWhere('id', $v['id']);
+        $v['supervisor'] = 'Updated Waspang';
+        $v['phone'] = '08123456789';
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->api('saveSpkFinance', [$v, 'save'])->assertOk();
+        $saveQueries = count(DB::getQueryLog());
+        DB::flushQueryLog();
+        $result = $this->api('submitProjectBundle', [$p['id'], [], array_replace($v, ['phone' => 'FORGED'])])->assertOk();
+        $submitQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        // api() reads the revision once before POST; exclude that fixture-only lookup.
+        $saveQueries--;
+        $submitQueries--;
+        fwrite(STDERR, "\nLegacy two-request package ".($operation ? 'Operation' : 'Construction').": {$saveQueries}+{$submitQueries}=".($saveQueries + $submitQueries)." HTTP queries.\n");
+        $saved = collect($result->json('state.spks'))->firstWhere('id', $v['id']);
+        $this->assertSame('08123456789', $saved['phone']);
+        $this->assertSame('Updated Waspang', $saved['supervisor']);
+        $this->assertDatabaseCount('approval_runs', 1);
+    }
+
     private function operationRevisionFixture(bool $legacy): array
     {
         [$p, $d, $v] = $this->package(! $legacy);

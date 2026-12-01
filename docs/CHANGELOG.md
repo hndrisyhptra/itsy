@@ -1,5 +1,11 @@
 # Catatan perubahan it's Area 3
 
+## 1 December 2026 — Atomic package submission after Draft sync
+
+Object-key equality now matches PHP associative comparison while preserving list order; reordered JSON no longer causes false pending sources in the browser. Submit carries edited exact saved SPK + original package HMAC in one existing command/transaction, preserving all current scope/private/Mandor/BOQ/PID/volume/FK/approval guards and full rollback. HMAC stale exception extended only to unchanged eligible atomic root package; target changes still409 at current revision. Initial cached proof retained; explicit confirmed SPK reload and successful own-save confirmed-response rebasing, no extra normal GET. Package/SPK errors keep editor mounted. New submission actor/rawpayloadUUID marker prevents changed-body replay/duplicate runs. No schema/API/new helperSQL/poller/dependency/worker; no historical automatic repair/approval/reset/delete/backfill.
+
+Synthetic both-unit HTTP old37+65=102queries/twoPOST versus atomic69queries/onePOST (33/32.4% fewer), not server latency evidence. Actual599PHP/18670assertions, focused6/152,542frontend/build/assets54refs45preloads×3; browser actualReact/API mock bothunits3width2themes, noautoPOST/JSerrors, ownsave response rebasing0extraGET. Responsive screenshots and deployment limitations: [audit](qa/package-submit-atomic-20261201.json). Source+build/checkassets/operatorcacheclear, no migration/specificworkerrestart/liveits/env/worker/server/Dompis writes. [Operator steps](PP_DRAFT_SYNC.md#1-desember-2026--submit-paket-dan-sync-yang-berulang).
+
 ## 1 Desember 2026 — Perbaikan Sync tertahan konflik workspace
 
 Tambah bukti versi paket sementara dari server agar aktivitas dokumen lain tidak menghalangi Sync saat paket yang diedit belum berubah. Jika PP/BAKH/SPK/versipenerima sendiri berubah, tetap409 dan minta pemeriksaan ulang. Tambah tombol **Muat ulang isian PP** dengan YA/TIDAK; data lokal hanya diganti atas konfirmasi, tanpa POSTulang otomatis. UUID/nomor/status/history/paid/PID dan transaksi tetap. Proof0SQL/dto-only/no migration/API/workerbaru; source+build/checkassets/cacheclear. [Rincian dan QA](PP_DRAFT_SYNC.md#1-desember-2026--konflik-revisi-saat-sync-draf-ba-kh).

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { type State, type Project, type BoqRow, type BoqUpload, now, createSettlementTerm } from './domain';
+import { type State, type Project, type Spk, type BoqRow, type BoqUpload, now, createSettlementTerm } from './domain';
 import { paymentStartAction } from './payment-selection';
 import { seed } from './seed';
 import { boot, appUrl, workspaceUrl } from './laravel';
@@ -94,8 +94,8 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
         : error instanceof Error ? error.message : 'Koneksi Laravel terputus.';
     persistenceError = `${message} Perubahan belum dikonfirmasi; data terakhir yang berhasil dimuat ditampilkan kembali. Draft formulir tetap tersedia.`;
     // Keep PP editor input mounted on a failed save; its explicit save handler shows the error.
-    // Decision cards await persistence and show their own errors; keep their note and exact target mounted.
-    const localApprovalError=['cancelProject','decideProject','decide','decideFinancePayment','decideLegacySettlementReview','resetProjectApproval','resetPaymentApproval'].includes(command.command);
+    // Package/SPK forms and decision cards show their own errors; retain inputs and exact target.
+    const localApprovalError=['submitProjectBundle','saveSpk','saveSpkFinance','cancelProject','decideProject','decide','decideFinancePayment','decideLegacySettlementReview','resetProjectApproval','resetPaymentApproval'].includes(command.command);
     if(scan?.kind!=='work-evidence'&&!projectSave&&!localApprovalError)window.dispatchEvent(new CustomEvent('area3:server-error',{detail:persistenceError}));
     throw new Error(persistenceError);
   } finally { clearTimeout(timeout); persistencePending=false; emit(); }
@@ -182,6 +182,13 @@ export async function reloadProjectDraft(id:string):Promise<Project>{
   if(!p)throw new Error('PP tidak tersedia dalam akses akun terbaru.');
   return structuredClone(p);
 }
+/** Latest confirmed response only; never manufacture a version or fetch private Mandor data. */
+export function confirmedSpkDraft(id:string):Spk{
+  const v=confirmed.spks.find(v=>v.id===id),d=v&&confirmed.deals.find(d=>d.id===v.dealId),p=d&&confirmed.projects.find(p=>p.id===d.projectId);
+  if(!v||!p)throw Error('SPK tidak tersedia dalam akses akun terbaru.');
+  return structuredClone({...v,...(p.draftSyncBase?{draftSyncBase:p.draftSyncBase}:{})});
+}
+export async function reloadSpkDraft(id:string):Promise<Spk>{await refreshState();return confirmedSpkDraft(id);}
 export function uploadTermScan(termId: string, file: File,onProgress?:UploadProgressHandler) {
   if (!boot || persistencePending) return Promise.reject(new Error('Tunggu konfirmasi transaksi Laravel sebelumnya.'));
   // useSyncExternalStore needs a new snapshot to render the upload's pending state.

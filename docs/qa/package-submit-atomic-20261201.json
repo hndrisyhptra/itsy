@@ -1,0 +1,154 @@
+{
+  "date": "2026-12-01",
+  "feature": "Atomic PP package submission and source equality independent of JSON object key order",
+  "reported_environment": "User aaPanel submit409/pending Draft Sync after PP reload and Sync; production PP/log/database/server not accessed.",
+  "locally_verified_failures": [
+    "Regression with reversed object key order in saved draftSources failed before fix (true pending despite identical data); passes after structural comparison. Database native JSON reordering on user server remains an inference.",
+    "UI previously performed saveSpkFinance then submitProjectBundle as separate transactions with shared workspace revision; a change between them can reject submit.",
+    "Actual browser mock409 exposed global server-error redirect to dashboard for SPK/package errors; changed to retain exact editor/input."
+  ],
+  "implementation": {
+    "source_equality": "sameDraftValue recursively compares loaded JSON objects independent of key order, ignores undefined object properties like prior JSON encoding, preserves list order and changed values; no two JSON-string serialization allocations.",
+    "atomic_command": "Existing submitProjectBundle optional args1 {spk,draftSyncBase}; only exact saved target SPK allowed. Service discards public args2 and fills internal slot itself, supplies trusted BOQ import. Existing transaction saves edited SPK then formal package validation/submission or rolls back all.",
+    "concurrency": "Extend existing actor/workspace/root package HMAC only to atomic submit. Exact target unchanged can tolerate unrelated older workspace revision. Target changed rejects even at current global revision. Future/missing proof stale and old submit/id-only/ordinary save remain strict.",
+    "guards": "Current active account/role/workspace/Branch/work unit/Region, exact parent, root/editability, Head/Cancel/approval/downstream terms, pending uploads, source/KHS/importmanifest, Mandor/payee, PID, whole volumes/FK/history/idempotence preserved.",
+    "replay": "Server adds requestId,payloadHash,actorUserId to actual submission in existing document JSON and transaction. Same actor+UUID+body replay no second approval run; changed SPKbody sameUUID409. No new approval decision fabricated.",
+    "ui": "Initial proof cached with original SPK inputs, no silent rebasing on global refresh. Confirmed own ordinarysave uses its response baseline with zero additional GET. Explicit Muat ulang isian SPK YA/TIDAK reads authorized state and replaces only this form, preserves other caches; forms remain mounted on failure, no autoPOSTretry.",
+    "storage": "Ephemeral draftSyncBase removed before SPK storage. No historical GET repair/backfill/reset/deletion or paid/source snapshot rewrite."
+  },
+  "optimization": {
+    "runtime_source_files_changed": 11,
+    "http_sqlite_fixture_both_units": {
+      "legacy_save_spk_queries": 37,
+      "legacy_submit_queries": 65,
+      "legacy_total_queries": 102,
+      "legacy_POST": 2,
+      "atomic_total_queries": 69,
+      "atomic_POST": 1,
+      "query_reduction": 33,
+      "query_reduction_percent": 32.4,
+      "fixture": "Complete Draft bundle one BOQ row, same edited supervisor/phone; legacy api helper revision lookup excluded; atomic case also includes unrelated settings revision. Not latency/concurrency/server-load evidence."
+    },
+    "unchanged_regression_budgets": {
+      "sync_26rows_each_unit_HTTP": 69,
+      "sync_component_batches": 1,
+      "scoped_sync_fixture_HTTP": 68,
+      "PP500BOQ_queries": 59,
+      "BARP500_HTTP": 50,
+      "actual_component_detail": 13,
+      "full_20PP_write_queries": 353,
+      "incremental_write_queries": 8
+    },
+    "additional_helper_SQL": 0,
+    "additional_normal_ownsave_GET": 0,
+    "new_endpoint_schema_migration_dependency_poller_worker": false
+  },
+  "verification": {
+    "full_PHP": {
+      "tests": 599,
+      "assertions": 18670,
+      "passed": true,
+      "seconds": 132.71,
+      "environment": "Guarded SQLite :memory: and fake private disk only; no active its writes."
+    },
+    "focused_PHP": {
+      "tests": 6,
+      "assertions": 152,
+      "passed": true,
+      "cases": [
+        "Both work units atomic stale-unrelated submission and stable exact IDs",
+        "UUID replay/body conflict; one run five steps zero decisions",
+        "Formal validation rollback and wrong deal rejected",
+        "Same target saved elsewhere rejects old token at old/current revisions",
+        "Late approval-run trigger failure rolls back SPK and revision",
+        "Pending real source stops submit",
+        "Old two-request compatibility; public args2 cannot inject SPK"
+      ]
+    },
+    "full_frontend": {
+      "tests": 542,
+      "passed": true
+    },
+    "build": {
+      "typescript": true,
+      "vite": true
+    },
+    "assets": {
+      "passed": true,
+      "manifest_references": 54,
+      "actual_preload_dependencies": 45,
+      "profiles": 3
+    },
+    "pint": "focused passed",
+    "git_diff_check": true,
+    "browser_actual_React_API_mock": [
+      {
+        "unit": "construction",
+        "scenario": "reordered source JSON + unrelated revision -> one atomic submit",
+        "posts": 1,
+        "all_commands": "submitProjectBundle",
+        "no_auto_retry": true,
+        "js_errors": [],
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ]
+      },
+      {
+        "unit": "operation",
+        "scenario": "409 -> input retained -> YA/TIDAK reload -> one explicit atomic submit",
+        "posts": 2,
+        "all_commands": "submitProjectBundle",
+        "no_auto_retry": true,
+        "js_errors": [],
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ]
+      }
+    ],
+    "browser_ownsave_response": {
+      "passed": true,
+      "scenario": "explicit ordinary SPK save -> reuse confirmed response baseline -> atomic submit",
+      "post_commands": [
+        "saveSpkFinance",
+        "submitProjectBundle"
+      ],
+      "extra_state_GET": 0,
+      "js_errors": []
+    },
+    "visual_inspection": {
+      "screenshots_examined": [
+        "construction-1440-light.png",
+        "operation-375-dark.png"
+      ],
+      "directory": "/private/tmp/area3-package-submit-20261201",
+      "checked": "Reload control placement, readable form/submit actions, phone wrapping and horizontal document table scroll, no page overflow at tested widths."
+    }
+  },
+  "limitations": [
+    "Specific production failure not traced from aaPanel logs/state; code failure class and SQL/query budgets verified locally.",
+    "No physical MySQL/MariaDB, aaPanel deploy/load/concurrency, real worker/Telegram, long actual server waits, or new DOCX/PDF render verification.",
+    "Browser API/Finance private-profile responses synthetic, not production financial data or server authorization evidence; backend HTTP tests separately exercise guards.",
+    "No .env/key/liveits/worker/server/Dompis/commit/push/deploy/migration changes."
+  ],
+  "deployment": "Operator deploy all changed PHP source including ProjectDraftSyncVersion, build latest frontend and check assets, clear Laravel caches; reload browser. No new migration or specific worker restart. Explicit PP reload/Sync/review BA KH as needed, then SPK reload and submit; do not manually reset or delete SQL rows.",
+  "logs": {
+    "PHP": "/private/tmp/area3-atomic-php-all-final.log",
+    "frontend": "/private/tmp/area3-atomic-frontend.log",
+    "focused": "/private/tmp/area3-atomic-focused.log",
+    "build": "/private/tmp/area3-atomic-build.log",
+    "assets": "/private/tmp/area3-atomic-assets.log",
+    "before_fix": "/private/tmp/area3-submit-order-before.log"
+  }
+}

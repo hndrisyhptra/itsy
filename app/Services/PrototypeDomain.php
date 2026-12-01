@@ -31,7 +31,7 @@ class PrototypeDomain
         $result = match ($command) {
             'saveProject' => ($state['schema'] ?? 1) >= 2 ? $this->saveProjectV2($this->object($args[0] ?? null), (bool) ($args[1] ?? false)) : $this->saveProject($this->object($args[0] ?? null), (bool) ($args[1] ?? false)),
             'saveProjectBundle' => $this->saveProjectBundle($this->object($args[0] ?? null), (bool) ($args[1] ?? false), ($args[2] ?? false) === true),
-            'submitProjectBundle' => $this->submitProjectBundle($args[0] ?? '', $args[1] ?? null),
+            'submitProjectBundle' => $this->submitProjectBundle($args[0] ?? '', $args[1] ?? null, $args[2] ?? null),
             'cancelProject' => $this->cancelProject($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', $args[3] ?? []),
             'resetProjectApproval' => $this->resetApproval($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', true, $args[3] ?? []),
             'resetPaymentApproval' => $this->resetApproval($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', false, $args[3] ?? []),
@@ -715,7 +715,7 @@ class PrototypeDomain
         $v['evidence'] = $old['evidence'] ?? '';
         unset($v['approvedWithProject']);
         unset($v['_payeeReady']);
-        unset($v['financialFlow'], $v['payeeVersion'], $v['masterMandor'], $v['legacyMandorLink']);
+        unset($v['financialFlow'], $v['payeeVersion'], $v['masterMandor'], $v['legacyMandorLink'], $v['draftSyncBase']);
         foreach (['financialFlow', 'payeeVersion', 'masterMandor', 'legacyMandorLink'] as $field) {
             if (isset($old[$field])) {
                 $v[$field] = $old[$field];

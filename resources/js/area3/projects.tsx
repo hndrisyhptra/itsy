@@ -1,4 +1,4 @@
-import {planDraftSync,draftSource,applyDraftSync,alignDraftPlanVolumes,draftFormChanged} from './project-draft-sync';
+import {planDraftSync,draftSource,applyDraftSync,alignDraftPlanVolumes,draftFormChanged,sameDraftValue} from './project-draft-sync';
 import {stabilizeProjectBoq,validateProjectBoq} from './project-boq-identity';
 import {tracksPidBudget} from './budget-pid-policy';
 import {boot} from './laravel';
@@ -46,7 +46,7 @@ export function ProjectEditor({ s, id }: { s: State; id: string }) {
   const draftDeals=useMemo(()=>s.deals.filter(d=>d.projectId===existing?.id),[s.deals,existing?.id]);
   const syncInfo=useMemo(()=>{if(!existing||!usesContractBundle(existing)||!draftDeals.length)return null;try{return {plan:planDraftSync(s,existing,p),reason:''};}catch(e){return {plan:null,reason:e instanceof Error?e.message:String(e)};}},[s,existing,p,draftDeals]);
   const syncNeeded=!!syncInfo?.plan?.needed;
-  const sourceChanged=!!existing&&JSON.stringify(draftSource(s,p))!==JSON.stringify(draftSource(s,existing));
+  const sourceChanged=!!existing&&!sameDraftValue(draftSource(s,p),draftSource(s,existing));
   const formChanged=draftFormChanged(p,existing);
   const continueLabel=draftDeals.length?(syncNeeded?(sourceChanged?'Simpan & Sync Draf BA KH':'Sync Draf BA KH'):'Lanjutkan Draf BA KH'):'Simpan & Lanjut BA KH';
   const dealRoute=draftDeals.length===1?`/spk/ba-kh/${draftDeals[0].id}`:draftDeals.length?'/spk/ba-kh':`/spk/ba-kh/new?project=${p.id}`;

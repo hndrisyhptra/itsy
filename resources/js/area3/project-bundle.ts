@@ -1,6 +1,6 @@
 import {type DraftSource,type DraftSyncRecord,rememberDraftSources,draftSyncPending,DRAFT_SYNC_REQUIRED} from './project-draft-sync';
 import { spkIssuanceError } from './document-issuance';
-import { type State, type Project, type Deal, getProject, getDeal, requireAdmin, dealErrors, now, log } from './domain';
+import { type State, type Project, type Deal, type Spk, applySpk, getProject, getDeal, requireAdmin, dealErrors, now, log } from './domain';
 import { saveProjectV2, canReviseSubmission } from './workflow';
 import { recordCommand } from './commands';
 import { spkCalendarDate, spkPeriodError } from './spk-issuance';
@@ -18,11 +18,12 @@ export function saveProjectBundle(s:State,input:Project,submit=false,syncDrafts=
   if(submit)throw new Error('Lengkapi BA KH dan SPK lalu ajukan paket dari SPK.');
   const id=saveProjectV2(s,input,false,false,syncDrafts),p=getProject(s,id);p.contractBundle??=structuredClone(old?.contractBundle??{version:1,submissions:[]});if(!syncDrafts)rememberDraftSources(s,old,p);else{log(s,'Draf BA KH dan SPK disinkronkan',p.no,'/project-plan/'+p.id);s.events[0].draftSync=structuredClone(p.contractBundle.draftSync);}return id;
 }
-export function submitProjectBundle(s:State,id:string){
-  recordCommand('submitProjectBundle',[id]);requireAdmin(s);const p=getProject(s,id);
+export function submitProjectBundle(s:State,id:string,spkInput?:Spk){
+  recordCommand('submitProjectBundle',spkInput?[id,{spk:spkInput,...(spkInput.draftSyncBase?{draftSyncBase:spkInput.draftSyncBase}:{})}]:[id]);requireAdmin(s);const p=getProject(s,id);
   if(!bundleEditable(p))throw new Error('Paket PP belum dapat diajukan pada status ini.');
   if(draftSyncPending(s,p))throw Error(DRAFT_SYNC_REQUIRED);
   if(Object.values(p.contractBundle?.draftReview??{}).some(notes=>notes.length))throw Error('Periksa penyesuaian harga/volume di BA KH lalu Simpan Draft sebelum Ajukan Paket.');
+  if(spkInput){const saved=s.spks.find(v=>v.id===spkInput.id),deal=saved&&s.deals.find(d=>d.id===saved.dealId);if(!saved||!deal||deal.projectId!==id||spkInput.dealId!==saved.dealId)throw Error('SPK pengajuan tidak sesuai paket PP yang dipilih.');const spkId=applySpk(s,spkInput,'save');s.spks.find(v=>v.id===spkId)!.financialFlow='kasbon-v1';}
   const {deals,spks}=bundleDocuments(s,p);
   if(!deals.length||deals.length!==spks.length)throw new Error('Lengkapi BA KH dan SPK sebelum mengajukan paket PP.');
   saveProjectV2(s,p,true,true);const saved=getProject(s,id);

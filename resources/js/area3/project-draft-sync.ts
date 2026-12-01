@@ -18,7 +18,15 @@ export function draftSource(s:Pick<State,'projects'>,p:Project):DraftSource{
  const root=p.parentId?s.projects.find(v=>v.id===p.rootId):p,period=bakhPeriod(p),head=p.unit==='Operation'?'General Manager Operation':'Head of PMO';
  return {boq:(root?.boq??[]).filter(r=>!p.parentId||!!p.allocations[r.id]).map(r=>({id:r.id,khsId:r.khsId,qty:p.parentId?Math.max(p.allocations[r.id]?.m??0,p.allocations[r.id]?.s??0):r.qty,m:r.m,s:r.s})),mandor:(p.planBudget?.mandor??[]).map(r=>({rowId:r.rowId,qtyM:r.qtyM,qtyS:r.qtyS,priceM:r.priceM,priceS:r.priceS})),period:period?{start:period.start,end:period.end}:null,name:p.name,branch:p.branch,unit:p.unit,date:p.date,head:p.approverUserIds?.[head]??''};
 }
-const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+/** JSON object key order is not content. Preserve array order and omit undefined object fields like JSON. */
+export function sameDraftValue(a:unknown,b:unknown):boolean{
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>sameDraftValue(v,b[i]));
+ const x=a as Record<string,unknown>,y=b as Record<string,unknown>,keys=Object.keys(x).filter(k=>x[k]!==undefined),other=Object.keys(y).filter(k=>y[k]!==undefined);
+ return keys.length===other.length&&keys.every(k=>Object.hasOwn(y,k)&&sameDraftValue(x[k],y[k]));
+}
+const same=sameDraftValue;
 /** Compare editable inputs, including assignments; server receipts/audits are not unsaved form input. */
 export function draftFormChanged(p:Project,old?:Project){
  return !old||(['name','unit','branch','projectCode','date','issueDate','documentDatePolicy','workStartDate','intro','team','teamText','durationDays','schedule','costs','risk','communication','quality','closing','planBudget','riskLevel','signatureRows','boq','boqUpload','approverUserIds','paymentApproverUserIds','pmUserId','managerUserId','allocations','continuationNotes','budgetPidSelection'] as const).some(field=>!same(p[field],old[field]));

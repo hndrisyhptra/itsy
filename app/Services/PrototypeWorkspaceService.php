@@ -126,6 +126,14 @@ class PrototypeWorkspaceService
                     }
                 }
 
+                if ($input['command'] === 'submitProjectBundle') {
+                    $project = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
+                    $submission = $project['contractBundle']['submissions'] ?? [];
+                    $proof = $submission ? end($submission) : [];
+                    if (isset($input['args'][1]['spk']) || isset($proof['requestId'])) {
+                        abort_unless(($proof['requestId'] ?? '') === $input['request_id'] && ($proof['actorUserId'] ?? '') === $before['actorUserId'] && hash_equals($proof['payloadHash'] ?? '', $budgetPayloadHash), 409, 'UUID pengajuan paket sudah digunakan untuk isi atau pengajuan berbeda.');
+                    }
+                }
                 if ($isCancel) {
                     $document = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
                     $marker = $document['cancellation'] ?? [];
@@ -142,14 +150,15 @@ class PrototypeWorkspaceService
             }
             // Creating a genuinely new Draft cannot overwrite an existing document.
             // All numbering, catalog, BOQ, scope and PID guards still run on $before
-            // under this lock. Explicit Sync may additionally prove that its exact package
-            // is unchanged; all other existing edits/approvals keep strict revision checks.
+            // under this lock. Explicit Sync/atomic submit may prove that the exact package
+            // is unchanged; other existing edits/approvals keep strict revision checks.
             $sync = $input['command'] === 'saveProjectBundle' && ($input['args'][1] ?? null) === false && ($input['args'][2] ?? false) === true;
-            abort_if($sync && ! in_array($before['role'], ['Admin Konstruksi', 'Admin Operation', 'Superadmin'], true), 403, 'Sinkronisasi paket hanya tersedia bagi Admin unit atau Superadmin.');
-            $hasSyncBase = $sync && isset($input['args'][0]['draftSyncBase']);
+            $atomicSubmit = $input['command'] === 'submitProjectBundle' && isset($input['args'][1]['spk']);
+            abort_if(($sync || $atomicSubmit) && ! in_array($before['role'], ['Admin Konstruksi', 'Admin Operation', 'Superadmin'], true), 403, 'Pengelolaan paket hanya tersedia bagi Admin unit atau Superadmin.');
+            $hasSyncBase = ($sync && isset($input['args'][0]['draftSyncBase'])) || ($atomicSubmit && isset($input['args'][1]['draftSyncBase']));
             $samePackage = $hasSyncBase && ProjectDraftSyncVersion::matches($before, $input, $row->id, $row->revision, $before['actorUserId']);
             if (($hasSyncBase && ! $samePackage) || ($row->revision !== $input['revision'] && ! $samePackage && ! $this->canCreateDraftAtCurrentRevision($before, $input, $row->revision))) {
-                throw new HttpResponseException(response()->json($this->payload($row) + ['message' => $sync ? 'Versi paket PP/BA KH/SPK berubah atau bukti versi belum tersedia. Pilih Muat ulang isian PP, periksa paket terbaru, lalu Sync kembali. Isian belum ditimpa.' : 'Data berubah di tab lain. Muat ulang data terbaru; perubahan tidak ditimpa.'], 409));
+                throw new HttpResponseException(response()->json($this->payload($row) + ['message' => $atomicSubmit ? 'Versi paket PP/BA KH/SPK berubah. Pilih Muat ulang isian SPK, periksa paket terbaru lalu ajukan kembali. Isian belum ditimpa.' : ($sync ? 'Versi paket PP/BA KH/SPK berubah atau bukti versi belum tersedia. Pilih Muat ulang isian PP, periksa paket terbaru, lalu Sync kembali. Isian belum ditimpa.' : 'Data berubah di tab lain. Muat ulang data terbaru; perubahan tidak ditimpa.')], 409));
             }
             if ($isCancel) {
                 $document = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
@@ -186,6 +195,10 @@ class PrototypeWorkspaceService
                 abort_if(DB::table('upload_tasks')->where('workspace_id', $row->id)->whereIn('document_id', [$project['id'], $deal['id'], ...array_column($orders, 'id')])->whereIn('status', ['queued', 'processing'])->exists(), 422, 'Tunggu seluruh upload paket selesai sebelum sinkronisasi draf.');
             }
             if ($input['command'] === 'submitProjectBundle') {
+                unset($input['args'][2]); // Public clients cannot inject the internal validated SPK slot.
+                if ($atomicSubmit) {
+                    $input['args'][2] = $input['args'][1]['spk'];
+                }
                 $project = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
                 abort_unless($project && PrototypeDomain::usesContractBundle($project), 422, 'Paket PP tidak ditemukan.');
                 abort_if(ProjectDraftSync::pending($before, $project), 422, ProjectDraftSync::REQUIRED);
@@ -261,6 +274,17 @@ class PrototypeWorkspaceService
             }
             $dealChoice = $input['command'] === 'saveDeal' ? app(MandorMaster::class)->selectForDeal($row, $before, $input) : null;
             $state = app(PrototypeDomain::class)->execute($before, $domainCommand, $input['args'], $input['result_id'] ?? null)['state'];
+            if ($atomicSubmit) {
+                foreach ($state['projects'] as &$p) {
+                    if ($p['id'] !== $input['args'][0]) {
+                        continue;
+                    }
+                    $last = array_key_last($p['contractBundle']['submissions']);
+                    $p['contractBundle']['submissions'][$last] += ['requestId' => $input['request_id'], 'payloadHash' => $budgetPayloadHash, 'actorUserId' => $before['actorUserId']];
+                    break;
+                }
+                unset($p);
+            }
             $inheritedMandor = in_array($input['command'], ['saveSpk', 'saveSpkFinance'], true) ? app(MandorMaster::class)->prepareInheritedSpk($row, $state, $before, $input, $copied) : null;
 
             if (in_array($input['command'], ['saveProject', 'saveProjectBundle'], true) && ($input['args'][1] ?? false) === false) {

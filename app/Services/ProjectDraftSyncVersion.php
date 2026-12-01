@@ -46,14 +46,16 @@ final class ProjectDraftSyncVersion
 
     public static function matches(array $state, array $input, string $workspace, int $currentRevision, string $actor): bool
     {
-        if ($input['command'] !== 'saveProjectBundle' || ($input['args'][1] ?? null) !== false || ($input['args'][2] ?? false) !== true || $input['revision'] > $currentRevision) {
+        $submit = $input['command'] === 'submitProjectBundle' && isset($input['args'][1]['spk']);
+        $sync = $input['command'] === 'saveProjectBundle' && ($input['args'][1] ?? null) === false && ($input['args'][2] ?? false) === true;
+        if ((! $sync && ! $submit) || $input['revision'] > $currentRevision) {
             return false;
         }
-        $base = $input['args'][0]['draftSyncBase'] ?? null;
+        $base = $submit ? ($input['args'][1]['draftSyncBase'] ?? null) : ($input['args'][0]['draftSyncBase'] ?? null);
         if (! is_array($base) || ($base['version'] ?? null) !== 1 || ! is_int($base['revision'] ?? null) || $base['revision'] < 0 || $base['revision'] > $input['revision'] || ! is_string($base['signature'] ?? null) || ! preg_match('/^[a-f0-9]{64}$/D', $base['signature'])) {
             return false;
         }
-        $p = collect($state['projects'])->firstWhere('id', $input['args'][0]['id'] ?? '');
+        $p = collect($state['projects'])->firstWhere('id', $submit ? $input['args'][0] : ($input['args'][0]['id'] ?? ''));
         if (! $p || ! self::editable($p)) {
             return false;
         }

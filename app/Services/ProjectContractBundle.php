@@ -63,7 +63,7 @@ trait ProjectContractBundle
         return [$deals, $spks];
     }
 
-    private function submitProjectBundle(string $id, ?array $import): null
+    private function submitProjectBundle(string $id, ?array $import, ?array $spkInput = null): null
     {
         $this->admin();
         $p = $this->record('projects', $id);
@@ -77,6 +77,14 @@ trait ProjectContractBundle
             if ($notes) {
                 $this->fail('Periksa penyesuaian harga/volume di BA KH lalu Simpan Draft sebelum Ajukan Paket.');
             }
+        }
+        if ($spkInput !== null) {
+            $savedSpk = $this->existing('spks', $spkInput['id'] ?? '');
+            $savedDeal = $savedSpk ? $this->existing('deals', $savedSpk['dealId']) : null;
+            if (! $savedSpk || ! $savedDeal || $savedDeal['projectId'] !== $id || ($spkInput['dealId'] ?? '') !== $savedSpk['dealId']) {
+                $this->fail('SPK pengajuan tidak sesuai paket PP yang dipilih.');
+            }
+            $this->saveSpkFinance($spkInput, 'save');
         }
         [$deals, $spks] = $this->bundleDocuments($id);
         if (! $deals || count($spks) !== count($deals)) {

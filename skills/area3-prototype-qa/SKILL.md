@@ -3,6 +3,11 @@ name: area3-prototype-qa
 description: Test the its Area 3 interactive prototype through the linked business scenarios, permissions, persistence, financial/volume invariants, documents and responsive layouts.
 ---
 
+
+## 1 December 2026 — Atomic package submission
+
+Follow latest docs/PP_DRAFT_SYNC.md and AGENTS.md. Object-key-order equality must match PHP while retaining ordered lists. One explicit submit carries edited exact saved SPK and original package proof; existing locked transaction validates all guards or rolls back both save and submit. Extend valid unchanged-target HMAC exception only for atomic root submit, not old strict commands. Keep cached baseline/input, explicit YA-TIDAK SPK reload, no error redirect/autoPOSTretry; own confirmedsave reuses response. Bind actor+payload UUID on real submission; never trust public internal args2. Test bothunits/targetchange/replay/latefailure/query102to69/browsermock; source+build/checkassets/cacheclear only, no migration/specificworkerrestart/liveits/env/server/Dompis writes.
+
 ## 1 December 2026 — Unchanged-package Sync across unrelated revisions
 
 Follow latest docs/PP_DRAFT_SYNC.md conflictsection. NarrowexplicitrootbundleSync only uses serverHMAC exactunchangedPP/deal/SPK baseline bound actor/workspace/originalrevision to allow olderglobalrevision. Samepackagechanged/future/othercommands/missingproofstale remainblocked; currentauth/lifecycle/private/PID/source/receipt/FK/transaction unchanged. ProofDTOonly strippedbeforewrite, rawpayloadUUIDbound; cachedrawproof retainedonrefresh, explicit YA-TIDAK reload replacesonlythisform. Group Maps/0newSQL/API/schema/poller/dependency. Test crossactor/package/roworder/currentrevisionoldproof/ordinarystrict/replay/rollback and distinguish actualHTTPmemory from browsermock/server. Deploysource+helper+build/checkassets/cacheclear, no migration/specificworkerrestart/liveits/env/worker/server/Dompis mutation.

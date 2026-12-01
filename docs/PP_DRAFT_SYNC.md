@@ -1,5 +1,33 @@
 # Sinkronisasi draf PP, BA KH dan SPK — 30 November 2026
 
+## 1 Desember 2026 — Submit paket dan Sync yang berulang
+
+Laporan aaPanel masih berupa pesan pengguna; state/log/server produksi belum dibaca. Pemeriksaan lokal menemukan dua masalah pada jalur aplikasi: pembandingan sumber memakai `JSON.stringify` sehingga urutan key JSON berbeda dianggap perubahan isi, serta tombol Ajukan Paket mengirim Simpan SPK dan Submit sebagai dua transaksi terpisah. Revision workspace dapat berubah di sela keduanya. Pengalihan global ketika error juga membuat editor SPK tertutup sebelum pengguna dapat memuat ulang isian.
+
+### Perubahan
+
+- `sameDraftValue` membandingkan objek secara rekursif tanpa bergantung urutan key; urutan list, nilai dan field yang berbeda tetap terdeteksi. Objek dengan properti undefined mengikuti perilaku JSON sebelumnya. Tes sumber dengan key dibalik gagal sebelum perbaikan, lalu lulus sesudahnya. Perubahan urutan key pada JSON database adalah kemungkinan, bukan hasil pemeriksaan database produksi.
+- Tombol Ajukan Paket kini satu command existing `submitProjectBundle(id,{spk,draftSyncBase})`. Server mengambil sumber BOQ terpercaya sendiri; slot internal SPK tidak dapat dipasok lewat args2 publik. Hanya SPK tersimpan dengan hubungan exact SPK→BA KH→PP tersebut yang boleh disertakan. Simpan SPK dan pengajuan formal dilakukan dalam transaksi existing yang sama. Validasi gagal atau kegagalan SQL akhir membatalkan semuanya.
+- Pengecualian HMAC versi paket sebelumnya diperluas **hanya** untuk submit atomik root editable tersebut. Proof awal harus menunjukkan exact PP/BA KH/SPK tersimpan belum berubah meskipun revision workspace naik oleh aktivitas lain. Role/akses/current Branch/unit/Region/status/approval/Head/Cancel/Mandor/upload/manifest/KHS/PID/volume/FK/riwayat tetap diperiksa. Target berubah tetap409, bahkan bila revision global sudah diperbarui. Future/stale tanpa proof ditolak; submit lama tanpa konteks dan save biasa tetap strict. PP lanjutan tidak mendapat pengecualian stale tersebut.
+- Proof ikut cache awal isian SPK dan tidak diam-diam diperbarui saat refresh global. **Muat ulang isian SPK** meminta YA/TIDAK; YA membaca state authorized existing dan mengganti hanya form itu. TIDAK mempertahankan isian tanpa request. Penyimpanan SPK sendiri yang berhasil mengambil baseline dari respons konfirmasi, tanpa GET tambahan. Proof dibuang sebelum penyimpanan SPK.
+- Error submit/simpan SPK tetap di editor, sehingga isian lokal dan tombol reload dapat digunakan. Tidak ada retry POST otomatis. Sebelum mengirim ulang setelah timeout, tetap periksa status pengajuan tersimpan; jangan menganggap error jaringan berarti transaksi gagal.
+- Submission baru menyimpan marker server requestId/payloadHash/actorUserId pada metadata existing. Replay actor+UUID+isi sama tidak membuat approval baru; UUID sama dengan SPKbody berbeda ditolak. Tidak ada keputusan approval buatan atau perubahan otomatis pada dokumen Sah/pembayaran historis.
+
+### Cara melanjutkan di server
+
+1. Deploy source PHP/React beserta hasil build terbaru yang konsisten, termasuk `ProjectDraftSyncVersion`. Bersihkan cache Laravel melalui prosedur operator existing, lalu muat ulang browser.
+2. Jika masih ada sumber PP yang berubah: Edit PP → **Muat ulang isian PP** → periksa → **Sync Draf BA KH**. YA mengganti isian lokal yang belum disimpan, jadi pastikan perubahan yang diperlukan sudah dicatat.
+3. Jika Sync meminta peninjauan, periksa harga/volume dan **Simpan Draft BA KH**; lanjutkan SPK yang sama.
+4. Pada SPK gunakan **Muat ulang isian SPK**, periksa kelengkapan, lalu **Ajukan Paket PP, BA KH & SPK**. Pengajuan menyimpan isian SPK dalam transaksi yang sama; tidak perlu request simpan pendahulu terpisah.
+
+Tanpa migration baru, perubahan `.env` atau restart worker khusus. Tidak perlu menghapus draf, mengubah status/riwayat secara manual atau menonaktifkan foreign key. Agen belum deploy/pull/ubah data server.
+
+### Optimasi dan bukti
+
+11 file runtime diperiksa/diubah. Perbandingan sumber linear pada objek loaded, tanpa serialisasi dua string JSON atau query baru. Jalur submit memakai satu graph/transaction/response dan validasi sumber terkini. Pada fixture HTTP SQLite memory kedua unit: jalur lama Simpan SPK37 + Submit65 = **102 query / 2POST**, jalur atomik **69 query / 1POST**, berkurang33query (32,4%). Ini fixture package satu komponen, bukan pengukuran waktu aaPanel atau beban banyak pengguna. GET reload hanya eksplisit; tidak ada endpoint/schema/poller/dependency/worker baru.
+
+**599 tes PHP/18.670 assertions, 542 tes frontend, build dan pemeriksaan54referensi/45preload×3profil lulus.** Focused backend6tes/152assertions; browser kedua unit375/768/1440×terang/gelap tanpa JSerror/overflow, serta simpanSPK→submit memakai baseline respons baru tanpa GET tambahan. Hasil akhir dan batas pengujian dicatat pada [audit](qa/package-submit-atomic-20261201.json). Browser menjalankan React aktual dengan API mock/data buatan; ini dibedakan dari pengujian HTTP backend SQLite memory. Tidak mengakses database aktif `its`, `.env`, server, worker, proyek Dompis atau layanan Telegram. Tidak ada klaim pengujian MySQL fisik/aaPanel/load/berkas ekspor pada perbaikan ini.
+
 ## 1 Desember 2026 — Konflik revisi saat Sync Draf BA KH
 
 Laporan pengguna: Sync ditolak “Data berubah di tab lain”, kemudian BA KH tetap belum mengikuti PP. Versi workspace dipakai bersama seluruh pengguna/dokumen; aktivitas lain selama form dibuka bisa menaikkan revision meskipun paket yang sedang diedit tidak berubah. Isian editor juga tersimpan di browser dan tidak otomatis diganti saat Muat Ulang Data, agar pekerjaan lokal tidak hilang. Ini jalur kegagalan yang direproduksi dalam pengujian; state/log PP produksi pengguna tidak dibaca.
@@ -22,7 +50,7 @@ Hanya **saveProjectBundle(input,false,true)** pada root editable yang boleh mele
 
 Jika PP, BA KH atau SPK sendiri berubah sejak editor memuat sumber, token tidak cocok dan **409 tetap berlaku, bahkan jika revision global browser sudah diperbarui**. Nama/FO/Waspang/versi penerima/sumber dan metadata penyimpanan target yang berubah tidak dianggap aktivitas unrelated. Koreksi khusus Head, approval aktif, anak nondraft, BA RP/pembayaran, PP lanjutan, scope berubah dan upload pending tetap ditahan menurut guard existing.
 
-Simpan biasa, submit/approval/pembayaran dan PP lanjutan tetap strict revision; pengecualian ini tidak berlaku pada revision masa depan. Klien lama tanpa token tetap dapat Sync pada revision sama, tetapi tidak memperoleh pengecualian stale revision. Bukti malformed ditolak; bukti valid tetapi salah akun/workspace/target/versi ditolak. Tidak ada retry POST otomatis atau keberhasilan rekaan.
+Simpan biasa, submit lama tanpa konteks SPK, approval/pembayaran dan PP lanjutan tetap strict revision; pengecualian atomic-submit dijelaskan pada bagian terbaru di atas dan tidak berlaku pada revision masa depan. Klien lama tanpa token tetap dapat Sync pada revision sama, tetapi tidak memperoleh pengecualian stale revision. Bukti malformed ditolak; bukti valid tetapi salah akun/workspace/target/versi ditolak. Tidak ada retry POST otomatis atau keberhasilan rekaan.
 
 ### Isian lokal dan receipt tetap aman
 
