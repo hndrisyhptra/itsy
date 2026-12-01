@@ -1,5 +1,9 @@
 # Arsitektur aplikasi it's Area 3
 
+## 1 Desember 2026 — Exact-package optimistic Sync baseline
+
+Payload visible issues ephemeral Project.draftSyncBase(version/revision/HMAC) only eligibleAdmin roots. ProjectDraftSyncVersion groups loadedchildren/terms/descendants once, HMAC canonical fullPP/BAKH/SPK+actor/workspace/originalrevision, keyorder normalized/listorder retained; no newSQL. Command underexistingworkspace lock+currentauthorization verifies proof against currentpackage, allowing olderglobalrevision only unchangedexplicitSync. Samepackagechanged invalid evencurrentglobalrevision; oldclientmissingproof onlysame-revision compatibility. Stripproofbeforecanonicalwrite/TSsave, preserveoriginalrawpayloadreceipt hash. Cachededitor rawproof neverreplacedbybackgroundrefresh; explicitconfirmedreload reads currentauthorizedstate and resets onlyexactPPform. Guards/transaction/PID/approval/history/private unchanged. [Contract/QA/deploy](PP_DRAFT_SYNC.md#1-desember-2026--konflik-revisi-saat-sync-draf-ba-kh).
+
 ## 1 Desember 2026 — Phase-local volume calculation for Sync
 
 VolumeLedgerSnapshot indexes loaded project/root/dealrows/firstSahSPK/acceptedactuals/releases once per immutablephase and computes root balances once per excludeddeal, boundedcomputedcache to currentroot. Used by validateDeal, canonicalPPBoQreference validation, finalassertLedger and relationalrefreshBalances; reinstantiate after mutation, no worker/staticcache. Same legacyledger arithmetic/3decimal/perSPKrounding/rootidentity/continuationunassignedreservation and fullgraphvalidation, no SQL/source/paid/approval/PID writes. Existing ledger remains parityreference. Synconly commandresponse120s/normalDraft60s/others20s; existing one30s exactUUIDreceipt recovery reused with no autoPOST. [Evidence, limits/deployment](PP_DRAFT_SYNC.md#1-desember-2026--sync-lambat-dan-respons-belum-dapat-dipastikan).

@@ -1,5 +1,9 @@
 # Optimasi query dan respons aplikasi
 
+## 1 Desember 2026 — Scoped Sync conflict proof without new queries
+
+ProjectDraftSyncVersion uses loadedexactpackage graph and groupeddeal/SPK/term/descendant maps, canonical HMAC once per eligiblePP at payload; command verifies targetonly.0extraSQL/schema probes/privatefetch/API/poller/dependency. Purefixture100PP×500BOQ measures issuance separately in audit, not aaPanel latency. Staleunrelatedrevision successfulHTTPfixture68query; existing26rowSync69/onecomponentbatch unchanged, ordinary500BOQ59/BARP50/detail13 retained. Counts68vs69 are different fixtures, not a claimed queryreduction. Explicitreload reuses existing boundedrefreshState, normal1GET/0POST; no automaticretry/multiplemutations. [Audit](qa/pp-sync-conflict-20261201.json).
+
 ## 1 Desember 2026 — Reduce repeated graph scans during Sync
 
 Four hot phases previously called ledger/capacity repeatedly per component, rebuilding scans of projects/deals/dealrows/SPKs/actuals/BAPP. Readonly VolumeLedgerSnapshot builds Maps/arrayindexes once perphase, preserves existing calculationorder/perSPKrounding/excludedeal/continuation rules and caches computedcurrentroot only. New immutableinstance after each mutation; publicledger kept as parityoracle, no SQL/newquery/API/poller/staticcache. Fullvalidation still runs. Synthetic20roots×200rows/8000balances, same arrays: **1088.285→8.455ms** in finalfullsuite (focused1098.453→6.581ms). CPUmicrobenchmark, not HTTP/serverlatency. Actual26rowSync **69HTTPqueries/onecomponentbatch unchanged**;500BOQ59/500BARP50/detail13/full20PP353/incremental8 retained. Responsewait120s onlyexplicitSync, oneexistingGETreceiptconfirm; no POSTretry. [Audit](qa/pp-sync-timeout-20261201.json).

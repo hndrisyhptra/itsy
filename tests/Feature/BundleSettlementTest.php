@@ -1063,6 +1063,7 @@ class BundleSettlementTest extends TestCase
         $bad['approverUserIds']['Officer 1 Operation'] = 'db-user-'.$this->accounts['PM Konstruksi']->id_user;
         $this->api('saveProjectBundle', [$bad, false])->assertUnprocessable();
         $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        $saved = collect($this->state()['projects'])->firstWhere('id', $p['id']); // Load the latest exact-package baseline after the additional explicit saves above.
         $this->api('saveProjectBundle', [$saved, false, true])->assertOk(); // Explicitly sync editable documents after changing PP source/Operation approvers.
         $this->api('submitProjectBundle', [$p['id']])->assertOk();
         $latest = DB::table('approval_runs')->orderByDesc('cycle_no')->first();

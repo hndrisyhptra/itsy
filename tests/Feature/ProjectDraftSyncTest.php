@@ -195,6 +195,111 @@ class ProjectDraftSyncTest extends TestCase
         $this->assertSame($w->revision, $w->fresh()->revision);
     }
 
+    private function syncAtRevision(array $p, int $revision, ?string $uuid = null)
+    {
+        return $this->postJson('/api/prototype/commands', ['command' => 'saveProjectBundle', 'args' => [$p, false, true], 'revision' => $revision, 'request_id' => $uuid ?? (string) Str::uuid()]);
+    }
+
+    public function test_signed_package_baseline_allows_sync_after_unrelated_workspace_changes_in_both_units(): void
+    {
+        foreach ([false, true] as $operation) {
+            [$p,$d,$v] = $this->package($operation);
+            $snapshot = $this->getJson('/api/prototype/state')->assertOk()->json();
+            $input = collect($snapshot['state']['projects'])->firstWhere('id', $p['id']);
+            $this->assertSame(1, $input['draftSyncBase']['version']);
+            $this->assertSame($snapshot['revision'], $input['draftSyncBase']['revision']);
+            $input['boq'][0]['qty'] += 1;
+            $this->asRole('Superadmin');
+            $this->api('setNumberFormat', ['{SEQ}/LG.000/TA-03{BRANCH}/{MM}-{YYYY}'])->assertOk();
+            $this->asRole($operation ? 'Admin Operation' : 'Admin Konstruksi');
+            $uuid = (string) Str::uuid();
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $result = $this->syncAtRevision($input, $snapshot['revision'], $uuid)->assertOk();
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+            fwrite(STDERR, "\nScoped Sync ".($operation ? 'Operation' : 'Construction').": {$queries} HTTP queries.\n");
+            $this->assertLessThanOrEqual(75, $queries);
+            $saved = collect($result->json('state.projects'))->firstWhere('id', $p['id']);
+            $this->assertFalse(ProjectDraftSync::pending($result->json('state'), $saved));
+            $this->assertSame($snapshot['revision'] + 2, $result->json('revision'));
+            $this->assertSame($d['id'], collect($result->json('state.deals'))->firstWhere('projectId', $p['id'])['id']);
+            $this->assertSame($v['id'], collect($result->json('state.spks'))->firstWhere('dealId', $d['id'])['id']);
+            $sql = json_decode(DB::table('project_plans')->where('source_id', $p['id'])->value('document_data'), true);
+            $this->assertArrayNotHasKey('draftSyncBase', $sql);
+            $this->assertSame($snapshot['revision'], $sql['draftSaveReceipt']['expectedRevision']);
+            $this->syncAtRevision($input, $snapshot['revision'], $uuid)->assertOk()->assertJsonPath('replayed', true);
+            $changed = $input;
+            $changed['name'] .= 'other';
+            $this->syncAtRevision($changed, $snapshot['revision'], $uuid)->assertConflict();
+            $this->getJson('/api/prototype/state?'.http_build_query(['request_id' => $uuid, 'project_id' => $p['id']]))->assertOk()->assertJsonPath('confirmation.expectedRevision', $snapshot['revision']);
+            $first = $this->getJson('/api/prototype/state')->assertOk()->json('state');
+            $second = $this->getJson('/api/prototype/state')->assertOk()->json('state');
+            $this->assertSame(collect($first['projects'])->firstWhere('id', $p['id'])['draftSyncBase'], collect($second['projects'])->firstWhere('id', $p['id'])['draftSyncBase']);
+        }
+    }
+
+    public function test_same_package_change_refuses_old_baseline_even_if_browser_global_revision_was_refreshed(): void
+    {
+        foreach (['project', 'bakh', 'spk'] as $kind) {
+            [$p,$d,$v] = $this->package();
+            $snapshot = $this->getJson('/api/prototype/state')->assertOk()->json();
+            $old = collect($snapshot['state']['projects'])->firstWhere('id', $p['id']);
+            if ($kind === 'project') {
+                $p['name'] .= ' saved by another tab';
+                $this->api('saveProjectBundle', [$p, false])->assertOk();
+            } elseif ($kind === 'bakh') {
+                $d['fo'] = 'Changed FO';
+                $this->api('saveDeal', [$d, 'save'])->assertOk();
+            } else {
+                $v['phone'] = '08000000001';
+                $this->api('saveSpkFinance', [$v, 'save'])->assertOk();
+            }
+            $revision = PrototypeWorkspace::first()->revision;
+            $before = DB::table('project_plans')->orderBy('id_pp')->get()->toJson();
+            $this->syncAtRevision($old, $snapshot['revision'])->assertConflict()->assertSee('Muat ulang isian PP');
+            $this->syncAtRevision($old, $revision)->assertConflict();
+            $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+            $this->assertSame($before, DB::table('project_plans')->orderBy('id_pp')->get()->toJson());
+            $fresh = $this->getJson('/api/prototype/state')->assertOk()->json('state.projects');
+            $this->syncAtRevision(collect($fresh)->firstWhere('id', $p['id']), $revision)->assertOk();
+        }
+    }
+
+    public function test_baseline_is_actor_and_package_bound_and_does_not_relax_other_commands(): void
+    {
+        [$p,$d,$v] = $this->package();
+        $snapshot = $this->getJson('/api/prototype/state')->assertOk()->json();
+        $input = collect($snapshot['state']['projects'])->firstWhere('id', $p['id']);
+        $this->asRole('Superadmin');
+        $this->api('setNumberFormat', ['{SEQ}/LG.000/TA-03{BRANCH}/{MM}-{YYYY}'])->assertOk();
+        $this->asRole('Admin Konstruksi');
+        $this->postJson('/api/prototype/commands', ['command' => 'saveProjectBundle', 'args' => [$input, false], 'revision' => $snapshot['revision'], 'request_id' => (string) Str::uuid()])->assertConflict();
+        $missing = $input;
+        unset($missing['draftSyncBase']);
+        $this->syncAtRevision($missing, $snapshot['revision'])->assertConflict();
+        $tampered = $input;
+        $tampered['draftSyncBase']['signature'] = str_repeat('0', 64);
+        $this->syncAtRevision($tampered, PrototypeWorkspace::first()->revision)->assertConflict();
+        $future = $input;
+        $future['draftSyncBase']['revision'] = PrototypeWorkspace::first()->revision + 1;
+        $this->syncAtRevision($future, PrototypeWorkspace::first()->revision)->assertConflict();
+        foreach (['version', 'signature'] as $field) {
+            $malformed = $input;
+            unset($malformed['draftSyncBase'][$field]);
+            $this->syncAtRevision($malformed, PrototypeWorkspace::first()->revision)->assertUnprocessable();
+        }
+        $this->asRole('Superadmin');
+        $this->syncAtRevision($input, PrototypeWorkspace::first()->revision)->assertConflict();
+        $view = $this->getJson('/api/prototype/state')->assertOk()->json('state');
+        $own = collect($view['projects'])->firstWhere('id', $p['id']);
+        $this->syncAtRevision($own, PrototypeWorkspace::first()->revision)->assertOk();
+        $this->asRole('PM Konstruksi');
+        $response = $this->getJson('/api/prototype/state')->assertOk();
+        $this->assertArrayNotHasKey('draftSyncBase', collect($response->json('state.projects'))->firstWhere('id', $p['id']));
+        $this->syncAtRevision($own, PrototypeWorkspace::first()->revision)->assertForbidden();
+    }
+
     public function test_lower_mandor_price_is_reviewed_before_submission_and_requires_real_bakh_save(): void
     {
         [$p,$d] = $this->package();
@@ -213,6 +318,7 @@ class ProjectDraftSyncTest extends TestCase
         $d['rows'][$index]['qs'] = 1;
         $d['rows'][$index]['ps'] = $d['rows'][$index]['sphS'] = 5;
         $this->api('saveDeal', [$d, 'save'])->assertOk();
+        $p = collect($this->getJson('/api/prototype/state')->assertOk()->json('state.projects'))->firstWhere('id', $p['id']);
         $p['planBudget']['mandor'][$index]['priceS'] = 2;
         $r = $this->api('saveProjectBundle', [$p, false, true])->assertOk();
         $p = collect($r->json('state.projects'))->firstWhere('id', $p['id']);

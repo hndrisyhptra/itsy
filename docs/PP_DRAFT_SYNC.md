@@ -1,5 +1,49 @@
 # Sinkronisasi draf PP, BA KH dan SPK — 30 November 2026
 
+## 1 Desember 2026 — Konflik revisi saat Sync Draf BA KH
+
+Laporan pengguna: Sync ditolak “Data berubah di tab lain”, kemudian BA KH tetap belum mengikuti PP. Versi workspace dipakai bersama seluruh pengguna/dokumen; aktivitas lain selama form dibuka bisa menaikkan revision meskipun paket yang sedang diedit tidak berubah. Isian editor juga tersimpan di browser dan tidak otomatis diganti saat Muat Ulang Data, agar pekerjaan lokal tidak hilang. Ini jalur kegagalan yang direproduksi dalam pengujian; state/log PP produksi pengguna tidak dibaca.
+
+### Cara melanjutkan setelah pembaruan
+
+1. Deploy PHP dan hasil build terbaru, bersihkan cache Laravel lalu muat ulang browser.
+2. Pada **Edit PP**, pilih **Muat ulang isian PP**. Konfirmasi **YA** hanya setelah siap mengganti isian lokal yang belum tersimpan dengan data tersimpan terbaru. **TIDAK** mempertahankan isian dan tidak membaca/menulis ulang paket.
+3. Periksa Header/BOQ/Anggaran. Perubahan yang hanya tersimpan lokal sebelumnya perlu dimasukkan kembali jika pengguna mengonfirmasi penggantian tersebut.
+4. Buka **Preview & Pengajuan → Sync Draf BA KH** atau **Simpan & Sync Draf BA KH**, tinjau perubahan lalu YA.
+5. Tunggu konfirmasi berhasil, periksa dan Simpan Draft BA KH bila ada koreksi harga/volume, kemudian lanjutkan SPK yang sama.
+
+Tidak perlu mengubah status atau menghapus baris database. Pesan BA KH belum sinkron tetap benar sampai transaksi Sync berhasil; validasi ini tidak dihilangkan untuk memaksa pengajuan.
+
+### Pemeriksaan versi paket yang lebih tepat
+
+Saat server mengirim data yang sudah difilter aksesnya, PP induk editable bundle yang memiliki satu Draft BA KH dan maksimal satu Draft SPK menerima **draftSyncBase** sementara. Field ini berisi versi format, revision saat dibaca dan HMAC dari exact PP/BA KH/SPK yang disimpan, terikat akun+workspace. Semua isi target termasuk urutan baris, sumber/filemetadata, receipt, pilihan Mandor dan payeeVersion ikut dibandingkan. Tidak memuat NIK KTP/rekening atau kunci aplikasi.
+
+Hanya **saveProjectBundle(input,false,true)** pada root editable yang boleh melewati revision global lebih lama jika HMAC membuktikan **paket yang sama belum berubah**. Pemeriksaan dilakukan di dalam lock workspace existing setelah otorisasi akun/scope. Guard lifecycle/role/unit/Branch/Region/current KHS/BOQ/filemanifest/PID/private/volume/FK/riwayat/receipt tetap dijalankan dengan state terkini. Tidak melakukan merge atau mengganti state server dengan graph browser.
+
+Jika PP, BA KH atau SPK sendiri berubah sejak editor memuat sumber, token tidak cocok dan **409 tetap berlaku, bahkan jika revision global browser sudah diperbarui**. Nama/FO/Waspang/versi penerima/sumber dan metadata penyimpanan target yang berubah tidak dianggap aktivitas unrelated. Koreksi khusus Head, approval aktif, anak nondraft, BA RP/pembayaran, PP lanjutan, scope berubah dan upload pending tetap ditahan menurut guard existing.
+
+Simpan biasa, submit/approval/pembayaran dan PP lanjutan tetap strict revision; pengecualian ini tidak berlaku pada revision masa depan. Klien lama tanpa token tetap dapat Sync pada revision sama, tetapi tidak memperoleh pengecualian stale revision. Bukti malformed ditolak; bukti valid tetapi salah akun/workspace/target/versi ditolak. Tidak ada retry POST otomatis atau keberhasilan rekaan.
+
+### Isian lokal dan receipt tetap aman
+
+- Token awal ikut cache form non-PII dan **tidak diganti otomatis** oleh refresh global. Dengan demikian token baru tidak bisa membuat isian lama seolah-olah berasal dari paket baru.
+- **Muat ulang isian PP** adalah tindakan eksplisit YA/TIDAK. Ia memakai GET state authorized existing lalu mengganti hanya form/cache PP tersebut; bukan reset workspace atau penghapusan draf lain. Normalnya satu GET; helper refresh existing tetap membatasi pembacaan ulang bila ada balapan revisi. Tidak ada POST.
+- Server memvalidasi bentuk marker, membuangnya sebelum domain/penyimpanan; frontend juga menghapus marker dari hasil canonical optimistic save. Marker bukan kolom atau data bisnis baru.
+- UUID/rawpayload hash tetap mengikat input asli termasuk proof. Replay input sama tetap satu transaksi; input/token/flag berbeda dengan UUID sama ditolak. Receipt menyimpan revision permintaan asli dan revision hasil aktual, sehingga keberhasilan setelah aktivitas unrelated tetap bisa dikonfirmasi oleh satu GET receipt existing.
+- Proof tidak disimpan sebagai perbaikan historis, tidak ada GET backfill/auto Sync atau perubahan approval/status/paid/PID/volume history.
+
+### Optimasi dan batas pengujian
+
+ProjectDraftSyncVersion mengelompokkan loaded graph sekali ke map PP→BA KH, BA KH→SPK, term/SPK dan parent/descendant. Penandatanganan memakai canonical key order; urutan list tetap dipertahankan. Verifikasi saat command hanya membaca target dari graph terkunci. **Tidak ada query SQL tambahan**, endpoint/schema/migration/poller/dependency/worker baru atau perubahan APP_KEY.
+
+Fixture Sync setelah aktivitas unrelated kedua unit memerlukan68HTTPquery. Fixture Sync26item fullscope tetap69query/satu batch. Ini fixture berbeda, bukan klaim penurunan69→68. Pembuatan proof100PP×500barisBOQ diukur terpisah dalam audit, tanpa SQL; ini bukan benchmark latency aaPanel. Regresi500BOQ59/500BARP50/detail13/full20PP353/incremental8 dipertahankan.
+
+QA mencakup actual HTTP SQLite`:memory:` kedua unit, revision unrelated, target berubah dengan revision lama maupun terbaru, actor/workspace/target/roworder/payee binding, malformed marker, future/missing proof, perintah biasa tetap strict, receipt expected/result/replay/body conflict, proof tidak tersimpan pada SQL dokumen, source nonmutation dan zero-query helper. Alur revisi Operation tetap diuji bersama riwayat SQL lama; skenario test kini memuat ulang sumber setelah penyimpanan target tambahan, tidak melemahkan guard.
+
+Browser actualReactApp/API **mock**: Konstruksi oneSync setelah globalrevision unrelated; Operation conflict409 mempertahankan volume lokal8, TIDAKreload tidak mengubah isian, YAreload mengambil volume tersimpan10 dengan satuGET/noPOST, edit8+Sync eksplisit membuka BA KH yang sama.375/768/1440×teranggelap,0JSerror/rootOverflow. Test browser tidak membuktikan kondisi request/database produksi. [Hasil angka lengkap](qa/pp-sync-conflict-20261201.json).
+
+Deploy source **termasuk app/Services/ProjectDraftSyncVersion.php**, build/checkassets dan cacheclear Laravel/site OPcache oleh operator bila diperlukan. Tanpa migration baru atau restart worker khusus. Agen tidak mengakses/mengubah PP produksi yang disebut pengguna, activeits/env/worker/server/Dompis, commit/push/deploy. Tidak ada physicalMySQL/aaPanel/load/concurrency/realworker/newWordPDF claim. Batas respons120sSync dan one30sreceiptGET tetap seperti koreksi sebelumnya.
+
 ## 1 Desember 2026 — Sync lambat dan respons belum dapat dipastikan
 
 Pengguna mengonfirmasi kasus terjadi di aaPanel. Pesan timeout berarti browser tidak menerima konfirmasi tepat waktu; transaksi PHP/MySQL mungkin tetap berjalan atau sudah commit. Isi permintaan, log durasi, wait lock dan konfigurasi server belum diperiksa, sehingga penyebab persis latency produksi belum dapat dipastikan.

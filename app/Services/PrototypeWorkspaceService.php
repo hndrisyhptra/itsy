@@ -71,7 +71,10 @@ class PrototypeWorkspaceService
     {
         $account = app(AuthenticatedWorkspace::class)->account();
 
-        return ['state' => app(AuthenticatedWorkspace::class)->visible($state ?? app(RelationalWorkflowStore::class)->read($workspace, $account['branchIds'], $account['workUnits'], $account), $state === null), 'revision' => $workspace->revision, 'csrf' => csrf_token()];
+        $visible = app(AuthenticatedWorkspace::class)->visible($state ?? app(RelationalWorkflowStore::class)->read($workspace, $account['branchIds'], $account['workUnits'], $account), $state === null);
+        $visible = ProjectDraftSyncVersion::issue($visible, $workspace->id, $workspace->revision, $account['id']);
+
+        return ['state' => $visible, 'revision' => $workspace->revision, 'csrf' => csrf_token()];
     }
 
     /** Only an absent root Draft can be added to the current locked workspace. */
@@ -139,9 +142,14 @@ class PrototypeWorkspaceService
             }
             // Creating a genuinely new Draft cannot overwrite an existing document.
             // All numbering, catalog, BOQ, scope and PID guards still run on $before
-            // under this lock. Existing edits/approvals retain strict revision checks.
-            if ($row->revision !== $input['revision'] && ! $this->canCreateDraftAtCurrentRevision($before, $input, $row->revision)) {
-                throw new HttpResponseException(response()->json($this->payload($row) + ['message' => 'Data berubah di tab lain. Muat ulang data terbaru; perubahan tidak ditimpa.'], 409));
+            // under this lock. Explicit Sync may additionally prove that its exact package
+            // is unchanged; all other existing edits/approvals keep strict revision checks.
+            $sync = $input['command'] === 'saveProjectBundle' && ($input['args'][1] ?? null) === false && ($input['args'][2] ?? false) === true;
+            abort_if($sync && ! in_array($before['role'], ['Admin Konstruksi', 'Admin Operation', 'Superadmin'], true), 403, 'Sinkronisasi paket hanya tersedia bagi Admin unit atau Superadmin.');
+            $hasSyncBase = $sync && isset($input['args'][0]['draftSyncBase']);
+            $samePackage = $hasSyncBase && ProjectDraftSyncVersion::matches($before, $input, $row->id, $row->revision, $before['actorUserId']);
+            if (($hasSyncBase && ! $samePackage) || ($row->revision !== $input['revision'] && ! $samePackage && ! $this->canCreateDraftAtCurrentRevision($before, $input, $row->revision))) {
+                throw new HttpResponseException(response()->json($this->payload($row) + ['message' => $sync ? 'Versi paket PP/BA KH/SPK berubah atau bukti versi belum tersedia. Pilih Muat ulang isian PP, periksa paket terbaru, lalu Sync kembali. Isian belum ditimpa.' : 'Data berubah di tab lain. Muat ulang data terbaru; perubahan tidak ditimpa.'], 409));
             }
             if ($isCancel) {
                 $document = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
@@ -196,7 +204,7 @@ class PrototypeWorkspaceService
                 unset($input['args'][0]['_boqImport']);
                 $saved = collect($before['projects'])->firstWhere('id', $input['args'][0]['id'] ?? '');
                 // The browser cannot supply or move a proof of a prior committed save.
-                unset($input['args'][0]['draftSaveReceipt']);
+                unset($input['args'][0]['draftSaveReceipt'], $input['args'][0]['draftSyncBase']);
                 if (isset($saved['draftSaveReceipt'])) {
                     $input['args'][0]['draftSaveReceipt'] = $saved['draftSaveReceipt'];
                 }

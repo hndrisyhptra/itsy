@@ -1,5 +1,15 @@
 # Laravel rebuild QA — 2 November 2026
 
+## 1 Desember 2026 — Package-bound Sync concurrency
+
+Finalfull **593PHP/18.518assertions**,0failure/error,174,324s148,50MB, XAMPP8.2.4/process512M/SQLite`:memory:`failclosed/fakedisk. Focusproof+Sync **12/270**,4,759s72,50MB; earlierregressionSync/Bundle **60/2440**,28,726s82,50MB beforefinalmalformedproof assertions, finalfullincludesall. Frontend **538**0fail/skip12.227,81ms (ran alongside PHP CPUwork, not performancecomparison). TypeScript/Vite/build/assets **54refs45preloads×3**,Pint/diffcheck passed.
+
+ActualHTTP bothunits unrelatedrevisionSync **68queries**, existing26fullscopeSync69/onebatch unchanged;500BOQ59/BARP50/detail13/full20PP353/incremental8 retained. Pure100PP×500BOQ proofissuance **145,887ms finalfull /87,195ms focused**,0SQL/nonmutation, timingvarieswithhostload. Tokenactor/workspace/exactpackage/roworder/payeeVersion/future/malformed/unknownscope constraints, samepackagemutationatoldandcurrentglobalrevision409, currentfreshbase200, othercommandstrict, ordinarymissingproofsame-revisioncompatibility, rawUUIDreplay/body/flagconflict and receipt expected/result tested. ProofabsentSQLdocument_data. All actual oldOperationSQLcycles/decisions and financial/PID/private/source rollback regressions retained.
+
+BrowseractualApp/API **mock** Konstruksi unrelatedrevision→1SyncPOST, Operation409keepsvolume8→TIDAKreload0GET0write→YAreload1GETvolume10→explicit8SyncsameBAKH; pendingnoticeabsentaftercanonicalsuccess.375/768/1440×lightdark0JSerror/overflow/screenshotsinspected. Cachedproof neverautoupgradedbyglobalrefresh; explicitreloadclone leavesotherlocalcache.
+
+Fixtures corrected for authorized unrelatedSuperadmin action and canonicalreload after extra targetsave; no productionguard relaxed. Mockcanonicalname/source pair corrected and absenceofpendingnotice asserted. No physicalMySQL/aaPanel/productionPPinspection/load/realworker/Telegram/newWordPDF or liveits/env/worker/server/Dompis/deploy/migration write. Source+ProjectDraftSyncVersion+build/checkassets/operatorcacheclear; no newmigration/specificworkerrestart. [Contract](PP_DRAFT_SYNC.md#1-desember-2026--konflik-revisi-saat-sync-draf-ba-kh), [audit](qa/pp-sync-conflict-20261201.json).
+
 ## 1 Desember 2026 — Slow Sync / uncertain response
 
 Finalfull **587PHP/18.371assertions**,0failure/error,127,639s146,50MB/XAMPP8.2.4/process512M/SQLite`:memory:`failclosed/fakedisk. FocusVolumeLedgerSnapshot+ProjectDraftSync **9/516**,3,866s70,50MB. Frontend **536**0fail/skip5092,85ms; TypeScript/Vite/build/assets54refs45preloads×3/Pint/diffcheck passed. Fullsuitebenchmark20roots×200rows8000balances **1088.285→8.455ms**, byte/strictarrayparity; focused1098.453→6.581ms. No timingthreshold in test, zeroSQLhelper; queryfixtureSync26bothunits69/onecomponentbatch unchanged, normal500BOQ59/BARP50/detail13/full20PP353/incremental8 retained.

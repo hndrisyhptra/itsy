@@ -3,6 +3,11 @@ name: area3-business-workflow
 description: Implement its Area 3 Project Plan, BOQ, mandor contracting, assigned two-stage approvals, scan verification and full APM settlement, APM gating, BA PP and continuation state transitions.
 ---
 
+## 1 December 2026 — Unchanged-package Sync across unrelated revisions
+
+Follow latest docs/PP_DRAFT_SYNC.md conflictsection. NarrowexplicitrootbundleSync only uses serverHMAC exactunchangedPP/deal/SPK baseline bound actor/workspace/originalrevision to allow olderglobalrevision. Samepackagechanged/future/othercommands/missingproofstale remainblocked; currentauth/lifecycle/private/PID/source/receipt/FK/transaction unchanged. ProofDTOonly strippedbeforewrite, rawpayloadUUIDbound; cachedrawproof retainedonrefresh, explicit YA-TIDAK reload replacesonlythisform. Group Maps/0newSQL/API/schema/poller/dependency. Test crossactor/package/roworder/currentrevisionoldproof/ordinarystrict/replay/rollback and distinguish actualHTTPmemory from browsermock/server. Deploysource+helper+build/checkassets/cacheclear, no migration/specificworkerrestart/liveits/env/worker/server/Dompis mutation.
+
+
 ## 1 December 2026 — Sync response and phase-local ledger index
 
 Follow latest docs/PP_DRAFT_SYNC.md timeout correction. VolumeLedgerSnapshot only immutablephase in dealvalidation/PPrefs/finalassert/relationalbalances, rebuiltaftermutation/no crossrequestcache; exactexistingroot/excludedeal/firstSahSPK/accepted/release/continuation/perSPK3decimal parity, fullguards retained. ExplicitSync120s/normalDraft60s/others20s; oneexisting30s exactUUIDactorworkspacePP-receiptGET, no retryPOST/assumedexistsuccess. Verify parityallscenarios/rollback/receiptflagbinding/mockedlostresponse and querycounts, distinguish CPUmicrobenchmark from serverHTTP. No schema/newAPI/query/dependency/poller/liveits/env/worker/server/Dompis writes; source+helper+build/checkassets/cacheclear/no migration or specificworkerrestart.

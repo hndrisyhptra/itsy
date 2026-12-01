@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-01",
+  "feature": "Package-bound Sync concurrency and explicit PP form reload",
+  "user_evidence": {
+    "environment": "aaPanel, user-reported Sync409 followed by BA KH pending source notice",
+    "production_data": "Specific production PP state/log/SQL not accessed; same failure class reproduced with synthetic HTTP tests."
+  },
+  "cause": {
+    "workspace_revision": "Shared workspace revision increments for unrelated commands; previous Sync required equality, blocking an unchanged target.",
+    "local_cache": "PP form intentionally keeps unsaved local inputs across refresh; a generic refresh must not silently upgrade the concurrency baseline of old input."
+  },
+  "implementation": {
+    "proof": "Payload-only Project.draftSyncBase {version,revision,signature}; HMAC exact whole saved PP+oneDraftBAKH+atmostoneDraftSPK, actor/workspace/purpose/originalrevision. Canonical associativekeys sorted, listorder preserved.",
+    "eligibility": "Only root editable v3 contractBundle explicit saveProjectBundle(false,true). Current selected package must be unchanged under workspace lock, no target children/terms/head/active approvals/nondraft bypass.",
+    "concurrency": "Unrelated older global revision allowed with matching proof; supplied old/invalid proof refused even at current browser revision. Missing proof with stale/future revision and all other commands keep strict revision. Current same-revision older client remains compatible without proof.",
+    "authorization": "Current actor/scope/Branch/unit/Region/role before exception; existing KHS/BOQ manifest/PID/private/wholevolume/FK/receipt/pending upload/lifecycle checks still run.",
+    "storage": "Proof stripped before domain/write, TS canonical copy deletes marker. No new schema/table/migration. Raw request hash includes original proof for actor+payload UUID replay. Original expected and actual result revisions retained in existing receipt.",
+    "ui": "Cached initial proof stays with raw form despite refreshed global state. Muat ulang isian PP YA/TIDAK explicitly GETs authorized current state and replaces only that form. TIDAK preserves input; no automatic POST retry/reset/backfill.",
+    "limitations": "External KHS/master authorization/budget are freshly validated by existing guards, not frozen by token. Fingerprint covers document/file metadata, not private image bytes. Root continuations do not gain the stale exception."
+  },
+  "optimization": {
+    "helpers": "Grouped loaded PP->deal/deal->SPK/term/descendant maps for issuance, exact target verification; no perrow SQL/private reads/poller/dependency.",
+    "proof_100PP_500BOQ_each": {
+      "full_suite_ms": 145.887,
+      "focused_ms": 87.195,
+      "additional_sql": 0,
+      "notes": "Synthetic CPU timing with variable/concurrent host load, not HTTP/server throughput proof."
+    },
+    "query_counts": {
+      "unrelated_stale_sync_http_both_units": 68,
+      "existing_fullscope26row_sync_http": 69,
+      "component_batches": 1,
+      "500BOQ": 59,
+      "500BARP_http": 50,
+      "actual_component_detail": 13,
+      "full20PP_write": 353,
+      "incremental_write": 8
+    },
+    "note": "68 and69 are different fixtures, not before/after savings. Existing counts unchanged. Proof adds zero SQL.",
+    "manual_reload": "Normal path one existing state GET and zero POST; existing refreshState retains bounded read retries if concurrent revision changes.",
+    "new_endpoint": false,
+    "new_migration": false,
+    "new_worker": false,
+    "new_dependency": false,
+    "new_poller": false
+  },
+  "qa": {
+    "php": {
+      "runtime": "XAMPP PHP8.2.4",
+      "database": "SQLite :memory: failclosed/fake disk",
+      "process_limit_mb": 512,
+      "final_full": {
+        "tests": 593,
+        "assertions": 18518,
+        "failures": 0,
+        "errors": 0,
+        "seconds": 174.324,
+        "memory_mb": 148.5
+      },
+      "focused_final": {
+        "tests": 12,
+        "assertions": 270,
+        "seconds": 4.759,
+        "memory_mb": 72.5
+      },
+      "regression_sync_version_bundle": {
+        "tests": 60,
+        "assertions": 2440,
+        "seconds": 28.726,
+        "memory_mb": 82.5,
+        "notes": "Before final two malformed-proof assertions; final full includes them and final controller validation."
+      }
+    },
+    "frontend": {
+      "tests": 538,
+      "failed": 0,
+      "skipped": 0,
+      "milliseconds": 12227.805875,
+      "notes": "Final run overlapped CPU work from full PHP; timing not a speed comparison."
+    },
+    "build": "TypeScript+Vite passed",
+    "assets": {
+      "manifest_refs": 54,
+      "preloads": 45,
+      "profiles": 3
+    },
+    "pint": "passed",
+    "diffcheck": "passed",
+    "browser": {
+      "app": "actual React App source",
+      "api": "mocked synthetic, external network blocked",
+      "results": [
+        {
+          "unit": "construction",
+          "scenario": "unrelated revision advance -> one Sync",
+          "posts": 1,
+          "no_auto_post": true,
+          "confirmed_reload_reads": 0,
+          "exact_bakh": true,
+          "js_errors": [],
+          "widths": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ]
+        },
+        {
+          "unit": "operation",
+          "scenario": "same-package409 -> preserve input -> explicit confirmed reload -> Sync",
+          "posts": 2,
+          "no_auto_post": true,
+          "confirmed_reload_reads": 1,
+          "exact_bakh": true,
+          "js_errors": [],
+          "widths": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ]
+        }
+      ],
+      "pending_notice_absent_after_success": true,
+      "screenshots_inspected": [
+        "operation-reloaded",
+        "operation-375-dark"
+      ],
+      "overflow": false,
+      "note": "Operation twoPOSTs = one intentional409 then one explicitSync after confirmedreload, never automaticretry."
+    }
+  },
+  "coverage": [
+    "Unrelated revision success bothunits with signed targetbase; originalexpectedreceipt/resultrevision and unchanged IDs retained.",
+    "SamePP/name, BA KH/FO or SPK/phone mutation rejects old proof even refreshed globalrevision; explicit freshbase succeeds.",
+    "Known source/payeeVersion/roworder changes invalid, dictionarykeyorder benign.",
+    "Actor/workspace/project binding, future/missing/tampered/malformed proof; PM403 and Finance noissue, existing scope tests retained.",
+    "Ordinary saves stay strictstale; proof not persisted in SQL document_data; GET proof stable at same target/revision.",
+    "Receipt replay same body, changedbody/removedflag conflict; confirmation proof still works.",
+    "Existing Operation revision history old SQL runs/steps/decisions remain intact after reload+Sync+resubmit.",
+    "Frontend cachedproof not replaced by refreshedprops; manual reload returns a separate clone and leaves unrelated caches.",
+    "Browser unrelatedstale onePOST; samepackage409 keepsvolume8, TIDAKreload0reads/0writes, YAreload1GET restores10, explicitedit8+Sync sameBAKH and pendingnotice absent."
+  ],
+  "qa_corrections": [
+    "Initial unrelated-write fixture used setNumberFormat with Adminrole; changed fixture to perform authorized Superadmin action then restore actor, no authorization loosened.",
+    "Old lowered-price and legacy Operation regression fixtures reused an earlier targetbaseline after explicit target saves; updated them to reload canonical saved source before Sync, retaining all existing history/price assertions.",
+    "Browser success fixture initially renamed PP without updating mocked draftSources.name; corrected synthetic canonical response to mirror real server source, and added assertion pending notice absent. Actual backend source parity already tested separately."
+  ],
+  "limits": [
+    "No access to production PP specified in user link, aaPanel request/log/DB/lock trace not inspected.",
+    "No physicalMySQL/MariaDB/load/concurrency/realworker/Telegram/newWordPDF rendering test.",
+    "Browser API simulated; actual HTTP persistence/authorization/concurrency decisions tested against SQLite memory.",
+    "HMAC computation adds CPU/response metadata; measured fixture evidence is not a bottleneck-free guarantee.",
+    "Same target actually changed still409 by design, users must confirm form reload and review unsaved edits rather than silently overwrite."
+  ],
+  "deployment": [
+    "Deploy PHP+TS including app/Services/ProjectDraftSyncVersion.php and matching build/manifest",
+    "operator php84 artisan optimize:clear",
+    "npm run build",
+    "npm run check:assets",
+    "Reload browser; EditPP -> Muat ulang isian PP -> YA after reviewing unsaved-input replacement -> Sync",
+    "No new migration or specific worker restart; site OPcache refresh by operator only if stale"
+  ],
+  "not_performed": [
+    "liveits read/write/SQL repair/migration/import/backfill/reset",
+    "ENV/APPKEY/worker/server/Dompis mutation",
+    "commit/push/deploy"
+  ]
+}

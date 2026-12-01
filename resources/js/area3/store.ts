@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { type State, type BoqRow, type BoqUpload, now, createSettlementTerm } from './domain';
+import { type State, type Project, type BoqRow, type BoqUpload, now, createSettlementTerm } from './domain';
 import { paymentStartAction } from './payment-selection';
 import { seed } from './seed';
 import { boot, appUrl, workspaceUrl } from './laravel';
@@ -174,6 +174,13 @@ export async function refreshState():Promise<void> {
     confirmed=data.state;state=structuredClone(confirmed);revision=data.revision;csrf=data.csrf??csrf;emit();return;
   }
   throw new Error('Data sedang berubah. Muat ulang untuk melihat hasil upload terbaru.');
+}
+/** Explicit user reload replaces only this form with the latest authorized saved PP. No write/retry. */
+export async function reloadProjectDraft(id:string):Promise<Project>{
+  await refreshState();
+  const p=confirmed.projects.find(p=>p.id===id);
+  if(!p)throw new Error('PP tidak tersedia dalam akses akun terbaru.');
+  return structuredClone(p);
 }
 export function uploadTermScan(termId: string, file: File,onProgress?:UploadProgressHandler) {
   if (!boot || persistencePending) return Promise.reject(new Error('Tunggu konfirmasi transaksi Laravel sebelumnya.'));

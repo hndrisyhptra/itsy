@@ -1,5 +1,9 @@
 # Draft PP, cap preview dan penghapusan batas BOP — 5 November 2026
 
+## 1 Desember 2026 — Sync boleh melewati revisi global hanya dengan bukti paket yang sama
+
+[PP_DRAFT_SYNC.md](PP_DRAFT_SYNC.md#1-desember-2026--konflik-revisi-saat-sync-draf-ba-kh) menambahkan pengecualian sangatterbatas terhadap aturan existing-edit strictrevision: explicitrootDraftbundleSync dengan proofHMACserver yangmembuktikan exactPP+BAKH+SPKbelumberubah boleh memakai revisionworkspacelebihlama. Tidak berlakuuntuksimpanbiasa/submit/approval/continuation/futurerevision/tanpaproof. Targetberubah tetapditahan meskipun clientglobalrevisionterbaru; actualcurrentguards dan rawUUIDreceipt tetap. Editor menyimpan proofawal bersama cache, refreshglobaltidakmenggantinya; **Muat ulang isian PP →YA** mengganti form dari server secara eksplisit. No newSQL/schema/API/migration/worker/poller/livewrites; source+helper+build/checkassets/cacheclear. Batas120sSync/60sDraft/one30sreceiptGET tetap.
+
 ## 1 Desember 2026 — Batas waktu khusus Sync dan optimasi ledger
 
 [PP_DRAFT_SYNC.md](PP_DRAFT_SYNC.md#1-desember-2026--sync-lambat-dan-respons-belum-dapat-dipastikan) menggantikan batas60detik **hanya** untuk saveProjectBundle(input,false,true): browser menunggu120detik, drafPPbiasa tetap60detik/commandlain20detik. SatuGETstate30detik dengan UUID/PP/aktor/revisi committed existing tetap, tanpa autoPOSTretry atau sukses hanya karena PP ada. Tidak ada perubahanreceiptserver,source,approval/status/paid/PID. Perhitunganledger memakai indeksreadonlyperfase dengan hasilparity, tanpa menurunkan validasi atau SQLbaru. Dokumen/dataaktif tidakdisentuh; source+helper+build/checkassets/operatorcacheclear, tanpa migration/workerrestart.

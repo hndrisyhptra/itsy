@@ -1,5 +1,9 @@
 # Catatan perubahan it's Area 3
 
+## 1 Desember 2026 — Perbaikan Sync tertahan konflik workspace
+
+Tambah bukti versi paket sementara dari server agar aktivitas dokumen lain tidak menghalangi Sync saat paket yang diedit belum berubah. Jika PP/BAKH/SPK/versipenerima sendiri berubah, tetap409 dan minta pemeriksaan ulang. Tambah tombol **Muat ulang isian PP** dengan YA/TIDAK; data lokal hanya diganti atas konfirmasi, tanpa POSTulang otomatis. UUID/nomor/status/history/paid/PID dan transaksi tetap. Proof0SQL/dto-only/no migration/API/workerbaru; source+build/checkassets/cacheclear. [Rincian dan QA](PP_DRAFT_SYNC.md#1-desember-2026--konflik-revisi-saat-sync-draf-ba-kh).
+
 ## 1 Desember 2026 — Sync Draf BA KH: timeout dan perhitungan volume
 
 Optimalkan pengecekan kapasitas/ledger dan proyeksi saldo dengan indeks read-only dari graph yang sudah dimuat, dibuat ulang per fase agar tidak memakai saldo usang. Rumus/scope/validasi/riwayat tetap. Waktu respons browser khusus Sync menjadi120detik, draf biasa60detik; bukti commit UUID asli tetap diperiksa sekali saat respons hilang. Tambah status Menyinkronkan… dan uji respons504/abort tanpa POSTulang.587PHP18371assertions/536frontend/build/assets lulus, fixture8000saldo1088.285→8.455ms/69querySync tetap. Penyebab pasti latency aaPanel belum diprofiling; source+build/checkassets/cacheclear, tanpa migration/workerrestart. [Rincian](PP_DRAFT_SYNC.md#1-desember-2026--sync-lambat-dan-respons-belum-dapat-dipastikan).
