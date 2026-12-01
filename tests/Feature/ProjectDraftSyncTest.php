@@ -110,7 +110,10 @@ class ProjectDraftSyncTest extends TestCase
             $this->assertLessThanOrEqual(1, count($inserts));
             fwrite(STDERR, "\nDraft sync26rows ".($operation ? 'Operation' : 'Construction').': '.count($queries).' HTTP queries; '.count($inserts)." component batches.\n");
             $snapshot = DB::table('contracts')->orderBy('id_contract')->get()->toJson();
+            $this->getJson('/api/prototype/state?'.http_build_query(['request_id' => $uuid, 'project_id' => $p['id']]))->assertOk()
+                ->assertJsonPath('confirmation.requestId', $uuid)->assertJsonPath('confirmation.command', 'saveProjectBundle')->assertJsonPath('confirmation.projectId', $p['id']);
             $this->api('saveProjectBundle', [$p, false, true], $uuid)->assertOk()->assertJsonPath('replayed', true);
+            $this->api('saveProjectBundle', [$p, false], $uuid)->assertConflict();
             $this->assertSame($snapshot, DB::table('contracts')->orderBy('id_contract')->get()->toJson());
             $changed = $p;
             $changed['name'] .= ' changed';

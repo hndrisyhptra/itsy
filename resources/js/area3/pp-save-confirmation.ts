@@ -2,6 +2,13 @@ import type {Command} from './commands';
 import type {State} from './domain';
 
 export const PP_DRAFT_RESPONSE_MS=60000;
+export const PP_SYNC_RESPONSE_MS=120000;
+export function isProjectDraftSync(command:Command):boolean {
+ return command.command==='saveProjectBundle'&&command.args[1]===false&&command.args[2]===true;
+}
+export function commandResponseMs(command:Command):number {
+ return isProjectDraftSync(command)?PP_SYNC_RESPONSE_MS:isProjectDraftSave(command)?PP_DRAFT_RESPONSE_MS:20000;
+}
 export type WorkspacePayload={state:State;revision:number;csrf?:string;confirmation?:unknown};
 
 export function isProjectDraftSave(command:Command):boolean {

@@ -3,6 +3,11 @@ name: area3-prototype-qa
 description: Test the its Area 3 interactive prototype through the linked business scenarios, permissions, persistence, financial/volume invariants, documents and responsive layouts.
 ---
 
+## 1 December 2026 — Sync response and phase-local ledger index
+
+Follow latest docs/PP_DRAFT_SYNC.md timeout correction. VolumeLedgerSnapshot only immutablephase in dealvalidation/PPrefs/finalassert/relationalbalances, rebuiltaftermutation/no crossrequestcache; exactexistingroot/excludedeal/firstSahSPK/accepted/release/continuation/perSPK3decimal parity, fullguards retained. ExplicitSync120s/normalDraft60s/others20s; oneexisting30s exactUUIDactorworkspacePP-receiptGET, no retryPOST/assumedexistsuccess. Verify parityallscenarios/rollback/receiptflagbinding/mockedlostresponse and querycounts, distinguish CPUmicrobenchmark from serverHTTP. No schema/newAPI/query/dependency/poller/liveits/env/worker/server/Dompis writes; source+helper+build/checkassets/cacheclear/no migration or specificworkerrestart.
+
+
 ## 30 November 2026 — Legacy Sah BA KH Mandor linking
 
 Follow docs/LEGACY_MANDOR_SPK.md. Explicit exception only nonbundleSahPP/SahBAKH→DraftSPK, scope/identity/currentversion/receipt/transaction guarded. Save first without staleinherit, then link/update sameperson atSPK with confirmation+note; oldknownsourceUUID/NIK retained, no BAKHsnapshot/PP/history/payment rewrite. ModernDraftflow unchanged, issued/downstream/Head/Cancel blocked. Latestprofileversion/decryptonce/batchcleanup/20catalog/no newpoller; test actualHTTP bothunits/scope/replay/rollback and distinguish browsermock from physicalserver. Build/checkassets, no newmigration/specificworkerrestart.

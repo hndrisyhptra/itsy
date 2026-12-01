@@ -9,7 +9,7 @@ import { assertHeadReopenCommand } from './head-reopen';
 import type { MasterEntity, MasterCatalog } from './master-data';
 import { enqueueUpload, uploadTask, waitUpload, UploadTaskFailedError, type UploadKind } from './upload-queue';
 import { postUpload, type UploadProgressHandler } from './upload-progress';
-import {confirmsProjectSave,isProjectDraftSave,isWorkspacePayload,PP_DRAFT_RESPONSE_MS} from './pp-save-confirmation';
+import {confirmsProjectSave,isProjectDraftSave,isWorkspacePayload,commandResponseMs} from './pp-save-confirmation';
 const listeners = new Set<() => void>();
 const DRAFT_PREFIX = 'area3-laravel-draft-' + (boot?.account ? boot.account.id + '-' : '');
 let state: State = structuredClone(boot?.state ?? seed());
@@ -48,7 +48,7 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
   persistencePending = true; persistenceError = ''; emit();
   const controller = new AbortController();
   const draftSave=!scan&&isProjectDraftSave(command),expectedRevision=revision,requestId=crypto.randomUUID();
-  const timeout = setTimeout(() => controller.abort(), draftSave?PP_DRAFT_RESPONSE_MS:20000);
+  const timeout = setTimeout(() => controller.abort(), scan?20000:commandResponseMs(command));
   let uncertain=true;
   try {
     const form = new FormData();

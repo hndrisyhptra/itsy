@@ -1,5 +1,9 @@
 # Arsitektur aplikasi it's Area 3
 
+## 1 Desember 2026 — Phase-local volume calculation for Sync
+
+VolumeLedgerSnapshot indexes loaded project/root/dealrows/firstSahSPK/acceptedactuals/releases once per immutablephase and computes root balances once per excludeddeal, boundedcomputedcache to currentroot. Used by validateDeal, canonicalPPBoQreference validation, finalassertLedger and relationalrefreshBalances; reinstantiate after mutation, no worker/staticcache. Same legacyledger arithmetic/3decimal/perSPKrounding/rootidentity/continuationunassignedreservation and fullgraphvalidation, no SQL/source/paid/approval/PID writes. Existing ledger remains parityreference. Synconly commandresponse120s/normalDraft60s/others20s; existing one30s exactUUIDreceipt recovery reused with no autoPOST. [Evidence, limits/deployment](PP_DRAFT_SYNC.md#1-desember-2026--sync-lambat-dan-respons-belum-dapat-dipastikan).
+
 ## 30 November 2026 — Explicit legacy Mandor source at SPK
 
 Pure LegacyMandorSpk PHP/TS identifies trusted exactnonbundleSahPP/Sahdeal/DraftSPK. Firstsave bypasses stale automaticinherit; existing applyendpoint checks confirmedidentity+note/currentmaster/revision/actorpayloadreceipt/scope/downstream. Latestprivateprofile replaces separateMAXquery, sourceprofiledecodedonce/copyreused; cleanupbatchlookup. Internalcommand preserves signeddeal and PP, writes SPKsource/privatepayeeversion+nonPIIlegacyMandorLink and encryptedaudit; sharedcontractsSPKaddress/no projection still updates normally. ModernDraftsource/hash compatibility unchanged, no GETbackfill/API/schema/migration/poller/dependency. [Rules, metrics, QA/deploy](LEGACY_MANDOR_SPK.md).

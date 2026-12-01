@@ -1,0 +1,200 @@
+{
+  "date": "2026-12-01",
+  "feature": "Sync Draf BA KH slow response: indexed volume calculation and explicit Sync response budget",
+  "user_evidence": {
+    "environment": "aaPanel server, confirmed by user",
+    "reported": "Slow Sync then response timeout/uncertain persistence, form retained",
+    "server_request_row_count_duration_logs": "not supplied; no actual production profiling/access"
+  },
+  "finding": {
+    "local_code": "validateDeal/PP references/assertLedger/relational refreshBalances called nested graph ledger scans per component",
+    "temporal_scope": "Repeated CPU work proven by isolated microbenchmark. Not proven as sole cause of server timeout.",
+    "transport": "Existing PP Draft budget60seconds and one30second receipt recovery already applied to Sync; fix gives explicit Sync120seconds, not claiming missing recovery existed."
+  },
+  "implementation": {
+    "index": "New VolumeLedgerSnapshot immutable phase-local index built from loaded graph, never SQL/persistent/static worker cache. Computed balance cache currentroot only; each phase instantiates after mutation.",
+    "call_sites": [
+      "PrototypeDomain::validateDeal capacity",
+      "PrototypeWorkflowV2 canonical PP references",
+      "PrototypeDomain::assertLedger all same roots",
+      "RelationalWorkflowStore::refreshBalances touched roots"
+    ],
+    "semantics": "Exact root/row/excludeddeal/firstSahSPK, accepted Disetujui terms, all released BAPP, unassigned continuation reservations, original perSPK3decimal rounding and floating addition order retained. Original public ledger retained for parity/reference/other callers.",
+    "transport": "Explicit saveProjectBundle(input,false,true)120s; ordinaryPPDraft60s; allothercommands/scan20s. Existing one30s no-store GET exact actor/workspace/PP/UUID/revision committed proof reused, no retry POST.",
+    "ui": "Menyinkronkan pending label, duplicateclick blocks, exact saved BA KH/SPK navigation, input retained when proof unavailable.",
+    "guards": "All authorization/Branch/unit/Region/activeapproval/Head/Cancel/private/source/manifest/KHS/wholevolume/PID/revision/UUID/FK/rollback/paid/ledger checks retained; no business policy/schema rewrite."
+  },
+  "performance": {
+    "fixture": {
+      "roots": 20,
+      "rows_per_root": 200,
+      "balances": 8000,
+      "full_suite": {
+        "previous_ms": 1088.285,
+        "indexed_ms": 8.455,
+        "strict_result_parity": true
+      },
+      "focused": {
+        "previous_ms": 1098.453,
+        "indexed_ms": 6.581,
+        "strict_result_parity": true
+      },
+      "notes": "CPU microbenchmark includes index construction; timing varies, no brittle timing threshold, not HTTP/production latency proof."
+    },
+    "helper_sql": 0,
+    "queries": {
+      "sync26rows_before": 69,
+      "sync26rows_after": 69,
+      "sync_component_batches": 1,
+      "500BOQ": 59,
+      "500BARPhttp": 50,
+      "actualcomponent_detail": 13,
+      "20PPfull_write": 353,
+      "incremental_write": 8
+    },
+    "new_endpoint": false,
+    "new_query": false,
+    "new_schema": false,
+    "new_migration": false,
+    "new_dependency": false,
+    "new_poller": false
+  },
+  "qa": {
+    "php": {
+      "runtime": "XAMPP8.2.4",
+      "database": "SQLite :memory: failclosed/fake disk",
+      "process_limit_mb": 512,
+      "final_full": {
+        "tests": 587,
+        "assertions": 18371,
+        "failed": 0,
+        "errors": 0,
+        "seconds": 127.639,
+        "memory_mb": 146.5
+      },
+      "focused": {
+        "tests": 9,
+        "assertions": 516,
+        "seconds": 3.866,
+        "memory_mb": 70.5
+      }
+    },
+    "frontend": {
+      "tests": 536,
+      "failed": 0,
+      "skipped": 0,
+      "milliseconds": 5092.845792
+    },
+    "build": "TypeScript+Vite passed",
+    "assets": {
+      "refs": 54,
+      "preloads": 45,
+      "profiles": 3
+    },
+    "pint": "passed",
+    "diffcheck": "passed",
+    "parity": [
+      "all6synthetic checkpoint scenarios, everyroot/row/MJ and each excludeDeal",
+      "continuation partial/unassigned reservation, historical fractions",
+      "perSPK accepted/released rounding and addition order",
+      "source nonmutation/snapshot isolated after mutation/currentroot cache eviction and revisit",
+      "full existing workflow/scope/private/Finance/PID/FK/rollback regression"
+    ],
+    "receipt": [
+      "Actual HTTP bothunits Sync3rdflagtrue commits receipt and GET confirms exactrequest/command/PP.",
+      "SameUUID replay with flag removed returns409, IDs/children unchanged.",
+      "Transport timer120s acceleratedto0 for simulatedAbort; onePOST+oneGETownproof success; missingproof retains error/draft; no autoPOST.",
+      "NormalDraft60s and approval20s pure assertions plus existing lostresponse suite."
+    ],
+    "browser": {
+      "app": "actualReactApp",
+      "api": "mocked synthetic, external network blocked",
+      "results": [
+        {
+          "unit": "construction",
+          "change10to8": true,
+          "committed_504_recovery": true,
+          "recovery_reads": 1,
+          "mandor_follows_full_owner_volume": true,
+          "confirmation_cancel_zero_write": true,
+          "one_atomic_post": true,
+          "same_bakh_spk_ids": true,
+          "resume_new_route": true,
+          "viewports": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "js_errors": [],
+          "writes": [
+            {
+              "command": "saveProjectBundle",
+              "args": 3
+            }
+          ]
+        },
+        {
+          "unit": "operation",
+          "change10to8": true,
+          "committed_504_recovery": false,
+          "recovery_reads": 0,
+          "mandor_follows_full_owner_volume": true,
+          "confirmation_cancel_zero_write": true,
+          "one_atomic_post": true,
+          "same_bakh_spk_ids": true,
+          "resume_new_route": true,
+          "viewports": [
+            375,
+            768,
+            1440
+          ],
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "js_errors": [],
+          "writes": [
+            {
+              "command": "saveProjectBundle",
+              "args": 3
+            }
+          ]
+        }
+      ],
+      "screenshots_inspected": [
+        "construction-confirmation",
+        "operation-375-dark"
+      ],
+      "root_overflow": false,
+      "real120second_wait": false
+    }
+  },
+  "qa_corrections": [
+    "Initial transport fixture was legacyworkflowVersion/unit incompatible with explicit modernbundle Sync; modern version3/unit set on syntheticfixture without weakening guards.",
+    "Initial apply_patch failed on context and applied no changes; subsequent targeted edits verified."
+  ],
+  "limits": [
+    "No direct aaPanel/PHPFPM/Nginx/SQL/lock/network/response-size trace: exact production bottleneck remains unverified.",
+    "Client120s does not override proxy/PHP server limits.",
+    "One bounded proof read can remain uncertain if transaction has not committed or proof superseded; input remains, no fabricatedsuccess.",
+    "No physicalMySQL/MariaDB/load/concurrency/realworker/Telegram/newWordPDFrender verification.",
+    "CPU fixture timing is not a request/server throughput guarantee; SQL counts intentionally unchanged."
+  ],
+  "deployment": [
+    "Deploy PHP/TS including app/Services/VolumeLedgerSnapshot.php and matching public/build manifest/assets",
+    "Operator php84 artisan optimize:clear",
+    "npm run build",
+    "npm run check:assets",
+    "Reload browser; site PHP OPcache reload only by operator if stale",
+    "No new migration or specific worker restart"
+  ],
+  "not_performed": [
+    "activeits read/write/migration/import/backfill/reset",
+    "ENV/APPKEY/worker/server/Dompis mutation",
+    "commit/push/deploy"
+  ]
+}

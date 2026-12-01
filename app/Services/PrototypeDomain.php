@@ -368,13 +368,14 @@ class PrototypeDomain
 
     private function assertLedger(): void
     {
+        $volumes = new VolumeLedgerSnapshot($this->state);
         foreach ($this->state['projects'] as $p) {
             if (! empty($p['parentId']) || $p['boqStatus'] !== 'Final') {
                 continue;
             }
             foreach ($p['boq'] as $r) {
                 foreach (['m', 's'] as $c) {
-                    $l = $this->ledger($p['id'], $r['id'], $c);
+                    $l = $volumes->ledger($p['id'], $r['id'], $c);
                     foreach ($l as $number) {
                         if ($number < -0.00001) {
                             $this->fail('Transaksi melanggar ketersediaan ledger volume.');
@@ -550,6 +551,7 @@ class PrototypeDomain
         $sources = array_column($root['boq'], null, 'id');
         $mandorPrices = array_column($p['planBudget']['mandor'] ?? [], null, 'rowId');
         $khsById = $checkMandorPrices ? array_column($this->state['khs'], null, 'id') : [];
+        $volumes = new VolumeLedgerSnapshot($this->state);
         foreach ($d['rows'] ?? [] as $r) {
             $source = $sources[$r['rowId'] ?? ''] ?? null;
             if (! $source || isset($seen[$r['rowId']])) {
@@ -573,7 +575,7 @@ class PrototypeDomain
                 }
                 $selected = true;
                 $q = $this->number($r[$c === 'm' ? 'qm' : 'qs'] ?? -1, true);
-                if ($source[$c] === null || $q <= 0 || $q > $this->capacity($p, $r['rowId'], $c, $d['id'])) {
+                if ($source[$c] === null || $q <= 0 || $q > $volumes->capacity($p, $r['rowId'], $c, $d['id'])) {
                     $this->fail('Volume komponen melebihi ketersediaan.');
                 }
                 $price = $this->number($r[$c === 'm' ? 'pm' : 'ps'] ?? -1);

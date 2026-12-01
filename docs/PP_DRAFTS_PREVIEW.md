@@ -1,5 +1,9 @@
 # Draft PP, cap preview dan penghapusan batas BOP — 5 November 2026
 
+## 1 Desember 2026 — Batas waktu khusus Sync dan optimasi ledger
+
+[PP_DRAFT_SYNC.md](PP_DRAFT_SYNC.md#1-desember-2026--sync-lambat-dan-respons-belum-dapat-dipastikan) menggantikan batas60detik **hanya** untuk saveProjectBundle(input,false,true): browser menunggu120detik, drafPPbiasa tetap60detik/commandlain20detik. SatuGETstate30detik dengan UUID/PP/aktor/revisi committed existing tetap, tanpa autoPOSTretry atau sukses hanya karena PP ada. Tidak ada perubahanreceiptserver,source,approval/status/paid/PID. Perhitunganledger memakai indeksreadonlyperfase dengan hasilparity, tanpa menurunkan validasi atau SQLbaru. Dokumen/dataaktif tidakdisentuh; source+helper+build/checkassets/operatorcacheclear, tanpa migration/workerrestart.
+
 ## 30 November 2026 — Explicit Sync supersedes Draft-only reference handling
 
 [PP_DRAFT_SYNC.md](PP_DRAFT_SYNC.md) is the current rule for explicit editable package synchronization. After relevant PP edits, reuse exact saved Draft BA KH/SPK via Simpan & Sync Draf BA KH or Sync Draf BA KH; keep UUIDs/numbers/private payee snapshots. Full planned quantities follow new full quantities; valid manual scope/prices remain, excess needs review+valid BA KH Save before submit. Atomic source/children update is validated before existing reference/ledger checks. Normal save does not silently rewrite children and GET never syncs.

@@ -1,5 +1,48 @@
 # Sinkronisasi draf PP, BA KH dan SPK — 30 November 2026
 
+## 1 Desember 2026 — Sync lambat dan respons belum dapat dipastikan
+
+Pengguna mengonfirmasi kasus terjadi di aaPanel. Pesan timeout berarti browser tidak menerima konfirmasi tepat waktu; transaksi PHP/MySQL mungkin tetap berjalan atau sudah commit. Isi permintaan, log durasi, wait lock dan konfigurasi server belum diperiksa, sehingga penyebab persis latency produksi belum dapat dipastikan.
+
+Ditemukan biaya perhitungan lokal: pemeriksaan kesepakatan, referensi PP, assert ledger akhir dan proyeksi saldo relasional memanggil ledger berulang per komponen. Setiap panggilan lama kembali menelusuri proyek/BA KH/baris/SPK/realisasi/pelepasan. `VolumeLedgerSnapshot` sekarang membuat indeks read-only dari data yang sudah dimuat, lalu menghitung saldo setiap root/exclude-deal sekali dalam fase tersebut. Cache hasil dibatasi root aktif; objek baru dibuat setelah mutasi, bukan disimpan lintas request/worker. Tetap memeriksa seluruh root yang sebelumnya diperiksa.
+
+Hasilnya mempertahankan rumus lama: total/reserved/committed/accepted/available, pengecualian BA KH sendiri, reservasi alokasi lanjutan yang belum ditugaskan, SPK Sah pertama yang sama, status realisasi, penjumlahan pelepasan serta pembulatan historis tiga desimal per SPK. Helper tidak membaca/menulis SQL dan tidak mengubah harga, tagihan, PID, status, persetujuan atau riwayat. Metode ledger lama dipertahankan sebagai pembanding pengujian dan untuk pemanggil lain.
+
+Perubahan penanganan respons:
+
+- **Sync eksplisit** `saveProjectBundle(input, false, true)` menunggu respons browser maksimal **120 detik**. Simpan draf PP biasa tetap60detik dan command lain20detik.
+- Isian dan tombol tetap diblokir dari klik simpan ganda selama pending, dengan teks **Menyinkronkan…** / menunggu konfirmasi server.
+- Jika respons timeout/network/5xx/tidak terbaca, tetap hanya ada **satu GET state maksimal30detik** dengan UUID permintaan asli dan exact PP. Server/client harus membuktikan receipt committed milik actor/workspace/command/PP/revisi yang sama. Ini mekanisme yang sudah ada, kini turut diuji eksplisit untuk flag Sync.
+- Jika proof valid, gunakan state canonical PP/BA KH/SPK dan lanjut sebagai sukses. Jika proof tidak tersedia, form tetap disimpan di browser dan error belum-pasti tetap ditampilkan. Tidak ada POST retry otomatis, status sukses rekaan, atau sukses hanya karena nomor PP ada.
+
+### Hasil uji
+
+| Pengukuran | Sebelum | Sesudah |
+| --- | ---: | ---: |
+| CPU fixture20PP ×200baris,8.000saldo | 1.088,285 ms | 8,455 ms |
+| HTTP Sync26item, Konstruksi/Operation | 69query | 69query |
+| Batch komponen Sync26item | 1 | 1 |
+
+Angka CPU berasal dari pemanggilan perhitungan ledger pada fixture sintetis, termasuk pembuatan indeks baru. Hasil array strict sama; ini **bukan** pengukuran durasi HTTP/aaPanel dan bukan klaim request server 128 kali lebih cepat. Optimasi mengurangi penelusuran graph, bukan menghapus query/guard. Focus run terpisah menghasilkan1098,453→6,581ms; variasi timing normal dan test tidak mensyaratkan rasio waktu tertentu.
+
+Fullbackend **587tes/18.371assertions**,127,639s146,50MB/process512M/XAMPP8.2.4/SQLite`:memory:` dan fake disk dengan guard aktif. Focusparity+Sync **9tes/516assertions**,3,866s70,50MB. Frontend **536tes**0fail/skip,5092,85ms. TypeScript/Vite/build, checkassets54manifestrefs45preloads×3profil, Pint dan diffcheck lulus. Parity meliputi enam skenario, setiap root/baris/komponen/excludeDeal, alokasi lanjutan, actuals/releases pecahan historis, urutan pembulatan, nonmutasi, pembuatan ulang setelah perubahan dan cache pindah root.
+
+Uji HTTP Sync keduaunit mempertahankan UUID/nomor/rollback/scope dan memeriksa konfirmasi receipt flagtrue; replay UUID sama dengan flagSyncdiubah ditolak409. Tes transport mempercepat timer120s menjadi0 untuk menyimulasikan abort, membuktikan satuPOST+satuGET, proofvalidsuccess atau missingprooferror+draftretained; ini bukan uji tunggu120s nyata. Browser actualReactApp/API **mock**: Konstruksi disimulasikan504 setelah commit→satuGETvalid→BAKHyangsama; Operation respons normal;375/768/1440teranggelap,0JSerror/overflow/screenshotinspected.
+
+### Penerapan di server
+
+Deploy source PHP **termasuk** `app/Services/VolumeLedgerSnapshot.php`, TS dan hasil build/manifest yang sesuai. Setelah pull dari folder `/www/wwwroot/itsy`, operator dapat menjalankan:
+
+```sh
+runuser -u www -- /www/server/php/84/bin/php artisan optimize:clear
+npm run build
+npm run check:assets
+```
+
+Build boleh dilakukan pada lingkungan build biasa dan seluruh hasilnya diterapkan bersama manifest. Muat ulang browser; bila OPcache situs tidak memeriksa perubahan source, operator reload PHP situs melalui aaPanel. **Tidak ada migration baru atau restart worker khusus**. Tidak menjalankan perintah server melalui agen.
+
+Batas120detik ini milik browser, tidak mengubah PHP-FPM/Nginx/proxy server. Jika setelah deployment masih timeout, diperlukan durasi request/status HTTP dan error log tersanitasi terbaru untuk membedakan wait lock, proses PHP/SQL, ukuran respons atau gateway timeout. Jangan menghapus draf/relasi/riwayat atau menjalankan migration:fresh/seed/reset. Tidak ada liveits/env/worker/server/Dompis write, physicalMySQL/aaPanel/load/concurrency/realworker/newWordPDF test. [Audit](qa/pp-sync-timeout-20261201.json).
+
 Perubahan BOQ pada PP yang sudah mempunyai draf BA KH/SPK harus memperbarui dokumen yang sama. Membuka formulir baru dengan UUID baru tetapi nomor BA KH lama menyebabkan nomor duplikat dan volume draf sendiri ikut dianggap reservasi dokumen lain. Fitur ini menggunakan UUID PP, BA KH dan SPK yang tersimpan, bukan pencocokan ID Project bersama.
 
 ## Cara menggunakan

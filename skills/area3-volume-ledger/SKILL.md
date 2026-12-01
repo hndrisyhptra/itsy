@@ -3,6 +3,11 @@ name: area3-volume-ledger
 description: Implement and reconcile its Area 3 BOQ component volume reservations, commitments, accepted actuals, authorized release and continuation allocation without double use.
 ---
 
+## 1 December 2026 — Sync response and phase-local ledger index
+
+Follow latest docs/PP_DRAFT_SYNC.md timeout correction. VolumeLedgerSnapshot only immutablephase in dealvalidation/PPrefs/finalassert/relationalbalances, rebuiltaftermutation/no crossrequestcache; exactexistingroot/excludedeal/firstSahSPK/accepted/release/continuation/perSPK3decimal parity, fullguards retained. ExplicitSync120s/normalDraft60s/others20s; oneexisting30s exactUUIDactorworkspacePP-receiptGET, no retryPOST/assumedexistsuccess. Verify parityallscenarios/rollback/receiptflagbinding/mockedlostresponse and querycounts, distinguish CPUmicrobenchmark from serverHTTP. No schema/newAPI/query/dependency/poller/liveits/env/worker/server/Dompis writes; source+helper+build/checkassets/cacheclear/no migration or specificworkerrestart.
+
+
 ## 30 November 2026 — Explicit Draft synchronization
 
 Follow docs/PP_DRAFT_SYNC.md and the standing optimization rule in AGENTS.md. Only explicit saved editable package Sync may align exact Draft BA KH/SPK before reference validation; stable identities/private snapshots/receipt+revision+scope/ledger/PID remain. Valid subsets/prices retained, corrected caps require real BA KH Save before submission. No GET/backfill/reset or unsafe history deletion; movement/release/actual/payment references still422rollback. Sync-only upsert100/bounded maps+UI, test bothunits/stale/replay/latefailure/query budgets and distinguish mock browser from memoryHTTP/physicalserver evidence. No newmigration/endpoint/poller/worker/liveits/server/Dompis mutation.

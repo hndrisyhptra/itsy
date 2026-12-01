@@ -1,5 +1,13 @@
 # Laravel rebuild QA — 2 November 2026
 
+## 1 Desember 2026 — Slow Sync / uncertain response
+
+Finalfull **587PHP/18.371assertions**,0failure/error,127,639s146,50MB/XAMPP8.2.4/process512M/SQLite`:memory:`failclosed/fakedisk. FocusVolumeLedgerSnapshot+ProjectDraftSync **9/516**,3,866s70,50MB. Frontend **536**0fail/skip5092,85ms; TypeScript/Vite/build/assets54refs45preloads×3/Pint/diffcheck passed. Fullsuitebenchmark20roots×200rows8000balances **1088.285→8.455ms**, byte/strictarrayparity; focused1098.453→6.581ms. No timingthreshold in test, zeroSQLhelper; queryfixtureSync26bothunits69/onecomponentbatch unchanged, normal500BOQ59/BARP50/detail13/full20PP353/incremental8 retained.
+
+Paritytestall6syntheticscenarios everyroot/row/component with each excludedeal, continuationpartialassignments and historicalfractionalactuals/releases/perSPK3decimal, rootcacheeviction/revisit/sourceimmutable/newinstanceaftermutation. RealHTTPexistingSyncbothunits source/ID/rollback/replayguards retained; exactreceiptGET after3rdflagtrue returns proof, sameUUID changedflag409. Transporttest accelerates only120s timer to0 for abort→oneGETownreceipt→success, missingproof keepsdraft/error; no POSTretry. OtherDraft60s/approval20s remain. BrowseractualReactApp/API mock ConstructionSync504aftercommitted→oneGETsuccess/no duplicatewrite, Operationnormalsuccess, bothunits10→8volume/existingBAKHSPK/YA-TIDAK,375/768/1440×lightdark0JSerror/overflow; screenshots inspected. This is simulatednetwork not actual120s/serverevidence. Initialtransportfixture needed modernworkflowVersion/unit; corrected fixture without changing authorization.
+
+User reports aaPanel; no sanitizedserverprofile/log/requesttimings available, exactservercause unverified. No physicalMySQL/MariaDB/aaPanel/load/concurrency/realworker/Telegram/newexport test or liveits/env/worker/server/Dompis/deploy/migration changes. SourceincludingVolumeLedgerSnapshot+newbuild/checkassets/operatorcacheclear, no newmigration/specificworkerrestart. [Audit](qa/pp-sync-timeout-20261201.json), [behavior](PP_DRAFT_SYNC.md#1-desember-2026--sync-lambat-dan-respons-belum-dapat-dipastikan).
+
 ## 30 November 2026 — Legacy Master Mandor / Sah BA KH
 
 Full **584PHP/17.970assertions**0failure/error,125,664s146,50MB, PHPXAMPP8.2.4/process512M/SQLite`:memory:`failclosed/fakedisk. Focuslegacy **6/164**,1,840s60,50MB; existing15/463 passed before newtests. Frontend **534**0fail/skip4889,95ms, TypeScript/Vite/build/checkassets/Pint/diffcheck verified. Bothunitslegacyselection **54HTTPqueries**, unchangedmodern54; original500BOQ59/500BARP50/detail13/full20PP353/incremental8 retained.

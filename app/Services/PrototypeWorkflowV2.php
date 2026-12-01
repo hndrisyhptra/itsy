@@ -261,9 +261,10 @@ trait PrototypeWorkflowV2
         }
         $p['status'] = $submit ? 'Diajukan' : 'Draft';
         $this->put('projects', $p);
+        $volumes = $boqReferences ? new VolumeLedgerSnapshot($this->state) : null;
         foreach ($boqReferences as $rowId => $components) {
             foreach ($components as $component => $_) {
-                if ($this->ledger($p['id'], $rowId, $component)['available'] < -0.00001) {
+                if ($volumes->ledger($p['id'], $rowId, $component)['available'] < -0.00001) {
                     $this->fail('Volume BOQ tidak boleh lebih kecil daripada volume yang sudah digunakan atau dialokasikan pada BA KH/SPK dan PP lanjutan.');
                 }
             }

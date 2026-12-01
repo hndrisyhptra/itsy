@@ -1,5 +1,9 @@
 # Optimasi query dan respons aplikasi
 
+## 1 Desember 2026 — Reduce repeated graph scans during Sync
+
+Four hot phases previously called ledger/capacity repeatedly per component, rebuilding scans of projects/deals/dealrows/SPKs/actuals/BAPP. Readonly VolumeLedgerSnapshot builds Maps/arrayindexes once perphase, preserves existing calculationorder/perSPKrounding/excludedeal/continuation rules and caches computedcurrentroot only. New immutableinstance after each mutation; publicledger kept as parityoracle, no SQL/newquery/API/poller/staticcache. Fullvalidation still runs. Synthetic20roots×200rows/8000balances, same arrays: **1088.285→8.455ms** in finalfullsuite (focused1098.453→6.581ms). CPUmicrobenchmark, not HTTP/serverlatency. Actual26rowSync **69HTTPqueries/onecomponentbatch unchanged**;500BOQ59/500BARP50/detail13/full20PP353/incremental8 retained. Responsewait120s onlyexplicitSync, oneexistingGETreceiptconfirm; no POSTretry. [Audit](qa/pp-sync-timeout-20261201.json).
+
 ## 30 November 2026 — Legacy Master Mandor without extra query loop
 
 Legacyhelper0SQL; oldSahBAKH firstDraftSPK skipsunusedmasterlookup/decryption/copy. Explicitlink latestprofile indexedquery supplies NIK+nextversion instead of adding identityquery alongsideMAX; decodedmasterprofile reused forcopy. Bothphotoscatalogbatch and onecleanup-linkedIDquery, not perfileEXISTS. Exactscope/workspace+masterlocks/receipt/rollback unchanged. Bothunits54HTTPqueries, same as modernselection54; unrelatedcommands no newquery. UI catalog20/debounce350ms/abort/lazyprivate/no newpoller. This is fixture query evidence, not aaPanel latency/load proof. [Contract/audit](LEGACY_MANDOR_SPK.md).

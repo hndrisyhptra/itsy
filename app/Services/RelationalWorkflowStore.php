@@ -368,7 +368,7 @@ class RelationalWorkflowStore
         if (! $roots) {
             return;
         }
-        $domain = app(PrototypeDomain::class)->load($state);
+        $domain = new VolumeLedgerSnapshot($state);
         $balances = DB::table('volume_balances')->join('boq_components as c', 'c.id_boq_component', '=', 'volume_balances.boq_component_id')
             ->join('boq_lines as b', 'b.id_boq', '=', 'c.boq_line_id')->whereIn('b.root_pp_id', array_map(fn ($id) => $this->id($workspace->id, 'projects', $id), array_keys($roots)))
             ->get('volume_balances.*')->keyBy('boq_component_id');
