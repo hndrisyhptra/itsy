@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\PrototypeWorkspace;
 use App\Services\AuthenticatedWorkspace;
 use App\Services\RelationalWorkflowStore;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -52,6 +53,79 @@ class WorkflowPerformanceTest extends TestCase
         $this->assertSame($balances, DB::table('volume_balances')->orderBy('boq_component_id')->get()->toJson());
         $this->assertSame($next, $store->read($workspace));
         fwrite(STDERR, "\nPerformance fixture (20 PP): full write {$fullCount} queries; incremental {$incrementalCount} queries.\n");
+    }
+
+    public function test_large_activity_history_writes_only_new_payloads_and_rollback_preserves_positions(): void
+    {
+        $this->withoutVite();
+        $this->seedWorkflow('B');
+        $w = PrototypeWorkspace::first();
+        $store = app(RelationalWorkflowStore::class);
+        $before = $store->read($w);
+        $before['events'] = [];
+        for ($i = 0; $i < 5000; $i++) {
+            $before['events'][] = ['id' => 'history-'.$i, 'title' => 'Historical event', 'detail' => str_repeat('Synthetic QA ', 40), 'route' => '/project-plan/'.$before['projects'][0]['id'], 'actor' => 'QA', 'at' => '2026-11-01T00:00:00Z'];
+        }
+        DB::transaction(fn () => $store->write($w, $before));
+        $next = $before;
+        array_unshift($next['events'], ['id' => 'new-activity', 'title' => 'New event', 'detail' => 'Synthetic', 'route' => '/project-plan/'.$before['projects'][0]['id'], 'actor' => 'QA', 'at' => '2026-12-02T00:00:00Z']);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        DB::transaction(fn () => $store->write($w, $next));
+        $full = array_values(array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], '"workflow_events"')));
+        DB::disableQueryLog();
+        // Restore exact pre-command SQL without touching production or external storage.
+        DB::table('workflow_events')->where('workspace_id', $w->id)->delete();
+        DB::transaction(fn () => $store->write($w, $before));
+        $original = DB::table('workflow_events')->where('workspace_id', $w->id)->orderBy('position')->get();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        DB::transaction(fn () => $store->write($w, $next, $before));
+        $fast = array_values(array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], '"workflow_events"')));
+        DB::disableQueryLog();
+        $this->assertCount(51, $full);
+        $this->assertCount(2, $fast);
+        $bytes = fn ($queries) => array_sum(array_map(fn ($q) => array_sum(array_map(fn ($v) => is_string($v) ? strlen($v) : 0, $q['bindings'])), $queries));
+        $this->assertLessThan($bytes($full) / 1000, $bytes($fast));
+        $this->assertSame($next, $store->read($w));
+        $this->assertSame(5001, DB::table('workflow_events')->where('workspace_id', $w->id)->count());
+        $savedRows = DB::table('workflow_events')->where('workspace_id', $w->id)->get()->keyBy('id_event');
+        foreach ($original as $row) {
+            $saved = $savedRows[$row->id_event];
+            $this->assertSame($row->event_data, $saved->event_data);
+            $this->assertSame($row->position + 1, $saved->position);
+        }
+        fwrite(STDERR, "\n5000 activity events: ".count($full).'→'.count($fast).' history SQL writes; bound bytes '.$bytes($full).'→'.$bytes($fast).".\n");
+        $snapshot = DB::table('workflow_events')->orderBy('id_event')->get()->toJson();
+        $again = $next;
+        array_unshift($again['events'], array_replace($next['events'][0], ['id' => 'must-rollback']));
+        DB::statement("CREATE TRIGGER event_metadata_failure BEFORE UPDATE ON workflow_metadata BEGIN SELECT RAISE(ABORT, 'synthetic history rollback'); END");
+        try {
+            DB::transaction(fn () => $store->write($w, $again, $next));
+            $this->fail('Expected rollback');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('synthetic history rollback', $e->getMessage());
+        }
+        $this->assertSame($snapshot, DB::table('workflow_events')->orderBy('id_event')->get()->toJson());
+    }
+
+    public function test_unchanged_activity_history_has_no_writes_and_edited_history_uses_exact_fallback(): void
+    {
+        $this->withoutVite();
+        $this->seedWorkflow('B');
+        $w = PrototypeWorkspace::first();
+        $store = app(RelationalWorkflowStore::class);
+        $s = $store->read($w);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        DB::transaction(fn () => $store->write($w, $s, $s));
+        $this->assertCount(0, array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], '"workflow_events"')));
+        DB::disableQueryLog();
+        $next = $s;
+        $next['events'][0]['title'] = 'Synthetic edited historical event';
+        $next['events'] = array_reverse($next['events']);
+        DB::transaction(fn () => $store->write($w, $next, $s));
+        $this->assertSame($next['events'], $store->read($w)['events']);
     }
 
     public function test_runtime_workspace_projection_omits_archive_and_keeps_audit_hashes_equal(): void

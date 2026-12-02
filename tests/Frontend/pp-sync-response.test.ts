@@ -4,10 +4,10 @@ import {seed} from '../../resources/js/area3/seed';
 import {saveProjectBundle} from '../../resources/js/area3/project-bundle';
 import {commandResponseMs,isProjectDraftSync} from '../../resources/js/area3/pp-save-confirmation';
 
-test('only explicit Draft bundle synchronization gets 120 seconds; draft and approvals keep their limits',()=>{
+test('explicit Draft sync gets 120 seconds; guarded workflow saves and approvals get 60 seconds',()=>{
  const c={command:'saveProjectBundle',args:[{id:'pp'},false,true]};assert.equal(isProjectDraftSync(c),true);assert.equal(commandResponseMs(c),120000);
  assert.equal(commandResponseMs({...c,args:[{id:'pp'},false]}),60000);assert.equal(commandResponseMs({command:'saveProject',args:[{id:'pp'},false]}),60000);
- assert.equal(commandResponseMs({...c,args:[{id:'pp'},true,true]}),20000);assert.equal(commandResponseMs({command:'decideProject',args:['pp','Setujui']}),20000);
+ assert.equal(commandResponseMs({...c,args:[{id:'pp'},true,true]}),60000);assert.equal(commandResponseMs({command:'decideProject',args:['pp','Setujui']}),60000);
 });
 
 test('lost Sync response recovers exact committed canonical children once, never retries POST or assumes success from existence',async()=>{

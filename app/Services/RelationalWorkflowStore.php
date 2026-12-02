@@ -332,15 +332,53 @@ class RelationalWorkflowStore
             $this->record($workspace, 'bapps', $b, $i, ['final_term_id' => $key('terms', $b['termId']), 'document_no' => $b['no'], 'status' => $b['status'] === 'Sah' ? 'ATTESTED' : 'DRAFT', 'evidence_reference' => ($b['evidence'] ?? '') ?: null, ...(isset($b['completionPolicy']) ? ['attested_at' => $this->dateTime($b['attestedAt'] ?? null), 'attested_by' => $this->user($b['attestedBy'] ?? null)] : [])]);
         }
         $this->refreshBalances($workspace, $state, $changed);
-        $events = [];
-        foreach ($state['events'] as $i => $e) {
-            $events[] = ['id_event' => $key('event', $e['id']), 'workspace_id' => $w, 'source_id' => $e['id'], 'position' => $i, 'event_data' => $this->json($e)];
-        }
-        foreach (array_chunk($events, 100) as $chunk) {
-            DB::table('workflow_events')->upsert($chunk, ['id_event'], ['position', 'event_data']);
-        }
+        $this->writeEvents($workspace, $state['events'], $previous['events'] ?? null);
         // Small configuration/reference metadata only: never an alternate copy of transactions.
         DB::table('workflow_metadata')->updateOrInsert(['id_workspace' => $w], ['metadata' => $this->json(Arr::except($state, [...array_keys(self::RECORDS), 'events']))]);
+    }
+
+    /** Normal commands prepend audit events; shift positions once and write only new payloads. */
+    private function writeEvents(PrototypeWorkspace $workspace, array $events, ?array $previous): void
+    {
+        $offset = $previous === null ? -1 : count($events) - count($previous);
+        $prefixOnly = $offset >= 0;
+        if ($prefixOnly) {
+            foreach ($previous as $i => $event) {
+                if ($event != $events[$i + $offset]) {
+                    $prefixOnly = false;
+                    break;
+                }
+            }
+        }
+        if ($prefixOnly) {
+            $oldIds = array_fill_keys(array_column($previous, 'id'), true);
+            foreach (array_slice($events, 0, $offset) as $event) {
+                if (isset($oldIds[$event['id']])) {
+                    $prefixOnly = false;
+                    break;
+                }
+            }
+        }
+        if ($prefixOnly) {
+            if ($offset === 0) {
+                return;
+            }
+            if ($previous) {
+                DB::table('workflow_events')->where('workspace_id', $workspace->id)->increment('position', $offset);
+            }
+            $events = array_slice($events, 0, $offset);
+        }
+        $rows = [];
+        foreach ($events as $i => $e) {
+            $rows[] = ['id_event' => $this->id($workspace->id, 'event', $e['id']), 'workspace_id' => $workspace->id, 'source_id' => $e['id'], 'position' => $i, 'event_data' => $this->json($e)];
+            if (count($rows) === 100) {
+                DB::table('workflow_events')->upsert($rows, ['id_event'], ['position', 'event_data']);
+                $rows = [];
+            }
+        }
+        if ($rows) {
+            DB::table('workflow_events')->upsert($rows, ['id_event'], ['position', 'event_data']);
+        }
     }
 
     /** Recalculate only roots touched by this command, batch-write actual balance changes. */

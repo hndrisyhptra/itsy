@@ -9,7 +9,7 @@ import { assertHeadReopenCommand } from './head-reopen';
 import type { MasterEntity, MasterCatalog } from './master-data';
 import { enqueueUpload, uploadTask, waitUpload, UploadTaskFailedError, type UploadKind } from './upload-queue';
 import { postUpload, type UploadProgressHandler } from './upload-progress';
-import {confirmsProjectSave,isProjectDraftSave,isWorkspacePayload,commandResponseMs} from './pp-save-confirmation';
+import {confirmsProjectSave,confirmsCommand,commandTarget,isProjectDraftSave,isWorkspacePayload,commandResponseMs} from './pp-save-confirmation';
 const listeners = new Set<() => void>();
 const DRAFT_PREFIX = 'area3-laravel-draft-' + (boot?.account ? boot.account.id + '-' : '');
 let state: State = structuredClone(boot?.state ?? seed());
@@ -19,6 +19,7 @@ let csrf = boot?.csrf ?? '';
 let active: Promise<void> | undefined;
 export let persistenceError = '';
 export let persistencePending = false;
+export let persistenceChecking = false;
 const emit = () => listeners.forEach(fn => fn());
 export const confirmedRevision=()=>revision;
 
@@ -71,14 +72,16 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
   } catch (error) {
     clearTimeout(timeout);
     try {
-      const recoverDraft=draftSave&&uncertain;
-      const url=workspaceUrl('state')+(recoverDraft?'?'+new URLSearchParams({request_id:requestId,project_id:(command.args[0] as {id:string}).id}):'');
-      const response = await fetch(url, {headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(recoverDraft?30000:5000)});
+      const recoverDraft=draftSave&&uncertain,target=!scan&&uncertain?commandTarget(command):null,recoverCommand=!recoverDraft&&!!target;
+      if(recoverDraft||recoverCommand){persistenceChecking=true;state=structuredClone(state);emit();}
+      const params:Record<string,string>|undefined=recoverDraft?{request_id:requestId,project_id:(command.args[0] as {id:string}).id}:recoverCommand?{request_id:requestId,command:command.command,document_id:target!.documentId,expected_revision:String(expectedRevision)}:undefined;
+      const url=workspaceUrl('state')+(params?'?'+new URLSearchParams(params):'');
+      const response = await fetch(url, {headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(recoverDraft||recoverCommand?30000:5000)});
       if (response.ok) {
         const data = await response.json();
         if(isWorkspacePayload(data)&&data.revision>=revision){
           confirmed=data.state;revision=data.revision;csrf=data.csrf??csrf;
-          if(recoverDraft&&confirmsProjectSave(data,command,requestId,expectedRevision)){
+          if((recoverDraft&&confirmsProjectSave(data,command,requestId,expectedRevision))||(recoverCommand&&confirmsCommand(data,command,requestId,expectedRevision))){
             state=structuredClone(confirmed);return;
           }
         }
@@ -98,7 +101,7 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
     const localApprovalError=['submitProjectBundle','saveSpk','saveSpkFinance','cancelProject','decideProject','decide','decideFinancePayment','decideLegacySettlementReview','resetProjectApproval','resetPaymentApproval'].includes(command.command);
     if(scan?.kind!=='work-evidence'&&!projectSave&&!localApprovalError)window.dispatchEvent(new CustomEvent('area3:server-error',{detail:persistenceError}));
     throw new Error(persistenceError);
-  } finally { clearTimeout(timeout); persistencePending=false; emit(); }
+  } finally { clearTimeout(timeout); persistencePending=false; persistenceChecking=false; emit(); }
 }
 function send(command: Command, resultId?: string) { active = commit(command,resultId); void active.catch(() => {}); }
 export function waitForPersistence() { return active ?? Promise.resolve(); }

@@ -779,7 +779,9 @@ class BundleSettlementTest extends TestCase
         $this->api('updatePaymentApm', [$t['id'], 'APM/EARLY'])->assertUnprocessable();
         foreach ([...PrototypeDomain::APPROVERS_V3, 'Mgr Finance & Settlement', 'Finance'] as $role) {
             $this->asRole($role);
-            $this->api('decide', [$t['id'], 'Setujui', ''])->assertOk();
+            $proofRequest = ['command' => 'decide', 'args' => [$t['id'], 'Setujui', ''], 'revision' => PrototypeWorkspace::first()->revision, 'request_id' => (string) Str::uuid()];
+            $this->postJson('/api/prototype/commands', $proofRequest)->assertOk();
+            $this->getJson('/api/prototype/state?'.http_build_query(['request_id' => $proofRequest['request_id'], 'command' => 'decide', 'document_id' => $t['id'], 'expected_revision' => $proofRequest['revision']]))->assertOk()->assertJsonPath('confirmation.requestId', $proofRequest['request_id'])->assertJsonPath('confirmation.collection', 'terms')->assertJsonMissingPath('state._commandReceipts');
         }
         $this->api('settleFinancePayment', [$t['id'], ''])->assertUnprocessable();
         $task = $this->post('/api/finance/uploads/transfer-proof/'.$t['id'], ['file' => UploadedFile::fake()->createWithContent('proof.pdf', "%PDF-1.4\nproof QA\n%%EOF"), 'revision' => (string) PrototypeWorkspace::first()->revision, 'request_id' => (string) Str::uuid()], ['Accept' => 'application/json'])->assertAccepted()->json('task.id');
@@ -1007,6 +1009,7 @@ class BundleSettlementTest extends TestCase
         $this->assertSame('Diajukan', $pp['status']);
         $this->assertCount(1, $pp['contractBundle']['submissions']);
         $this->assertSame($request['request_id'], $pp['contractBundle']['submissions'][0]['requestId']);
+        $this->getJson('/api/prototype/state?'.http_build_query(['request_id' => $request['request_id'], 'command' => 'submitProjectBundle', 'document_id' => $p['id'], 'expected_revision' => $request['revision']]))->assertOk()->assertJsonPath('confirmation.requestId', $request['request_id'])->assertJsonMissingPath('state._commandReceipts');
         $this->assertDatabaseCount('approval_runs', 1);
         $this->assertDatabaseCount('approval_steps', 5);
         $this->assertDatabaseCount('approval_decisions', 0);

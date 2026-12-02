@@ -70,6 +70,16 @@ class ProjectSaveConfirmationTest extends TestCase
         fwrite(STDERR, "\nPP confirmation: ".count($queries)." HTTP queries versus normal {$normal}; one indexed receipt SELECT.\n");
     }
 
+    public function test_generic_confirmation_cannot_bypass_superseded_draft_save_proof(): void
+    {
+        [$first,$p] = $this->save();
+        $url = fn ($id, $expected) => '/api/prototype/state?'.http_build_query(['request_id' => $id, 'command' => 'saveProjectBundle', 'document_id' => $p['id'], 'expected_revision' => $expected]);
+        $this->getJson($url($first, 0))->assertOk()->assertJsonPath('confirmation.requestId', $first);
+        [$second] = $this->save($p);
+        $this->getJson($url($first, 0))->assertOk()->assertJsonPath('confirmation', null);
+        $this->getJson($url($second, 1))->assertOk()->assertJsonPath('confirmation.requestId', $second);
+    }
+
     public function test_unknown_request_other_actor_and_non_pp_command_never_confirm(): void
     {
         [$uuid] = $this->save();

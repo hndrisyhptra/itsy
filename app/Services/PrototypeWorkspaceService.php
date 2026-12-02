@@ -12,6 +12,13 @@ use Illuminate\Validation\ValidationException;
 
 class PrototypeWorkspaceService
 {
+    private ?WorkflowCommandTiming $timing = null;
+
+    public function timingHeader(): string
+    {
+        return $this->timing?->header() ?? '';
+    }
+
     public const SCENARIOS = ['overview', 'A', 'B', 'C', 'D', 'E'];
 
     public function scenario(string $name): array
@@ -67,14 +74,22 @@ class PrototypeWorkspaceService
         });
     }
 
-    public function payload(PrototypeWorkspace $workspace, ?array $state = null): array
+    public function payload(PrototypeWorkspace $workspace, ?array $state = null, ?array $confirmation = null): array
     {
         $account = app(AuthenticatedWorkspace::class)->account();
 
-        $visible = app(AuthenticatedWorkspace::class)->visible($state ?? app(RelationalWorkflowStore::class)->read($workspace, $account['branchIds'], $account['workUnits'], $account), $state === null);
+        $source = $state ?? app(RelationalWorkflowStore::class)->read($workspace, $account['branchIds'], $account['workUnits'], $account);
+        $proofs = $source[WorkflowCommandReceipt::KEY] ?? [];
+        unset($source[WorkflowCommandReceipt::KEY]);
+        $visible = app(AuthenticatedWorkspace::class)->visible($source, $state === null);
         $visible = ProjectDraftSyncVersion::issue($visible, $workspace->id, $workspace->revision, $account['id']);
 
-        return ['state' => $visible, 'revision' => $workspace->revision, 'csrf' => csrf_token()];
+        $payload = ['state' => $visible, 'revision' => $workspace->revision, 'csrf' => csrf_token()];
+        if ($confirmation) {
+            $payload['confirmation'] = WorkflowCommandReceipt::confirm($proofs, $visible, $confirmation['receipt'], $confirmation['request'], $workspace->id, $account['id'], $workspace->revision);
+        }
+
+        return $payload;
     }
 
     /** Only an absent root Draft can be added to the current locked workspace. */
@@ -95,12 +110,18 @@ class PrototypeWorkspaceService
     public function command(PrototypeWorkspace $workspace, array $input, bool $includePayload = true): array
     {
         $budgetPayloadHash = BudgetPidAllocation::hash($input);
+        $confirmationHash = WorkflowCommandReceipt::target($input['command'], $input['args']) ? WorkflowCommandReceipt::hash($input) : '';
 
         $copied = [];
-        $transaction = function () use ($workspace, $input, $includePayload, $budgetPayloadHash, &$copied) {
+        $this->timing = new WorkflowCommandTiming;
+        $responseRow = $responseState = null;
+        $committed = false;
+        $transaction = function () use ($workspace, $input, $budgetPayloadHash, $confirmationHash, &$copied, &$responseRow, &$responseState) {
             $row = PrototypeWorkspace::runtimeQuery()->whereKey($workspace->id)->lockForUpdate()->firstOrFail();
+            $this->timing->mark('lock');
             $access = app(AuthenticatedWorkspace::class);
             $before = $access->bind(app(RelationalWorkflowStore::class)->read($row));
+            $this->timing->mark('load');
             $access->authorize($before, $input['command'], $input['args']);
             $isCancel = $input['command'] === 'cancelProject';
             $isReset = in_array($input['command'], ['resetProjectApproval', 'resetPaymentApproval'], true);
@@ -109,6 +130,7 @@ class PrototypeWorkspaceService
             $replay = DB::table('prototype_audits')->where('workspace_id', $row->id)->where('request_id', $input['request_id'])->first();
             if ($replay) {
                 abort_unless($replay->actor_user_id === auth()->id() && $replay->command === $input['command'], 409, 'ID permintaan sudah digunakan.');
+                WorkflowCommandReceipt::assertReplay($before, $input, $confirmationHash, $row->id);
                 app(BudgetPidAllocation::class)->replay($input, (int) auth()->id());
                 if (in_array($input['command'], ['saveDeal', 'saveSpk', 'saveSpkFinance'], true)) {
                     $target = collect($before[$input['command'] === 'saveDeal' ? 'deals' : 'spks'])->firstWhere('id', $input['args'][0]['id'] ?? '');
@@ -146,7 +168,11 @@ class PrototypeWorkspaceService
                     abort_unless($marker && hash_equals($marker['payloadHash'] ?? '', $resetHash) && $marker['actorUserId'] === $before['actorUserId'] && $marker['role'] === $before['role'], 409, 'UUID pembatalan telah dipakai untuk isi atau akun lain.');
                 }
 
-                return ($includePayload ? $this->payload($row) : []) + ['replayed' => true];
+                $responseRow = $row;
+                $responseState = $before;
+                $this->timing->mark('replay');
+
+                return ['revision' => $row->revision, 'replayed' => true];
             }
             // Creating a genuinely new Draft cannot overwrite an existing document.
             // All numbering, catalog, BOQ, scope and PID guards still run on $before
@@ -273,7 +299,10 @@ class PrototypeWorkspaceService
                 $domainCommand = 'createSettlementTerm';
             }
             $dealChoice = $input['command'] === 'saveDeal' ? app(MandorMaster::class)->selectForDeal($row, $before, $input) : null;
+            $this->timing->mark('validation');
             $state = app(PrototypeDomain::class)->execute($before, $domainCommand, $input['args'], $input['result_id'] ?? null)['state'];
+            $this->timing->mark('domain');
+            WorkflowCommandReceipt::remember($state, $input, $confirmationHash, $row->id, $row->revision + 1);
             if ($atomicSubmit) {
                 foreach ($state['projects'] as &$p) {
                     if ($p['id'] !== $input['args'][0]) {
@@ -353,12 +382,23 @@ class PrototypeWorkspaceService
                 }
             }
 
-            return $includePayload ? $this->payload($row, $state) : ['revision' => $row->revision];
+            $responseRow = $row;
+            $responseState = $state;
+            $this->timing->mark('persist');
+
+            return ['revision' => $row->revision];
         };
         try {
-            return DB::transaction($transaction, 3);
+            $reply = DB::transaction($transaction, 3);
+            $committed = DB::transactionLevel() === 0;
+            $this->timing->mark('commit');
+            $payload = $includePayload ? $this->payload($responseRow, $responseState) + $reply : $reply;
+            $this->timing->mark('response');
+
+            return $payload;
         } finally {
             app(MandorMaster::class)->cleanupCopies($copied);
+            $this->timing->finish($input['command'], $input['request_id'], $committed);
         }
     }
 }

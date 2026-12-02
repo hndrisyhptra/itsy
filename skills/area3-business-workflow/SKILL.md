@@ -4,6 +4,11 @@ description: Implement its Area 3 Project Plan, BOQ, mandor contracting, assigne
 ---
 
 
+## 2 December 2026 — Workflow response recovery
+
+Follow docs/WORKFLOW_TIMEOUTS.md and latest AGENTS. Supported workflow commands60s with exact one30s UUID/actor/workspace/command/target/revision receiptGET onuncertain only, Draft60/Sync120 legacyproof unchanged; no retryPOST/assumedexistingstatus. Server-only64metadata proofs+durableSQLreceipt, strippedDTO/noPII, missing/evicted/supersededDraft neverauto-confirm. Payloadafterownedtransaction/replayloadedgraph; nestedprivateoutertx preserved. Eventprefixoptimization fullsuffixvalidate/oneposition shift/newupsert100/unchanged0/fallback/rollback, no history deletion. Numericrequestlocal timing/no bindings/listener; allfinancial/private/scope/PID/ledger guards remain. Test bothunits decisions/submit/payment/latefailure/proofscope/replay/5000events and browsermock, distinguish actualserver limits. Source+helpers+build/assets/cacheclear; no migration/env/worker/server/Dompis writes.
+
+
 ## 1 December 2026 — Atomic package submission
 
 Follow latest docs/PP_DRAFT_SYNC.md and AGENTS.md. Object-key-order equality must match PHP while retaining ordered lists. One explicit submit carries edited exact saved SPK and original package proof; existing locked transaction validates all guards or rolls back both save and submit. Extend valid unchanged-target HMAC exception only for atomic root submit, not old strict commands. Keep cached baseline/input, explicit YA-TIDAK SPK reload, no error redirect/autoPOSTretry; own confirmedsave reuses response. Bind actor+payload UUID on real submission; never trust public internal args2. Test bothunits/targetchange/replay/latefailure/query102to69/browsermock; source+build/checkassets/cacheclear only, no migration/specificworkerrestart/liveits/env/server/Dompis writes.

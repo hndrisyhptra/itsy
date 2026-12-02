@@ -1,5 +1,9 @@
 # Sinkronisasi draf PP, BA KH dan SPK — 30 November 2026
 
+## 2 Desember 2026 — Timeout workflow dan konfirmasi umum
+
+Perubahan terbaru dibahas dalam [WORKFLOW_TIMEOUTS.md](WORKFLOW_TIMEOUTS.md): batas60detik untuk command simpan/pengajuan/approval yang didukung menggantikan20detik, sementara DraftPP60/Sync120tetap. Pemeriksaan bukti UUID draf existing dipertahankan; command lain dapat memakai satu GET bukti yang terikat target/actor/revision. Tidak retryPOST, tidak melemahkan HMAC/revision/guardSync, tidak mengubah status bisnis atau histori. Optimasi penulisan event dan pelepasan transaksi sebelum payload berlaku juga pada Sync.
+
 ## 1 Desember 2026 — Submit paket dan Sync yang berulang
 
 Laporan aaPanel masih berupa pesan pengguna; state/log/server produksi belum dibaca. Pemeriksaan lokal menemukan dua masalah pada jalur aplikasi: pembandingan sumber memakai `JSON.stringify` sehingga urutan key JSON berbeda dianggap perubahan isi, serta tombol Ajukan Paket mengirim Simpan SPK dan Submit sebagai dua transaksi terpisah. Revision workspace dapat berubah di sela keduanya. Pengalihan global ketika error juga membuat editor SPK tertutup sebelum pengguna dapat memuat ulang isian.

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PrototypeWorkspace;
 use App\Services\PrototypeWorkspaceService;
+use App\Services\WorkflowCommandReceipt;
 use App\Support\Area3MigrationTarget;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,23 +28,33 @@ class PrototypeController extends Controller
 
     public function state(Request $request, PrototypeWorkspaceService $service)
     {
-        $input = $request->validate(['request_id' => ['sometimes', 'required', 'uuid'],
-            'project_id' => ['required_with:request_id', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D']]);
+        $generic = $request->hasAny(['command', 'document_id', 'expected_revision']);
+        $input = $request->validate([
+            'request_id' => [$generic ? 'required' : 'sometimes', 'required', 'uuid'],
+            'project_id' => [$generic ? 'prohibited' : 'required_with:request_id', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
+            'command' => [$generic ? 'required' : 'prohibited', 'string', 'max:80'],
+            'document_id' => [$generic ? 'required' : 'prohibited', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
+            'expected_revision' => [$generic ? 'required' : 'prohibited', 'integer', 'min:0'],
+        ]);
+        if ($generic) {
+            abort_unless(WorkflowCommandReceipt::target($input['command'], [$input['document_id']]), 422, 'Konfirmasi perintah ini tidak tersedia.');
+            $input['expected_revision'] = (int) $input['expected_revision'];
+        }
         $workspace = $service->workspace($request);
         $receipt = null;
         if (isset($input['request_id'])) {
             // This SELECT observes only committed receipts; it never repeats a command.
             $receipt = DB::table('command_receipts')->where('request_uuid', $input['request_id'])
                 ->where('actor_user_id', $request->user()->getKey())->where('aggregate_type', 'WORKSPACE')->where('aggregate_id', $workspace->id)
-                ->whereIn('command_name', ['saveProject', 'saveProjectBundle'])
+                ->when($generic, fn ($q) => $q->where('command_name', $input['command']), fn ($q) => $q->whereIn('command_name', ['saveProject', 'saveProjectBundle']))
                 ->first(['request_uuid', 'command_name', 'expected_revision', 'resulting_revision']);
             // The save may have committed between workspace lookup and receipt lookup.
             if ($receipt && (int) $receipt->resulting_revision > $workspace->revision) {
                 $workspace = PrototypeWorkspace::runtimeQuery()->findOrFail($workspace->id);
             }
         }
-        $payload = $service->payload($workspace);
-        if (isset($input['request_id'])) {
+        $payload = $service->payload($workspace, null, $generic ? ['receipt' => $receipt, 'request' => $input] : null);
+        if (isset($input['request_id']) && ! $generic) {
             $project = collect($payload['state']['projects'])->firstWhere('id', $input['project_id']);
             $proof = $project['draftSaveReceipt'] ?? [];
             // A receipt and PP visibility alone do not prove that this request saved this PP.
@@ -57,7 +68,7 @@ class PrototypeController extends Controller
                 'expectedRevision' => (int) $receipt->expected_revision, 'resultingRevision' => (int) $receipt->resulting_revision] : null;
         }
 
-        return response()->json($payload);
+        return response()->json($payload)->header('Cache-Control', 'private, no-store');
     }
 
     public function revision()
@@ -114,7 +125,9 @@ class PrototypeController extends Controller
         // Laravel validates integer strings without changing their PHP type.
         $input['revision'] = (int) $input['revision'];
 
-        return response()->json($service->command($service->workspace($request), $input));
+        $payload = $service->command($service->workspace($request), $input);
+
+        return response()->json($payload)->header('Server-Timing', $service->timingHeader());
     }
 
     public function backup(Request $request, PrototypeWorkspaceService $service)

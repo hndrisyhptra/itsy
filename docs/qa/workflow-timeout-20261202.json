@@ -1,0 +1,206 @@
+{
+  "date": "2026-12-02",
+  "feature": "Workflow timeout recovery, shorter activity writes and post-transaction response projection",
+  "user_evidence": {
+    "environment": "aaPanel production, repeated approval/submission/draft timeout",
+    "wait_time": "User has not measured duration",
+    "access": "No production server/log/state/its/.env/worker or Dompis access or mutation."
+  },
+  "verified_code_findings": [
+    "Approval/submission commands previously had 20-second browser response budget.",
+    "Every RWS write upserted every full activity payload; activity history is unbounded.",
+    "Response filtering/package proof computation ran while command owned workspace transaction.",
+    "Only PP draft/Sync could resolve a lost successful response using an exact receipt; other actions still reported failure after committed writes."
+  ],
+  "implementation": {
+    "transport": "60 seconds for mapped workflow commands, Draft60 and explicitSync120 unchanged; uploads and unsupported/private/import transports unchanged. Exactly one existing no-store receipt GET with 30s limit for uncertain response; no automatic POST retry. Definite4xx cannot be reclassified as success.",
+    "proof": "Server-owned _commandReceipts journal capped64 in existing workflow_metadata, atomic with state/revision/audit/durable receipt; only identifiers/revisions/hash, no args/notes/names/bank/NIK/files. Stripped from DTO/boot/browser backup, not localStorage. Match actual UUID+actor+workspace+command+target+collection+expected/result revisions/current visibility. Missing/evicted/legacy proof not confirmed; PP drafts retain latest-save-only policy even via generic GET.",
+    "hash": "New canonical object-key ordering retains list order. Existing budgeting/Mandor hash semantics retained; separate new confirmation digest. Mismatched new replay content/target409, old missing-proof replay retains existing command checks without gaining new automatic confirmation.",
+    "transaction": "Project response and HMAC issue after owned transaction, using canonical loaded state; replay also reuses loaded before graph. Existing nested caller transactions preserved. Payload failure after transaction leaves actual committed receipt available to confirm; domain/write/receipt failure still rolls back all.",
+    "events": "Validate exact unchanged old suffix; one workspace-scoped position shift and upsert only prefix in100-row batches. Unchanged events no event SQL. Modified/reordered/full activation use full fallback; no history pruning/deletion or changed payload for old events. Late metadata failure rolls back shift and new rows.",
+    "diagnostics": "Request-local hrtime numeric phases, Laravel totalQueryDuration delta; no query log/listener/bindings. Server-Timing on successful command response and sanitized >=5000ms service warning. Total excludes controller validation/JSON encoding/network/proxy/PHP queue before app; SQL duration overlaps phases. committed only if outermost transaction ended at observation.",
+    "ui": "Memeriksa hasil proses di server during confirmation, duplicate actions stay blocked, missing proof preserves form/note/cache; footer no false Tersimpan after unresolved error.",
+    "business_guards": "Existing active actor/workspace/role/Branch/unit/Region/Head/Cancel/current assignments/approval order/BOQ imports/KHS/Mandor private snapshots/PID/full-root ledger/whole volume/FK/idempotence and financial calculations/paid/history stay intact."
+  },
+  "optimization": {
+    "runtime_source_files": 8,
+    "new_PHP_helpers": [
+      "WorkflowCommandReceipt",
+      "WorkflowCommandTiming"
+    ],
+    "history_fixture": {
+      "events_before": 5000,
+      "events_after": 5001,
+      "previous_full_upserts": 51,
+      "optimized_history_statements": 2,
+      "previous_string_bindings_bytes": 3677998,
+      "optimized_string_bindings_bytes": 254,
+      "preservation": "5000 original payloads/IDs byte-identical, positions shifted exactly1, entire read-back equal; late transaction failure rolls back all positions/new payload."
+    },
+    "tradeoff": "Short history previously one batch; normal prepend can add one short position-shift SQL. Large history avoids retransmitting all JSON in batches. Full graph read/audit hashes/response size remain; no bottleneck-free/server throughput claim.",
+    "query_counts_final_full": {
+      "PP500BOQ": 58,
+      "BARP500_HTTP": 51,
+      "actual_component_detail": 13,
+      "full20PP_write": 353,
+      "incremental_metadata_write": 7,
+      "atomic_submit_both_units": 70,
+      "sync26rows_both_units": 70,
+      "sync_component_batches": 1,
+      "scoped_sync_fixture": 69,
+      "PP_confirmation_HTTP": 18,
+      "normal_state_HTTP": 17
+    },
+    "proof_helper_extra_SQL": 0,
+    "confirmation_extra_SQL": "One indexed durable request_uuid lookup; reuse existing metadata/state read.",
+    "new_endpoint_schema_migration_dependency_worker_poller": false
+  },
+  "verification": {
+    "full_PHP": {
+      "passed": true,
+      "tests": 608,
+      "assertions": 28865,
+      "seconds": 125.35,
+      "environment": "Guarded SQLite :memory:, fake private storage; no active DB."
+    },
+    "focused_confirmation_PHP": {
+      "passed": true,
+      "tests": 16,
+      "assertions": 237,
+      "seconds": 2.08,
+      "coverage": "Own/cross actor,target,command,workspace,expected revision,unknown/missing/evicted/supersededDraft, scope changes, replay with decision/note permutation, after-transaction lost response, late SQLrollback, snapshot projection outside owned transaction,64cap, hash ordering and numeric slow log threshold."
+    },
+    "history_PHP": {
+      "tests": 2,
+      "assertions": 10009,
+      "passed": true,
+      "fixture": "5000synthetic events, readback payload/ID/position parity, rollback, no-op and edited-history fallback."
+    },
+    "payment": "Full regression includes actual seven ordered payment decisions with generic confirmation checks on all seven; no new finance decisions or settlement writes on GET. Existing paid/optionalAPM/PPh/private/PID/Operation cases pass.",
+    "frontend": {
+      "passed": true,
+      "tests": 544,
+      "cases": "Simulated60s timeout accelerated to0, network loss, committed504, malformed200JSON, missing proof, known409; exact onePOST/oneGET, pending/checking state and cached inputs, no automatic retry. Existing Draft/Sync receipt tests retained."
+    },
+    "build_assets": {
+      "typescript_vite": true,
+      "manifest_references": 54,
+      "actual_preloads": 45,
+      "profiles": 3,
+      "passed": true
+    },
+    "pint": "focused passed",
+    "git_diff_check": true,
+    "browser_actual_React_API_mock": [
+      {
+        "name": "construction-approval",
+        "synthetic_response": 504,
+        "POST": 1,
+        "receipt_GET": 1,
+        "assumed_success_without_proof": false,
+        "no_auto_POST": true,
+        "js_errors": [],
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ]
+      },
+      {
+        "name": "operation-approval",
+        "synthetic_response": 504,
+        "POST": 1,
+        "receipt_GET": 1,
+        "assumed_success_without_proof": false,
+        "no_auto_POST": true,
+        "js_errors": [],
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ]
+      },
+      {
+        "name": "construction-spk",
+        "synthetic_response": 504,
+        "POST": 1,
+        "receipt_GET": 1,
+        "assumed_success_without_proof": false,
+        "no_auto_POST": true,
+        "js_errors": [],
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ]
+      },
+      {
+        "name": "operation-spk",
+        "synthetic_response": 504,
+        "POST": 1,
+        "receipt_GET": 1,
+        "assumed_success_without_proof": false,
+        "no_auto_POST": true,
+        "js_errors": [],
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ]
+      },
+      {
+        "name": "operation-approval-missing",
+        "synthetic_response": 504,
+        "POST": 1,
+        "receipt_GET": 1,
+        "assumed_success_without_proof": false,
+        "no_auto_POST": true,
+        "js_errors": [],
+        "widths": [],
+        "themes": []
+      }
+    ],
+    "visual_QA": {
+      "viewed": [
+        "construction-approval-confirming.png",
+        "operation-approval-375-dark.png"
+      ],
+      "directory": "/private/tmp/area3-workflow-timeout-20261202",
+      "checked": "Confirmation overlay text, disabled actions, retained notes, clear success/failure, readable approval chains/preview buttons, responsive phone/table scroll, no page overflow."
+    }
+  },
+  "limits": [
+    "No production aaPanel/MySQL/MariaDB trace, real proxy/FPM/load/concurrency/60s-or120s wait, real worker/Telegram or new DOCX/PDF render verification.",
+    "503/504/lost response/timer latency tests and browser API are simulated; SQL backend tests are separately real SQLite HTTP.",
+    "A single receipt GET can still be unconfirmed if command not yet committed, helper proof evicted or target no longer visible; user must inspect status before another explicit action.",
+    "Numeric service timings exclude controller serialization/network and do not alone prove overall response latency.",
+    "No deploy/commit/push, server/env/worker/activeits/Dompis or migration writes."
+  ],
+  "deployment": "Operator deploy source plus2helpers and matching frontend build, npm run check:assets and Laravel optimize:clear; no migration/env/newworker/specificworkerrestart. Diagnose remaining server delay using only Area3 slow workflow command sanitized log lines and Network Server-Timing.",
+  "logs": {
+    "PHP": "/private/tmp/area3-timeout-php-final.log",
+    "frontend": "/private/tmp/area3-timeout-frontend-final.log",
+    "build": "/private/tmp/area3-timeout-build-final.log",
+    "assets": "/private/tmp/area3-timeout-assets.log",
+    "browser": "/private/tmp/area3-timeout-browser.log",
+    "focused": "/private/tmp/area3-timeout-proof-final.log",
+    "events": "/private/tmp/area3-timeout-events-tests.log",
+    "pint": "/private/tmp/area3-timeout-pint-final.log"
+  }
+}
