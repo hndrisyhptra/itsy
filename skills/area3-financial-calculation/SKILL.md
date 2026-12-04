@@ -3,6 +3,11 @@ name: area3-financial-calculation
 description: Implement and verify official KHS component prices, agreed BA KH/SPK snapshots, actual term amounts, outstanding payment and consolidated budgets for its Area 3.
 ---
 
+## 4 December 2026 — Additional costs in kasbon
+
+Follow latest docs/KASBON_PPH_PAYMENT_LIST.md and AGENTS. User explicitly adds extra costs to transfer beyond fixed net Jasa/Material; additionalcomponentName/account/purpose/wholepositiveamount,20totalrows/YA-TIDAK adddelete. WBS servercanonical saved exact PP PID underexistinglock/newform readonly, oldissuedWBS unchanged. Numeric settlement.additional v1 plus grandnet, no newtax: existing4PPH/sourcegross rules stay; all7approval/UUID/source/payee/BAPP/private/paid/PID/volume guards remain. Encrypted labels/accounts only, publicaggregateonly; shared HTML/Word/print, no GET reprice/backfill. Validate invalidrows/limits/replay/rollback/scope/bothunits5+7/sessionlessproof/nextterm/snapshot parity; record browsermock vs realserver limits. BoundedBigInt/BCMath reusegraph/0newSQL/API/schema/dependency/poller; deploy source/build/assets/cacheclear and operator restartonlyArea3uploads if oldrunning financialmatcher, never liveits/env/worker/server/Dompis writes by agent.
+
+
 ## 25 November 2026 — PID gross Mandor validation
 
 Follow latest docs/BUDGETING_PID.md, superseding Owner basis only new/editable tracked records. Policy2 canonical MandorM/J/TOTAL=M+J, separate BOP; defer UI comparison before positiveMandor, formal currentcaps/locks/UUID/rollback remain. Preserve pending/Sah/paid1 and unmarked exemption; exact editable1 adopts2, revisionholds until resubmit. New release savedMandorprices cap to planned-minusaccepted exactPP, never accepted/paid/unbudgeted/sibling/BOP; legacyrelease unchanged. No schema/query/API/poller/liveits/env/worker/server/Dompis writes or money/PPh/export rewrite. Test Owner>Mandor, manualNonStockdifferent, boundaries, frozen1, revisionhold, actualpaid/releasecontinuation, sourceaudit and browserliveedit1GET. Record actual full/focused/build/browsermock vs physicalserver/export limits and deployment without newmigration.

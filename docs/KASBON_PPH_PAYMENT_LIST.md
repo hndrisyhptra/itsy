@@ -1,5 +1,41 @@
 # Kasbon bersih dan List Payment — 16 November 2026
 
+## 4 Desember 2026 — Biaya tambahan dan WBS dari ID Project
+
+Pengguna menegaskan bahwa baris tambahan merupakan **biaya di luar tagihan yang meningkatkan total kasbon dan nilai transfer**. Bagian ini menggantikan aturan form maksimal2baris/tidak dapat tambah-hapus pada25November untuk pengajuan baru dan penerbitan ulang yang diizinkan. Tidak mengubah kasbon yang sudah diterbitkan atau dibayar.
+
+### Form dan perhitungan
+
+- Jasa bersih dan Material tetap diambil dari actuals/harga kesepakatan pada pembayaran yang sama. Komponen/nilai dasar read-only; No Akun, Nama Akun dan Teks/Keperluan dasar tetap wajib. Baris dasar tidak dihapus atau digeser nilainya untuk menambah biaya.
+- **Tambah Biaya** membuat baris dengan lima input: Komponen, No Akun, Nama Akun, Teks/Keperluan, Nilai. Ikon Hapus dengan tooltip tersedia pada baris tambahan. Tambah/hapus memakai konfirmasi YA/TIDAK. Maksimal20rincian total termasuk baris dasar; tidak menambah DOM tanpa batas.
+- Nama komponen tambahan bebas, maksimal100karakter; nomor/nama akun dan teks memakai batas existing50/150/300. Nilai tambahan wajib positif, rupiah utuh, tanpa koma/desimal, maksimum12digit. Rincian kosong/tidak lengkap dan total yang melampaui batas999.999.999.999 ditolak. Form menampilkan alasan dan menahan pengajuan sampai valid.
+- **Total kasbon/transfer = tagihan setelah PPh + jumlah biaya tambahan**. PPh tetap dari Jasa Mandor sesuai policy tersimpan; default penerbitan baru tetap `ROUND(Jasa Mandor×2,5%,0)`. Material dan biaya tambahan tidak dipotong ulang oleh perhitungan ini. Komponen tambahan memakai nilai bersih yang diisi Admin dan ditinjau dalam approval kasbon.
+- Contoh Material62.900 + Jasa42.500 − PPh1.063 = dasar104.337. Tambahan Transport2.500 + Operasional1.500 menghasilkan total108.337. Nilai bruto BOQ105.400 dan PPh1.063 tetap; bukan perhitungan pajak baru untuk setiap baris. Form/Review Finance menampilkan dasar setelahPPh, Biaya Tambahan, dan Total Kasbon/Nilai Transfer secara terpisah.
+
+### WBS otomatis dan snapshot
+
+Form baru/revisi menampilkan **WBS read-only dari ID Project PP terkait**. Relasi exact pembayaran→SPK→BA KH→PP dipakai sekali dari graph yang sudah dimuat, juga untuk Branch dropdown approver. Backend mengambil `projectCode` PP tersimpan di dalam lock existing; nilai WBS manual yang berbeda tidak menjadi sumber. WBS boleh tidak dikirim klien, tetapi PID tersimpan harus valid dan muat100karakter. Tidak ada query Master PID baru atau pencarian PP pertama berdasarkan nama/PID. Dropdown Mgr Finance & Settlement memakai unit PP secara eksplisit beserta Branch, sehingga akun khusus Operation dapat dipilih; akun yang hanya Konstruksi tidak ditawarkan untuk PP Operation.
+
+Replay masih memakai hash input validasi asli sebelum canonical WBS/rows, sehingga request actor+UUID+isi sama tetap idempotent. Pengajuan ulang yang sah menggunakan data/snapshot baru dan approval existing. GET, review, preview, cetak dan download **tidak mengubah** WBS/nominal/rincian kasbon lama; kasbon yang telah diajukan sebelum perubahan tetap menampilkan snapshot versinya. Perubahan ID Project atau master bank tidak diam-diam merevisi snapshot terdahulu.
+
+### Validasi, penyimpanan dan transfer
+
+Rincian baru memakai `rows[].component='additional'` dan `componentName` bersama akun/teks/amount dalam `finance_kasbons.private_data` terenkripsi existing. Untuk typed request, server tetap memerlukan tepat satu baris untuk tiap Jasa/Material positif sesuai canonical quote. Baris tambahan dikumpulkan dalam satu lintasan, divalidasi, kemudian ditambahkan setelah baris dasar. Sums harus sama persis dengan total baru. Untyped klien historis mempertahankan validasi total dasar existing; tidak mendapat biaya tambahan tersamar.
+
+Quote tersimpan dapat memiliki `settlement.additional={version:1,amount,count}` berisi agregat numerik saja. `settlement.net`, summary.amount, nilai private kasbon dan transfer memakai grand total; gross/material/service/withheld tetap dari tagihan dasar. `matches` menghitung ulang quote dasar dengan salah satu4policy lama yang dikenal lalu mengomposisikan tambahan valid. Sumber actual/harga berubah, versi metadata tak dikenal, nilai tambahan pecahan/nonpositif atau count tak valid tetap menolak proses. Tidak melonggarkan pemastian sumber atau mengganti policy PPh lama.
+
+Ringkasan publik term hanya mendapat agregat tambahan, tanpa nama komponen, akun, keperluan, rekening atau foto. Semua private reads mengikuti akses existing. Finance membayar total frozen setelah approval, review dan bukti transfer existing; APM tetap opsional. SQL `payment_terms.approved_amount`/nilai bruto BOQ, actual volume, SPK, budget PP/PID dan margin tidak ditulis ulang untuk mengubah biaya tambahan menjadi pekerjaan BOQ. List Payment memakai nominal kasbon tersimpan, Outstanding memakai due kasbon, Terbayar memakai transfer tercatat; angka bruto BOQ pada matriks/laporan tetap definisi existing.
+
+Lima approval pekerjaan Konstruksi/Operation serta Mgr Finance & Settlement dan Finance tetap dijalankan. Penerima/file snapshot, revisi, UUID replay, pengembalian, BAPP, Head/Cancel, sumber/volume/PID, optionalAPM, paid guards, riwayat dan foreign key tetap. Tidak ada pengesahan otomatis atau perubahan transaksi yang sudah lunas. HTML, Word, print dan paket gabungan membaca rows/amount/WBS tersimpan yang sama, menampilkan nama komponen tambahan dengan escaping, dan memakai tanda tangan sesuai aturan existing.
+
+### Optimasi, QA dan deploy
+
+Tidak ada endpoint, schema/migration, dependency, poller atau query baru. Rincian maksimal20; penjumlahan menggunakan BigInt di klien dan BCMath di server, satu lintasan tambahan. Relasi PP/Branch di form dipakai ulang; add/edit/delete baris tidak memuat ulang profil atau graph. Fixture4baris (2dasar+2tambahan) **45HTTPquery**, sama dengan fixture2baris dasar pada kode sekarang. Ini bukan benchmark server atau klaim bebas bottleneck.
+
+**614 tes PHP/29.139assertions, 549 tes frontend, build, pemeriksaan54referensi/45preload×3profil dan Pint lulus.** HTTP SQLite kedua unit diuji dari PP5approval sampai pembayaran7approval, worker bukti transfer tanpa sesi browser, paid grand total, snapshot immutable, volume tidak berubah karena transfer tambahan, dan pembuatan pembayaran berikutnya. Query/error/replay/row limit, WBS manual/missing, kebijakan PPh lama, perubahan sumber serta HTML/nativeWordXML juga diuji. Browser aktual dengan API mock kedua unit375/768/1440×terang/gelap lulus tanpa JSerror/overflow; tambah/hapus tidak menambah GET. Unduhan Word aktual diverifikasi ZIP/XML dan PDF browser2halaman tidak blank, tanda tangan cetak kosong; bukan render Microsoft Word desktop. [Audit QA dan batas](qa/kasbon-additional-20261204.json).
+
+Deploy source PHP+React lengkap, build dan checkassets, bersihkan cache Laravel, muat ulang browser. **Tanpa migration baru.** Karena matcher nominal dipakai worker upload, operator memulai ulang **hanya worker upload Area3** yang masih menjalankan kode lama, contohnya program Supervisor existing `area3-uploads`. Tidak membuat worker baru atau memulai ulang Dompis. Agen tidak mengubah database aktif, `.env`, worker, server, APP_KEY, menjalankan migration, commit/push atau deploy. Browser API/queue di tes adalah simulasi/memory; bukan verifikasi aaPanel, MySQL fisik, worker riil, beban serentak atau Microsoft Word desktop.
+
 ## 25 November 2026 — Rincian akun Jasa dan Material terpisah
 
 Form Ajukan Kasbon sekarang membuat **satu baris Jasa bersih dan satu baris Material** bila keduanya bernilai positif. Masing-masing memiliki input No Akun, Nama Akun, dan Teks/Keperluan sendiri. Nominal otomatis/read-only dari actuals serta harga kesepakatan Mandor pada pembayaran yang sama; Jasa = net kasbon − Material, sehingga potongan PPh yang sudah dihitung tidak diterapkan lagi. Material tetap utuh. Jika hanya ada Jasa/Material, hanya komponen itu yang ditampilkan; komponen nol tidak memerlukan akun. Baris tidak dapat ditambah/hapus atau digabung melalui form baru. Footer **Total Pengajuan Kasbon** sama dengan penjumlahan dua nominal dan nilai net canonical untuk transfer.

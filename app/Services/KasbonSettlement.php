@@ -53,9 +53,25 @@ final class KasbonSettlement
     /** Exact component split of an already canonical quote, without applying tax again. */
     public static function components(array $quote): array
     {
-        $parts = ['service' => bcsub((string) $quote['net'], (string) $quote['material'], 2), 'material' => (string) $quote['material']];
+        $parts = ['service' => bcsub(bcsub((string) $quote['net'], (string) ($quote['additional']['amount'] ?? 0), 2), (string) $quote['material'], 2), 'material' => (string) $quote['material']];
 
         return array_filter($parts, fn ($amount) => bccomp($amount, '0', 2) > 0);
+    }
+
+    /** Add explicit supplemental costs without recalculating Mandor withholding. */
+    public static function withAdditional(array $quote, string $amount, int $count): array
+    {
+        $quote['net'] = (float) bcadd((string) $quote['net'], $amount, 2);
+        $quote['additional'] = ['version' => 1, 'amount' => (float) $amount, 'count' => $count];
+
+        return $quote;
+    }
+
+    private static function validAdditional(mixed $value): bool
+    {
+        return is_array($value) && ($value['version'] ?? null) === 1 && is_int($value['count'] ?? null) && $value['count'] > 0 && $value['count'] <= 20
+            && (is_int($value['amount'] ?? null) || is_float($value['amount'] ?? null)) && is_finite((float) $value['amount'])
+            && $value['amount'] > 0 && $value['amount'] <= 999999999999 && floor($value['amount']) == $value['amount'];
     }
 
     public static function due(array $term, float $gross): float
@@ -73,6 +89,13 @@ final class KasbonSettlement
             return false;
         }
         $quote = self::quote($deal, $term, $policy);
+        if (array_key_exists('additional', $summary['settlement'])) {
+            $additional = $summary['settlement']['additional'];
+            if (! self::validAdditional($additional)) {
+                return false;
+            }
+            $quote = self::withAdditional($quote, sprintf('%.0F', $additional['amount']), $additional['count']);
+        }
         if (bccomp((string) ($summary['amount'] ?? -1), (string) $quote['net'], 2) !== 0) {
             return false;
         }

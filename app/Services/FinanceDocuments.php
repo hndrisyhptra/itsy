@@ -191,8 +191,8 @@ class FinanceDocuments
         $defaults = ['place' => 'Surabaya', 'date' => now('Asia/Jakarta')->toDateString(), 'evp' => 'I GEDE WAHYU DANYNDRA', 'businessSupport' => "ARIZA ARBA'ATUS S"];
         $data = Validator::make(($input['data'] ?? []) + $defaults, [
             'payeeVersion' => 'required|integer|min:1', 'settlementUserId' => 'nullable|string|max:100',
-            'costCenter' => 'required|string|max:100', 'wbs' => 'required|string|max:100', 'activity' => 'required|string|max:150', 'place' => 'required|string|max:100', 'date' => 'required|date_format:Y-m-d',
-            'rows' => 'required|array|min:1|max:20', 'rows.*' => 'required|array:component,accountCode,accountName,text,amount', 'rows.*.component' => 'sometimes|required|in:service,material', 'rows.*.accountCode' => 'required|string|max:50', 'rows.*.accountName' => 'required|string|max:150', 'rows.*.text' => 'required|string|max:300', 'rows.*.amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99', 'regex:/^\d+(\.\d{1,2})?$/D'],
+            'costCenter' => 'required|string|max:100', 'wbs' => 'sometimes|nullable|string|max:100', 'activity' => 'required|string|max:150', 'place' => 'required|string|max:100', 'date' => 'required|date_format:Y-m-d',
+            'rows' => 'required|array|min:1|max:20', 'rows.*' => 'required|array:component,componentName,accountCode,accountName,text,amount', 'rows.*.component' => 'sometimes|required|in:service,material,additional', 'rows.*.componentName' => 'nullable|string|max:100', 'rows.*.accountCode' => 'required|string|max:50', 'rows.*.accountName' => 'required|string|max:150', 'rows.*.text' => 'required|string|max:300', 'rows.*.amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99', 'regex:/^\d+(\.\d{1,2})?$/D'],
             'evp' => 'required|string|max:150', 'businessSupport' => 'required|string|max:150',
         ])->validate();
         $hash = hash('sha256', json_encode([$id, $data], JSON_THROW_ON_ERROR));
@@ -209,24 +209,44 @@ class FinanceDocuments
             abort_unless(PrototypeDomain::adminKasbonPending($t), 422, 'Kasbon belum dapat diajukan pada status ini. Pengajuan baru memerlukan draf pembayaran belum lunas; dokumen historis mengikuti alur tersimpan.');
             $spk = json_decode($r->spk_data, true, 512, JSON_THROW_ON_ERROR);
             $p = json_decode($r->pp_data, true, 512, JSON_THROW_ON_ERROR);
+            $data['wbs'] = trim($p['projectCode'] ?? '');
+            abort_if($data['wbs'] === '' || mb_strlen($data['wbs']) > 100, 422, 'ID Project pada PP belum valid untuk WBS kasbon.');
             $d = json_decode($r->deal_data, true, 512, JSON_THROW_ON_ERROR);
             $settlementQuote = KasbonSettlement::quote($d, $t);
             $total = $settlementQuote['net'];
             abort_if($total <= 0, 422, 'Nilai bersih pengajuan kasbon harus positif.');
-            // The current form sends typed canonical components. Untyped historical clients
+            // Canonical Jasa/Material stay fixed; explicit additional costs are separate. Untyped historical clients
             // retain the existing total-only validation; issued documents are never rewritten.
             if (collect($data['rows'])->contains(fn ($line) => array_key_exists('component', $line))) {
                 $components = KasbonSettlement::components($settlementQuote);
-                $byComponent = [];
+                $byComponent = $additionalRows = [];
+                $additionalTotal = '0';
                 foreach ($data['rows'] as $line) {
                     $component = $line['component'] ?? '';
+                    if ($component === 'additional') {
+                        $name = trim($line['componentName'] ?? '');
+                        abort_unless($name !== '', 422, 'Isi nama komponen untuk setiap biaya tambahan.');
+                        abort_unless(bccomp((string) $line['amount'], bcdiv((string) $line['amount'], '1', 0), 2) === 0, 422, 'Nilai biaya tambahan harus rupiah utuh tanpa desimal.');
+                        $line['componentName'] = $name;
+                        $line['amount'] = bcdiv((string) $line['amount'], '1', 0);
+                        $additionalRows[] = $line;
+                        $additionalTotal = bcadd($additionalTotal, $line['amount'], 0);
+
+                        continue;
+                    }
+                    unset($line['componentName']);
                     abort_unless(isset($components[$component]) && ! isset($byComponent[$component]), 422, 'Rincian kasbon harus memisahkan satu baris Jasa dan satu baris Material sesuai komponen tagihan.');
                     abort_unless(bccomp((string) $line['amount'], $components[$component], 2) === 0, 422, 'Nilai '.($component === 'service' ? 'Jasa setelah potongan PPh' : 'Material').' pada kasbon harus sesuai nilai tagihan tersimpan.');
                     $line['amount'] = $components[$component];
                     $byComponent[$component] = $line;
                 }
                 abort_unless(count($byComponent) === count($components), 422, 'Lengkapi rincian Jasa dan Material sesuai komponen tagihan kasbon.');
-                $data['rows'] = array_map(fn ($component) => $byComponent[$component], array_keys($components));
+                $data['rows'] = [...array_map(fn ($component) => $byComponent[$component], array_keys($components)), ...$additionalRows];
+                if ($additionalRows) {
+                    $settlementQuote = KasbonSettlement::withAdditional($settlementQuote, $additionalTotal, count($additionalRows));
+                    $total = $settlementQuote['net'];
+                    abort_if(bccomp((string) $total, '999999999999', 2) > 0, 422, 'Total kasbon melebihi batas nominal yang didukung.');
+                }
             }
             $sum = '0';
             foreach ($data['rows'] as &$line) {

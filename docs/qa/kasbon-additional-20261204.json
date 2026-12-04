@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-04",
+  "feature": "Add/delete supplemental kasbon costs and automatic WBS from exact PP Project ID",
+  "accepted_behavior": "User explicitly confirms new rows are additional costs that increase kasbon and transfer, rather than redistribution of Jasa/Material. Positive canonical base rows retained; extra rows editable/deletable.",
+  "implementation": {
+    "inputs": "Additional row componentName,accountCode,accountName,text,positive integer rupiah amount; max20total rows including automatic base. YA/TIDAK add/delete, delete icon tooltip, invalid partial rows disable submit.",
+    "WBS": "Readonly form value and POST value from exact term→SPK→BAKH→PP.projectCode. Under locked issue, backend takes saved PP projectCode, accepts absent clientWBS and ignores valid differing manual value. Hash/replay computed from original validated input before canonicalization; old replay/snapshots retained.",
+    "amount": "Total = fixed base net after MandorPPh + extra sum. No reapplication of PPh to Material or supplements; original4tax policies/gross/material/service/withheld retained. Additional costs entered as net rupiah values and reviewed in existing cash approval.",
+    "storage": "Private encrypted additional rows with componentName. Versioned numeric settlement.additional {version:1,amount,count}, settlement.net and all summary/private/transfer amounts grand. No names/accounts/purposes added to public graph, only aggregate.",
+    "matches": "Recompute exact saved agreement/current actuals/base PPh policy then validv1extra; wrong total/source/unknownmetadata/fractional/zero/count rejected. Existing immutable kasbon summary guards remain; no internal command exposure.",
+    "history": "Old issued/pending/approved/paid WBS, amount, rows and four policy quotes untouched on GET. Reissue only authorized returned flow, preserves old snapshot/history and uses new typed rows/newWBS.",
+    "finance_and_documents": "Review notice separates base afterPPh, supplemental cost, grand transfer. List Payment/paymentDue/paid use frozen amount; old BOQ gross/matrix/PP budget/PID/actuals/margin remain source values. HTML/Word/print/package share saved rows/amount/WBS, blank physical signatures unchanged.",
+    "Operation_selector": "Actual browser found Mgr Finance selector defaulting to Construction when unit prop omitted. Explicit unit={project.unit} now pairs with reused exact project Branch; Operation-only manager selectable and Construction-only manager excluded, covered by SSR and actual App mock."
+  },
+  "optimization": {
+    "runtime_files_changed": 8,
+    "row_limit": 20,
+    "calculation": "One bounded extra-row pass, BigInt client/BCMath server; no rounding except existing PPh policy; reuse exact loaded project/deal/spk/Branch. No perrow SQL or request, no new schema/migration/API/dependency/poller.",
+    "HTTP_queries": {
+      "base_two_rows_current_fixture": 45,
+      "two_base_plus_two_extra_rows": 45
+    },
+    "browser_row_edit_GET": 0,
+    "bounds": "Positive whole supplemental values max12digits; grand cap999999999999 for added-cost issue. Ordinary old no-extra policies unchanged.",
+    "limits": "No aaPanel latency/load or bottleneck-free claim."
+  },
+  "verification": {
+    "PHP_full": {
+      "tests": 614,
+      "assertions": 29139,
+      "seconds": 130.87,
+      "passed": true,
+      "environment": "Guarded SQLite :memory:, fake private storage only."
+    },
+    "frontend_full": {
+      "tests": 549,
+      "passed": true
+    },
+    "build_assets": {
+      "passed": true,
+      "typescript_vite": true,
+      "manifest_references": 54,
+      "preloads": 45,
+      "profiles": 3
+    },
+    "pint": "focused check passed",
+    "git_diff_check": true,
+    "PHP_financial_cases": [
+      "Explicit new WBS missing/manual override from saved exact PP; encrypted snapshot source",
+      "Additional4rows45queries; gross105400/PPh1063 unchanged, base104337+4000=grand108337",
+      "Malformed name/account/zero/fraction/negative/scientific/too-large/row21/missing base rejected without writes or revision change",
+      "Same UUID replay one snapshot; changed extra value sameUUID409",
+      "Construction and Operation full PP5 then payment7 actual approvals, sessionless transfer upload job, pay grand despite optionalAPM, immutable private snapshot and unchanged volume balances, next partial term allowed",
+      "All4basePPh policies compose extras, no source changes accepted; malformed additional metadata rejected"
+    ],
+    "frontend_cases": [
+      "Input/row/total/limit validation and BigInt arithmetic",
+      "WBS exact current PID readonly, old snapshots not rewritten",
+      "Reissue clones explicit extras and same-component base account details",
+      "Operation Manager selector uses actual unit/Branch",
+      "HTML/nativeWord escaping/component labels/WBS/grand and old no-tax paper format"
+    ],
+    "browser_actual_React_API_mock": [
+      {
+        "unit": "construction",
+        "POST": 1,
+        "WBS": "PID-CONSTRUCTION-04",
+        "extraRows": 1,
+        "baseNet": 36,
+        "additional": 5000,
+        "total": 5036,
+        "no_row_edit_GET": true,
+        "YA_TIDAK_add_delete": true,
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "js_errors": []
+      },
+      {
+        "unit": "operation",
+        "POST": 1,
+        "WBS": "PID-OPERATION-04",
+        "extraRows": 1,
+        "baseNet": 36,
+        "additional": 5000,
+        "total": 5036,
+        "no_row_edit_GET": true,
+        "YA_TIDAK_add_delete": true,
+        "widths": [
+          375,
+          768,
+          1440
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "js_errors": []
+      }
+    ],
+    "exports": [
+      {
+        "unit": "construction",
+        "real_app_download_docx_zip_xml_passed": true,
+        "source": "actual browser download, synthetic API snapshot",
+        "blank_signature_marks": true
+      },
+      {
+        "unit": "operation",
+        "real_app_download_docx_zip_xml_passed": true,
+        "source": "actual browser download, synthetic API snapshot",
+        "blank_signature_marks": true
+      }
+    ],
+    "PDF": "Actual browser print of synthetic construction kasbon renders2nonblankA4pages; PNG1 rows/WBS/5036/extra/recipient and PNG2 physical signers inspected with no APPROVED mark. Operation browserPDF generated too. No MicrosoftWorddesktop rendering claim.",
+    "screenshots_inspected": [
+      "construction-1440-light.png",
+      "operation-375-dark.png",
+      "construction-pdf-1.png",
+      "construction-pdf-2.png"
+    ],
+    "initial_fixture_corrections": "Accessible labels included hint text; mock asset route needed actual local PNG for nativeWord fetch. Corrected test selectors/mock PNG, not application security checks."
+  },
+  "limits": [
+    "No production its/MySQL/aaPanel/server/load/real worker/Telegram or physical MicrosoftWord/LibreOffice render test.",
+    "Browser private profiles/API responses are synthetic; actual authorization, storage, source and seven decisions tested separately via memory HTTP.",
+    "Browser PDF/Word download example has one extra row; max20 structural constraints/oversize rejection verified in tests, not physical desktop layout for every possible long text.",
+    "No env/key/liveits/worker/server/Dompis/commit/push/deploy or migration mutation."
+  ],
+  "deployment": "Operator deploy source+matching build, check assets and clear Laravel caches. No migration/new worker. Restart only existing Area3 uploadworker if it still holds old financial matcher (Supervisor area3-uploads); no global/Dompis worker restart by agent.",
+  "logs": {
+    "PHP": "/private/tmp/area3-kasbon-extra-php-all.log",
+    "frontend": "/private/tmp/area3-kasbon-extra-front-all.log",
+    "build": "/private/tmp/area3-kasbon-extra-build.log",
+    "assets": "/private/tmp/area3-kasbon-extra-assets.log",
+    "browser": "/private/tmp/area3-kasbon-extra-browser.log",
+    "focused_legacy_extra": "/private/tmp/area3-kasbon-extra-focused.log",
+    "seven_flow": "/private/tmp/area3-kasbon-extra-seven.log"
+  },
+  "artifact_directory": "/private/tmp/area3-kasbon-extra-20261204"
+}

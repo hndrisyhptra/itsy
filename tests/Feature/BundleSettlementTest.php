@@ -1099,6 +1099,61 @@ class BundleSettlementTest extends TestCase
         $this->assertDatabaseCount('approval_runs', 1);
     }
 
+    #[DataProvider('atomicPackageUnits')]
+    public function test_additional_kasbon_costs_pass_all_seven_approvals_and_pay_frozen_total_in_each_unit(bool $operation): void
+    {
+        [$p,$d,$v] = $this->package($operation);
+        $d = collect($this->state()['deals'])->firstWhere('id', $d['id']);
+        $d['rows'][0]['qs'] = 2;
+        $this->api('saveDeal', [$d, 'save'])->assertOk();
+        $this->api('submitProjectBundle', [$p['id']])->assertOk();
+        $roles = $operation ? WorkUnitAccess::OPS_APPROVERS : PrototypeDomain::APPROVERS_V3;
+        foreach ($roles as $role) {
+            $this->asRole($role);
+            $this->api('decideProject', [$p['id'], 'Setujui', ''])->assertOk();
+        }
+        $this->asRole($operation ? 'Admin Operation' : 'Admin Konstruksi');
+        $this->api('createSettlementTerm', [$v['id']])->assertOk();
+        $t = $this->term();
+        $t['actuals'] = [$d['rows'][0]['rowId'] => ['m' => 0, 's' => 1]];
+        $this->api('saveTerm', [$t, false])->assertOk();
+        $this->attestWorkBarp();
+        $this->api('prepareBapp', [$t['id']])->assertOk();
+        $this->attestCurrentWorkBapp($this->term());
+        $t = $this->term();
+        $form = $this->kasbon($t);
+        $base = $this->netAmount($t);
+        $form['rows'] = [['component' => 'service', 'accountCode' => 'J', 'accountName' => 'Jasa', 'text' => 'Jasa Mandor', 'amount' => (string) $base], ['component' => 'additional', 'componentName' => 'Transport', 'accountCode' => 'A1', 'accountName' => 'Transportasi', 'text' => 'Transport pekerjaan', 'amount' => '1500'], ['component' => 'additional', 'componentName' => 'Konsumsi', 'accountCode' => 'A2', 'accountName' => 'Konsumsi', 'text' => 'Konsumsi pekerjaan', 'amount' => '500']];
+        $this->submitKasbon($t, $form)->assertOk();
+        $issued = $this->term();
+        $this->assertEquals($base + 2000, $issued['kasbon']['amount']);
+        $snapshot = DB::table('finance_kasbons')->value('private_data');
+        foreach ([...$roles, 'Mgr Finance & Settlement', 'Finance'] as $role) {
+            $this->asRole($role);
+            $this->api('decide', [$t['id'], 'Setujui', 'Reviewed additional costs'])->assertOk();
+        }
+        $this->assertDatabaseCount('approval_decisions', 12);
+        $balances = DB::table('volume_balances')->orderBy('boq_component_id')->get()->toJson();
+        $task = $this->post('/api/finance/uploads/transfer-proof/'.$t['id'], ['file' => UploadedFile::fake()->createWithContent('transfer.pdf', "%PDF-1.4\nQA extra costs\n%%EOF"), 'revision' => (string) PrototypeWorkspace::first()->revision, 'request_id' => (string) Str::uuid()], ['Accept' => 'application/json'])->assertAccepted()->json('task.id');
+        Auth::forgetGuards();
+        Auth::forgetUser();
+        app(UploadQueue::class)->process($task);
+        $this->assertDatabaseHas('upload_tasks', ['id_upload_task' => $task, 'status' => 'completed']);
+        $this->assertNull(Auth::user());
+        $this->asRole('Finance');
+        $this->api('settleFinancePayment', [$t['id'], ''])->assertOk();
+        $paid = $this->term();
+        $this->assertEquals($base + 2000, $paid['paid']);
+        $this->assertTrue(PrototypeDomain::settlementRecorded($paid));
+        $this->assertDatabaseHas('apm_settlements', ['amount' => $base + 2000]);
+        $this->assertDatabaseHas('payment_terms', ['approved_amount' => 100]);
+        $this->assertSame($snapshot, DB::table('finance_kasbons')->value('private_data'));
+        $this->assertSame($balances, DB::table('volume_balances')->orderBy('boq_component_id')->get()->toJson());
+        $this->asRole($operation ? 'Admin Operation' : 'Admin Konstruksi');
+        $this->api('createSettlementTerm', [$v['id']])->assertOk();
+        $this->assertDatabaseCount('payment_terms', 2);
+    }
+
     private function operationRevisionFixture(bool $legacy): array
     {
         [$p, $d, $v] = $this->package(! $legacy);

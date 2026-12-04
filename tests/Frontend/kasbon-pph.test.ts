@@ -5,7 +5,7 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {seed} from '../../resources/js/area3/seed';
 import {createTerm,getTerm,termTotal,type Term,type Deal} from '../../resources/js/area3/domain';
-import {kasbonQuote,paymentDue,kasbonQuoteMatches,KASBON_SETTLEMENT_POLICY,SERVICE_NET_ROUND_KASBON_SETTLEMENT_POLICY,FINAL_ROUND_KASBON_SETTLEMENT_POLICY,LEGACY_KASBON_SETTLEMENT_POLICY} from '../../resources/js/area3/kasbon-settlement';
+import {kasbonQuote,kasbonWithAdditional,paymentDue,kasbonQuoteMatches,KASBON_SETTLEMENT_POLICY,SERVICE_NET_ROUND_KASBON_SETTLEMENT_POLICY,FINAL_ROUND_KASBON_SETTLEMENT_POLICY,LEGACY_KASBON_SETTLEMENT_POLICY} from '../../resources/js/area3/kasbon-settlement';
 import {KasbonAmountNotice} from '../../resources/js/area3/kasbon-amount-notice';
 import {KasbonDocument,type KasbonData} from '../../resources/js/area3/kasbon-document';
 import {createKasbonDocx} from '../../resources/js/area3/kasbon-docx';
@@ -92,4 +92,14 @@ test('tax-rounded amount is identical in HTML, native Word and terbilang without
  const logo=new Uint8Array(readFileSync(new URL('../../resources/js/area3/assets/spk-telkom-akses.png',import.meta.url)));
  const xml=docxParts(createKasbonDocx(data,logo))['word/document.xml'];
  for(const text of [html,xml]){assert.match(text,/(?:Rp\s*)?36</);assert.match(text,/tiga puluh enam rupiah/);assert.doesNotMatch(text,/PPh|2,5|>37</);}
+});
+
+test('supplemental costs raise due/transfer while preserving source checks and every frozen tax policy',()=>{
+ const s=seed('D'),deal=s.deals[0],t=getTerm(s,createTerm(s,s.spks[0].id));t.actuals=Object.fromEntries(deal.rows.map(r=>[r.rowId,{m:r.m?1:0,s:r.s?1:0}]));
+ for(const policy of [KASBON_SETTLEMENT_POLICY,SERVICE_NET_ROUND_KASBON_SETTLEMENT_POLICY,FINAL_ROUND_KASBON_SETTLEMENT_POLICY,LEGACY_KASBON_SETTLEMENT_POLICY]){
+  const base=kasbonQuote(deal,t,policy),saved=kasbonWithAdditional(base,5000,2);t.kasbon={id:'extra',version:1,issuedAt:'2026-12-04T01:00:00Z',issuedBy:'qa',amount:saved.net,settlement:saved};
+  assert.equal(saved.withheld,base.withheld);assert.equal(paymentDue(t,base.gross),base.net+5000);assert(kasbonQuoteMatches(deal,t));
+  for(const patch of [{version:2},{amount:1.5},{count:0},{count:21}]){t.kasbon.settlement={...saved,additional:{...saved.additional!,...patch} as any};assert(!kasbonQuoteMatches(deal,t));}
+  t.kasbon.settlement=saved;t.kasbon.amount++;assert(!kasbonQuoteMatches(deal,t));
+ }
 });

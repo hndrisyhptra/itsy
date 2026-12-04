@@ -1,3 +1,4 @@
+import {Plus,Trash2} from 'lucide-react';
 import { bappCurrent,requiresBapp } from './bapp-workflow';
 import { approvalRoles } from './workflow';
 import { paymentLabel,paymentDescription } from './payment-labels';
@@ -10,7 +11,7 @@ import { ApproverSelect } from './workflow-ui';
 import { usesSettlementPayment } from './finance-payment';
 import { KasbonPreview } from './kasbon-preview';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type State, type Spk, type Term, money, operational, getSpk, projectForSpk, termTotal, termTotalForDeal } from './domain';
+import { type State, type Spk, type Term, money, operational, getSpk, getDeal, getProject, projectForSpk, termTotal, termTotalForDeal } from './domain';
 import { usesFinancePayment, financePaymentLabel, decideFinancePayment, adminKasbonPending } from './finance-payment';
 import { appUrl, boot } from './laravel';
 import { mutate, persistencePending, refreshState, savePrivateDocument, uploadPrivateDocument, waitForPersistence } from './store';
@@ -20,7 +21,7 @@ import { UploadTasks } from './upload-tasks';
 import { type UploadKind } from './upload-queue';
 import { Card, Field, Input, Button, Notice, Badge, Modal, Table, toast, ActionLink, Link } from './ui';
 import { KasbonDocument, type KasbonData } from './kasbon-document';
-import { kasbonInput, type KasbonInput } from './kasbon-form';
+import { kasbonInput, kasbonAdditionalRows, KASBON_MAX_ROWS, type KasbonInput } from './kasbon-form';
 import { kasbonComponentLabel } from './kasbon-content';
 import { FinanceReviewButton } from './finance-review';
 
@@ -61,34 +62,37 @@ export function KasbonPayeeReview({s,t,kasbon}:{s:State;t:Term;kasbon?:KasbonDat
 }
 
 export function KasbonRowsEditor({rows,busy,total,onChange}:{rows:KasbonInput['rows'];busy:boolean;total:number;onChange:(rows:KasbonInput['rows'])=>void}){
-  return <Table className="kasbon-input-rows" headers={['Komponen','No Akun','Nama Akun','Teks / Keperluan','Nilai (Rp)']}>{rows.map((r,i)=>{
-    const label=r.component?kasbonComponentLabel(r.component):`Baris ${i+1}`;
-    return <tr key={r.component??i}><td><b>{label}</b>{r.component==='service'&&<small>Setelah potongan PPh</small>}</td>{(['accountCode','accountName','text'] as const).map(key=><td key={key}><input aria-label={`${key==='accountCode'?'No Akun':key==='accountName'?'Nama Akun':'Teks / Keperluan'} ${label}`} type="text" maxLength={key==='accountCode'?50:key==='accountName'?150:300} value={r[key]} disabled={busy} onChange={e=>onChange(rows.map((v,j)=>j===i?{...v,[key]:e.target.value}:v))}/></td>)}<td className="numeric"><input aria-label={`Nilai ${label}`} readOnly value={money(Number(r.amount))}/></td></tr>;
-  })}<tr className="kasbon-input-total"><th colSpan={4}>Total Pengajuan Kasbon</th><td className="numeric"><b>{money(total)}</b></td></tr></Table>;
+  return <div className="stack"><div className="actions"><Button title="Tambah komponen biaya di luar tagihan Jasa/Material" confirm="Tambahkan baris biaya tambahan? Nilainya akan menambah total kasbon dan nilai transfer." disabled={busy||rows.length>=KASBON_MAX_ROWS} onClick={()=>onChange([...rows,{component:'additional',componentName:'',accountCode:'',accountName:'',text:'',amount:''}])}><Plus size={14}/> Tambah Biaya</Button><small className="muted">{rows.length}/{KASBON_MAX_ROWS} baris</small></div>
+  <Table className="kasbon-input-rows" headers={['Komponen','No Akun','Nama Akun','Teks / Keperluan','Nilai (Rp)','Aksi']}>{rows.map((r,i)=>{
+    const extra=r.component==='additional',label=extra?`Biaya tambahan ${i+1}`:r.component?kasbonComponentLabel(r.component):`Baris ${i+1}`;
+    return <tr key={i}><td>{extra?<input aria-label={`Komponen ${label}`} maxLength={100} value={r.componentName??''} disabled={busy} placeholder="Contoh: Transportasi" onChange={e=>onChange(rows.map((v,j)=>j===i?{...v,componentName:e.target.value}:v))}/>:<><b>{label}</b>{r.component==='service'&&<small>Setelah potongan PPh</small>}</>}</td>{(['accountCode','accountName','text'] as const).map(key=><td key={key}><input aria-label={`${key==='accountCode'?'No Akun':key==='accountName'?'Nama Akun':'Teks / Keperluan'} ${label}`} type="text" maxLength={key==='accountCode'?50:key==='accountName'?150:300} value={r[key]} disabled={busy} onChange={e=>onChange(rows.map((v,j)=>j===i?{...v,[key]:e.target.value}:v))}/></td>)}<td className="numeric">{extra?<input aria-label={`Nilai ${label}`} type="text" inputMode="numeric" maxLength={12} placeholder="0" value={r.amount} disabled={busy} onChange={e=>{if(/^\d*$/.test(e.target.value))onChange(rows.map((v,j)=>j===i?{...v,amount:e.target.value}:v));}}/>:<input aria-label={`Nilai ${label}`} readOnly value={money(Number(r.amount))}/>}</td><td>{extra?<Button title="Hapus biaya tambahan ini" aria-label={`Hapus ${label}`} confirm="Hapus baris biaya tambahan ini dari pengajuan?" disabled={busy} onClick={()=>onChange(rows.filter((_,j)=>j!==i))}><Trash2 size={14}/></Button>:<small className="muted">Dari tagihan</small>}</td></tr>;
+  })}<tr className="kasbon-input-total"><th colSpan={4}>Total Pengajuan Kasbon</th><td className="numeric"><b>{money(total)}</b></td><td/></tr></Table></div>;
 }
 
-function KasbonSubmissionForm({s,t,previous,onClose,onSubmitted}:{s:State;t:Term;previous?:KasbonData;onClose:()=>void;onSubmitted:()=>void}) {
-  const quote=kasbonQuote(s.deals.find(d=>d.id===s.spks.find(v=>v.id===t.spkId)!.dealId)!,t);
-  const [form,setForm]=useState<KasbonInput>(()=>kasbonInput(quote,previous)),[payee,setPayee]=useState<Payee|null>(null),[loaded,setLoaded]=useState(false),[payeeVersion,setPayeeVersion]=useState(0),[payeeReload,setPayeeReload]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+export function KasbonSubmissionForm({s,t,previous,onClose,onSubmitted}:{s:State;t:Term;previous?:KasbonData;onClose:()=>void;onSubmitted:()=>void}) {
+  const spk=getSpk(s,t.spkId),deal=getDeal(s,spk.dealId),project=getProject(s,deal.projectId),quote=kasbonQuote(deal,t);
+  const [form,setForm]=useState<KasbonInput>(()=>kasbonInput(quote,previous,project.projectCode)),[payee,setPayee]=useState<Payee|null>(null),[loaded,setLoaded]=useState(false),[payeeVersion,setPayeeVersion]=useState(0),[payeeReload,setPayeeReload]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   useEffect(()=>{const a=new AbortController();setLoaded(false);void privateRead<{profile:Payee|null;version:number}>('/api/finance/spk/'+t.spkId+'/payee?profile_only=1',a.signal).then(r=>{setPayee(r.profile);setPayeeVersion(r.version);setLoaded(true);setError('');}).catch(e=>{if(!a.signal.aborted)setError(e.message);});return()=>a.abort();},[t.spkId,payeeReload]);
+  const additional=kasbonAdditionalRows(form.rows,quote),total=additional.quote.net;
   const change=(key:Exclude<keyof KasbonInput,'rows'>,value:string)=>setForm(f=>({...f,[key]:value}));
   const complete=loaded&&payeeVersion>0&&!!payee?.nik&&!!payee.accountNumber&&!!payee.accountName&&!!payee.bank&&!!payee.ktpFileId&&!!payee.bankFileId;
-  async function submit(){setBusy(true);setError('');try{await savePrivateDocument('/api/finance/terms/'+t.id+'/kasbon',{...form,payeeVersion});onSubmitted();toast(usesSettlementPayment(t)?`Kasbon diajukan. Menunggu approval ${approvalRoles(t)[0]}.`:'Kasbon diajukan. Pengajuan masuk ke inbox Finance.');}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
+  async function submit(){if(additional.error){setError(additional.error);return;}setBusy(true);setError('');try{await savePrivateDocument('/api/finance/terms/'+t.id+'/kasbon',{...form,wbs:project.projectCode,payeeVersion});onSubmitted();toast(usesSettlementPayment(t)?`Kasbon diajukan. Menunggu approval ${approvalRoles(t)[0]}.`:'Kasbon diajukan. Pengajuan masuk ke inbox Finance.');}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
   return <Modal title={'Ajukan Kasbon · '+paymentDescription(t)} onClose={()=>{if(!busy)onClose();}} wide>
     <Notice>{usesSettlementPayment(t)?`Lengkapi kasbon sebelum pengajuan. Approval berjalan ${approvalRoles(t).join(' → ')}.`:'Admin mengajukan kasbon setelah lima approval sampai Head of PMO.'} Nominal dan penerima mengikuti data tersimpan.</Notice>
-    <KasbonAmountNotice gross={quote.gross} amount={quote.net} settlement={quote} estimate/>
+    <KasbonAmountNotice gross={quote.gross} amount={total} settlement={additional.quote} estimate/>
     {error&&<Notice tone="error">{error}</Notice>}
     {requiresBapp(t)&&!bappCurrent(s.bapps.find(b=>b.termId===t.id),t)&&<Notice tone="warning">Sahkan BA PP sesuai BA RP tersimpan sebelum mengajukan kasbon pembayaran.</Notice>}
     {!loaded&&!error&&<Notice>Memuat identitas dan rekening Mandor…</Notice>}
     {loaded&&!complete&&<Notice tone="warning">Lengkapi NIK KTP, rekening, bank dan foto pada Master Mandor lalu gunakan pada SPK sebelum mengajukan kasbon. <Link to={'/spk/'+t.spkId}>Buka SPK</Link></Notice>}
     {payee?.masterMandorId&&<Notice>Data penerima mengikuti salinan Master Mandor versi {payee.masterMandorVersion} pada SPK. Rekening dan foto kasbon yang sudah diajukan tetap mengikuti snapshot tersimpan.</Notice>}
-    <div className="actions"><Button disabled={busy} onClick={()=>setPayeeReload(v=>v+1)}>Muat ulang data penerima</Button><span>Versi penerima: {payeeVersion||'belum tersimpan'}</span></div><div className="form-grid"><Field label="Nilai setelah potongan PPh"><input readOnly value={money(quote.net)}/></Field>{([['nik','NIK KTP'],['accountName','Nama Penerima'],['accountNumber','Nomor Rekening'],['bank','Nama Bank']] as const).map(([key,label])=><Field key={key} label={label}><input readOnly value={payee?.[key]??''}/></Field>)}</div>
-    {usesSettlementPayment(t)&&<ApproverSelect s={s} branch={s.projects.find(p=>p.id===s.deals.find(d=>d.id===s.spks.find(v=>v.id===t.spkId)?.dealId)?.projectId)?.branch} role="Mgr Finance & Settlement" label="Approval 6 · Mgr Finance & Settlement *" value={form.settlementUserId} onChange={id=>setForm(f=>({...f,settlementUserId:id}))} disabled={busy}/>}
-    <Notice>Cost Center, WBS dan nomor akun diisi sesuai referensi resmi. {usesSettlementPayment(t)?'EVP merupakan penandatangan fisik. Mgr Finance & Settlement mengikuti akun approval yang dipilih.':'EVP dan Mgr Business Support mengikuti template historis. Penandatangan fisik Mgr Finance & Settlement dapat dipilih pada preview kasbon aktif.'}</Notice>
-    <div className="form-grid">{([['costCenter','Cost Center'],['wbs','WBS'],['activity','Jenis Kegiatan'],['place','Lokasi di atas TTD Mandor'],['date','Tanggal Kasbon'],['evp','Nama EVP Area Jawa Bali'],['businessSupport','Nama Mgr Business Support']] as const).filter(([key])=>!usesSettlementPayment(t)||key!=='businessSupport').map(([key,label])=><Field key={key} label={(key==='place'?'Tempat pengajuan':label)+' *'}><input type={key==='date'?'date':'text'} maxLength={key==='costCenter'||key==='wbs'||key==='place'?100:150} disabled={busy} value={form[key]} onChange={e=>change(key,e.target.value)}/></Field>)}</div>
-    <Notice>Rincian Jasa dan Material dipisahkan otomatis sesuai tagihan. Isi nomor akun, nama akun dan teks/keperluan masing-masing. Nominal Jasa sudah setelah potongan PPh; Material tidak dipotong.</Notice>
-    <KasbonRowsEditor rows={form.rows} busy={busy} total={quote.net} onChange={rows=>setForm(f=>({...f,rows}))}/>
-    <div className="actions"><Button onClick={onClose} disabled={busy}>Batal</Button><Button primary confirm={usesSettlementPayment(t)?`Ajukan pembayaran beserta kasbon ini untuk tujuh approval, dimulai dari ${approvalRoles(t)[0]}?`:"Ajukan kasbon kepada Finance untuk direview?"} disabled={busy||persistencePending||(requiresBapp(t)&&!bappCurrent(s.bapps.find(b=>b.termId===t.id),t))||!complete||!adminKasbonPending(t)||usesSettlementPayment(t)&&!form.settlementUserId} onClick={()=>void submit()}>Ajukan Kasbon</Button></div>
+    <div className="actions"><Button disabled={busy} onClick={()=>setPayeeReload(v=>v+1)}>Muat ulang data penerima</Button><span>Versi penerima: {payeeVersion||'belum tersimpan'}</span></div><div className="form-grid"><Field label="Total Kasbon / Nilai Transfer"><input readOnly value={money(total)}/></Field>{([['nik','NIK KTP'],['accountName','Nama Penerima'],['accountNumber','Nomor Rekening'],['bank','Nama Bank']] as const).map(([key,label])=><Field key={key} label={label}><input readOnly value={payee?.[key]??''}/></Field>)}</div>
+    {usesSettlementPayment(t)&&<ApproverSelect s={s} branch={project.branch} unit={project.unit} role="Mgr Finance & Settlement" label="Approval 6 · Mgr Finance & Settlement *" value={form.settlementUserId} onChange={id=>setForm(f=>({...f,settlementUserId:id}))} disabled={busy}/>}
+    <Notice>WBS otomatis mengikuti ID Project pada PP. Cost Center dan nomor akun diisi sesuai referensi resmi. {usesSettlementPayment(t)?'EVP merupakan penandatangan fisik. Mgr Finance & Settlement mengikuti akun approval yang dipilih.':'EVP dan Mgr Business Support mengikuti template historis. Penandatangan fisik Mgr Finance & Settlement dapat dipilih pada preview kasbon aktif.'}</Notice>
+    <div className="form-grid">{([['costCenter','Cost Center'],['wbs','WBS'],['activity','Jenis Kegiatan'],['place','Lokasi di atas TTD Mandor'],['date','Tanggal Kasbon'],['evp','Nama EVP Area Jawa Bali'],['businessSupport','Nama Mgr Business Support']] as const).filter(([key])=>!usesSettlementPayment(t)||key!=='businessSupport').map(([key,label])=><Field key={key} label={(key==='place'?'Tempat pengajuan':label)+' *'} hint={key==='wbs'?'Otomatis dari ID Project; tidak perlu diisi manual.':undefined}><input readOnly={key==='wbs'} type={key==='date'?'date':'text'} maxLength={key==='costCenter'||key==='wbs'||key==='place'?100:150} disabled={busy} value={key==='wbs'?project.projectCode:form[key]} onChange={e=>{if(key!=='wbs')change(key,e.target.value);}}/></Field>)}</div>
+    <Notice>Rincian Jasa dan Material dipisahkan otomatis sesuai tagihan. Isi nomor akun, nama akun dan teks/keperluan masing-masing. Nominal Jasa sudah setelah potongan PPh; Material tidak dipotong. Gunakan Tambah Biaya untuk komponen di luar tagihan. Biaya tambahan memakai nilai rupiah utuh sesuai input dan menambah total kasbon serta transfer.</Notice>
+    {additional.error&&<Notice tone="warning">{additional.error}</Notice>}
+    <KasbonRowsEditor rows={form.rows} busy={busy} total={total} onChange={rows=>setForm(f=>({...f,rows}))}/>
+    <div className="actions"><Button onClick={onClose} disabled={busy}>Batal</Button><Button primary confirm={usesSettlementPayment(t)?`Ajukan pembayaran beserta kasbon ini untuk tujuh approval, dimulai dari ${approvalRoles(t)[0]}?`:"Ajukan kasbon kepada Finance untuk direview?"} disabled={busy||persistencePending||!!additional.error||(requiresBapp(t)&&!bappCurrent(s.bapps.find(b=>b.termId===t.id),t))||!complete||!adminKasbonPending(t)||usesSettlementPayment(t)&&!form.settlementUserId} onClick={()=>void submit()}>Ajukan Kasbon</Button></div>
   </Modal>;
 }
 

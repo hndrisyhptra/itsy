@@ -4,6 +4,11 @@ description: Implement its Area 3 Project Plan, BOQ, mandor contracting, assigne
 ---
 
 
+## 4 December 2026 — Additional costs in kasbon
+
+Follow latest docs/KASBON_PPH_PAYMENT_LIST.md and AGENTS. User explicitly adds extra costs to transfer beyond fixed net Jasa/Material; additionalcomponentName/account/purpose/wholepositiveamount,20totalrows/YA-TIDAK adddelete. WBS servercanonical saved exact PP PID underexistinglock/newform readonly, oldissuedWBS unchanged. Numeric settlement.additional v1 plus grandnet, no newtax: existing4PPH/sourcegross rules stay; all7approval/UUID/source/payee/BAPP/private/paid/PID/volume guards remain. Encrypted labels/accounts only, publicaggregateonly; shared HTML/Word/print, no GET reprice/backfill. Validate invalidrows/limits/replay/rollback/scope/bothunits5+7/sessionlessproof/nextterm/snapshot parity; record browsermock vs realserver limits. BoundedBigInt/BCMath reusegraph/0newSQL/API/schema/dependency/poller; deploy source/build/assets/cacheclear and operator restartonlyArea3uploads if oldrunning financialmatcher, never liveits/env/worker/server/Dompis writes by agent.
+
+
 ## 2 December 2026 — Workflow response recovery
 
 Follow docs/WORKFLOW_TIMEOUTS.md and latest AGENTS. Supported workflow commands60s with exact one30s UUID/actor/workspace/command/target/revision receiptGET onuncertain only, Draft60/Sync120 legacyproof unchanged; no retryPOST/assumedexistingstatus. Server-only64metadata proofs+durableSQLreceipt, strippedDTO/noPII, missing/evicted/supersededDraft neverauto-confirm. Payloadafterownedtransaction/replayloadedgraph; nestedprivateoutertx preserved. Eventprefixoptimization fullsuffixvalidate/oneposition shift/newupsert100/unchanged0/fallback/rollback, no history deletion. Numericrequestlocal timing/no bindings/listener; allfinancial/private/scope/PID/ledger guards remain. Test bothunits decisions/submit/payment/latefailure/proofscope/replay/5000events and browsermock, distinguish actualserver limits. Source+helpers+build/assets/cacheclear; no migration/env/worker/server/Dompis writes.

@@ -465,3 +465,6 @@ body{color:var(--text);background:var(--bg)}[data-theme=dark] .metric-label,[dat
 .executive-gridlines{position:absolute;inset:0 0 27px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}.executive-gridlines>span{border-top:1px solid var(--border);width:100%}
 
 @media(max-width:767px){.executive-primary>.executive-card:last-child{grid-column:1/-1}}
+
+/* Supplemental kasbon costs stay in the existing bounded, horizontally scrollable grid. */
+.kasbon-input-rows th:last-child,.kasbon-input-rows td:last-child{min-width:64px;width:64px;text-align:center}.kasbon-input-rows td:last-child .btn{padding:8px}.kasbon-input-rows td:first-child input{min-width:150px}

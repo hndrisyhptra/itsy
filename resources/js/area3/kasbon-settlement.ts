@@ -7,7 +7,7 @@ export const SERVICE_NET_ROUND_KASBON_SETTLEMENT_POLICY='mandor-service-pph25-se
 export const KASBON_SETTLEMENT_POLICY='mandor-service-pph25-tax-round-v4' as const;
 export type KasbonSettlementPolicy=typeof KASBON_SETTLEMENT_POLICY|typeof SERVICE_NET_ROUND_KASBON_SETTLEMENT_POLICY|typeof FINAL_ROUND_KASBON_SETTLEMENT_POLICY|typeof LEGACY_KASBON_SETTLEMENT_POLICY;
 export function isKasbonSettlementPolicy(policy:unknown):policy is KasbonSettlementPolicy{return policy===KASBON_SETTLEMENT_POLICY||policy===SERVICE_NET_ROUND_KASBON_SETTLEMENT_POLICY||policy===FINAL_ROUND_KASBON_SETTLEMENT_POLICY||policy===LEGACY_KASBON_SETTLEMENT_POLICY;}
-export interface KasbonSettlement {policy:KasbonSettlementPolicy;gross:number;material:number;service:number;withheld:number;net:number}
+export interface KasbonSettlement {policy:KasbonSettlementPolicy;gross:number;material:number;service:number;withheld:number;net:number;additional?:{version:1;amount:number;count:number}}
 /** Saved agreement × this term's actuals. Excluded Material/Jasa remain independent. */
 export function kasbonQuote(deal:Deal,term:Term,policy:KasbonSettlementPolicy=KASBON_SETTLEMENT_POLICY):KasbonSettlement {
   if(!isKasbonSettlementPolicy(policy))throw new Error('Kebijakan perhitungan kasbon tidak dikenali.');
@@ -36,10 +36,15 @@ export function kasbonQuote(deal:Deal,term:Term,policy:KasbonSettlementPolicy=KA
   const net=Number((BigInt(Math.round(material*100))*1000n+serviceCents*975n+(policy===FINAL_ROUND_KASBON_SETTLEMENT_POLICY?50000n:0n))/100000n);
   return {policy,gross,material,service,withheld:monetaryRound(gross-net,term),net};
 }
+export function kasbonWithAdditional(quote:KasbonSettlement,amount:number,count:number):KasbonSettlement {
+ return {...quote,net:Number(BigInt(Math.round(quote.net*100))+BigInt(amount)*100n)/100,additional:{version:1,amount,count}};
+}
+function validAdditional(v:NonNullable<KasbonSettlement['additional']>):boolean{return !!v&&v.version===1&&Number.isSafeInteger(v.amount)&&v.amount>0&&v.amount<=999999999999&&Number.isInteger(v.count)&&v.count>0&&v.count<=20;}
 export function paymentDue(term:Pick<Term,'kasbon'>,gross:number){return isKasbonSettlementPolicy(term.kasbon?.settlement?.policy)?term.kasbon!.amount:gross;}
 export function kasbonQuoteMatches(deal:Deal,term:Term){
   const saved=term.kasbon?.settlement;if(!saved)return true;
   if(!isKasbonSettlementPolicy(saved.policy))return false;
-  const expected=kasbonQuote(deal,term,saved.policy);
+  let expected=kasbonQuote(deal,term,saved.policy);
+  if(Object.hasOwn(saved,'additional')){if(!validAdditional(saved.additional!))return false;expected=kasbonWithAdditional(expected,saved.additional!.amount,saved.additional!.count);}
   return saved.policy===expected.policy&&(['gross','material','service','withheld','net'] as const).every(k=>saved[k]===expected[k])&&term.kasbon?.amount===expected.net;
 }

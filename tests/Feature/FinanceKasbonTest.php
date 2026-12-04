@@ -578,6 +578,7 @@ class FinanceKasbonTest extends TestCase
         $this->assertLessThanOrEqual(48, $queries);
         fwrite(STDOUT, "\nSplit Jasa/Material kasbon: {$queries} HTTP queries.\n");
         $private = $this->getJson('/api/finance/terms/'.$t['id'].'/kasbon')->assertOk()->json('documents.0.data');
+        $this->assertSame($private['projectCode'], $private['wbs']);
         $this->assertSame(['service', 'material'], array_column($private['rows'], 'component'));
         $this->assertSame(['JAS-001', 'MAT-001'], array_column($private['rows'], 'accountCode'));
         $this->assertEquals([41437, 62900], array_column($private['rows'], 'amount'));
@@ -595,6 +596,18 @@ class FinanceKasbonTest extends TestCase
         $this->assertEquals(104337, $this->term($t['id'])['paid']);
         $this->assertDatabaseHas('payment_terms', ['approved_amount' => 105400]);
         $this->assertSame($row->private_data, DB::table('finance_kasbons')->value('private_data'));
+    }
+
+    public function test_new_issue_takes_wbs_from_exact_pp_even_if_client_value_is_missing_or_wrong(): void
+    {
+        $t = $this->setupTerm(quantity: 4);
+        $this->payee($t['spkId']);
+        $form = $this->form($t);
+        unset($form['wbs']);
+        $this->write('/api/finance/terms/'.$t['id'].'/kasbon', $form)->assertOk();
+        $view = $this->getJson('/api/finance/terms/'.$t['id'].'/kasbon')->assertOk()->json('documents.0.data');
+        $this->assertNotSame('', $view['projectCode']);
+        $this->assertSame($view['projectCode'], $view['wbs']);
     }
 
     public function test_typed_components_reject_wrong_split_even_when_grand_total_matches_without_writes(): void
@@ -618,6 +631,73 @@ class FinanceKasbonTest extends TestCase
             $this->assertDatabaseCount('finance_kasbons', 0);
             $this->assertSame($revision, PrototypeWorkspace::first()->revision);
         }
+    }
+
+    public function test_additional_costs_keep_pph_private_rows_and_raise_frozen_transfer_amount(): void
+    {
+        $t = $this->setupTerm(quantity: 4);
+        $this->payee($t['spkId']);
+        $form = $this->form($t);
+        $form['rows'] = [
+            ['component' => 'service', 'accountCode' => 'J', 'accountName' => 'Jasa', 'text' => 'Jasa Mandor', 'amount' => '41437'],
+            ['component' => 'material', 'accountCode' => 'M', 'accountName' => 'Material', 'text' => 'Bahan', 'amount' => '62900'],
+            ['component' => 'additional', 'componentName' => 'Transport <QA>', 'accountCode' => 'ADD-PRIVATE', 'accountName' => 'Transportasi', 'text' => 'Keperluan privat QA', 'amount' => '2500'],
+            ['component' => 'additional', 'componentName' => 'Operasional', 'accountCode' => 'ADD2', 'accountName' => 'Operasional', 'text' => 'Biaya tambahan QA', 'amount' => '1500'],
+        ];
+        $request = (string) Str::uuid();
+        $revision = PrototypeWorkspace::first()->revision;
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->write('/api/finance/terms/'.$t['id'].'/kasbon', $form, $request, $revision)->assertOk();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        fwrite(STDERR, "\nKasbon additional4rows: {$queries} HTTP queries.\n");
+        $this->assertLessThanOrEqual(48, $queries);
+        $data = $this->getJson('/api/finance/terms/'.$t['id'].'/kasbon')->assertOk()->json('documents.0.data');
+        $this->assertEquals(108337, $data['amount']);
+        $this->assertEquals(1063, $data['settlement']['withheld']);
+        $this->assertEquals(105400, $data['settlement']['gross']);
+        $this->assertSame(['version' => 1, 'amount' => 4000, 'count' => 2], $data['settlement']['additional']);
+        $this->assertSame($data['projectCode'], $data['wbs']);
+        $this->assertEquals($data['amount'], array_sum(array_column($data['rows'], 'amount')));
+        $this->assertSame('Transport <QA>', $data['rows'][2]['componentName']);
+        $this->assertStringNotContainsString('ADD-PRIVATE', DB::table('finance_kasbons')->value('private_data'));
+        $this->assertStringNotContainsString('Transport <QA>', $this->getJson('/api/prototype/state')->getContent());
+        $private = DB::table('finance_kasbons')->value('private_data');
+        $this->write('/api/finance/terms/'.$t['id'].'/kasbon', $form, $request, $revision)->assertOk()->assertJsonPath('replayed', true);
+        $form['rows'][2]['amount'] = '2501';
+        $this->write('/api/finance/terms/'.$t['id'].'/kasbon', $form, $request, $revision)->assertConflict();
+        $this->asRole('Finance');
+        $this->api('decideFinancePayment', [$t['id'], 'Setujui', ''])->assertOk();
+        $this->upload('transfer-proof', $t['id']);
+        $this->api('settleFinancePayment', [$t['id'], ''])->assertOk();
+        $this->assertEquals(108337, $this->term($t['id'])['paid']);
+        $this->assertDatabaseHas('apm_settlements', ['amount' => 108337]);
+        $this->assertDatabaseHas('payment_terms', ['approved_amount' => 105400]);
+        $this->assertSame($private, DB::table('finance_kasbons')->value('private_data'));
+    }
+
+    public function test_invalid_additional_rows_or_missing_base_components_never_write_kasbon_or_approval(): void
+    {
+        $t = $this->setupTerm(quantity: 4);
+        $this->payee($t['spkId']);
+        $form = $this->form($t);
+        $base = [['component' => 'service', 'accountCode' => 'J', 'accountName' => 'Jasa', 'text' => 'Jasa', 'amount' => '41437'], ['component' => 'material', 'accountCode' => 'M', 'accountName' => 'Material', 'text' => 'Bahan', 'amount' => '62900']];
+        $extra = ['component' => 'additional', 'componentName' => 'Transport', 'accountCode' => 'A', 'accountName' => 'Biaya', 'text' => 'Transportasi', 'amount' => '2000'];
+        $revision = PrototypeWorkspace::first()->revision;
+        $before = DB::table('finance_kasbons')->get()->toJson();
+        foreach ([array_replace($extra, ['componentName' => '']), array_replace($extra, ['amount' => '1.25']), array_replace($extra, ['amount' => '0']), array_replace($extra, ['amount' => '-1']), array_replace($extra, ['amount' => '1e2']), array_replace($extra, ['amount' => '1000000000000']), array_replace($extra, ['accountCode' => ''])] as $bad) {
+            $form['rows'] = [...$base, $bad];
+            $this->write('/api/finance/terms/'.$t['id'].'/kasbon', $form)->assertUnprocessable();
+            $this->assertSame($before, DB::table('finance_kasbons')->get()->toJson());
+            $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        }
+        foreach ([[...array_fill(0, 19, $extra), ...$base], [$extra], [$base[0], $extra], [...$base, array_replace($extra, ['amount' => '999999999999'])]] as $rows) {
+            $form['rows'] = $rows;
+            $this->write('/api/finance/terms/'.$t['id'].'/kasbon', $form)->assertUnprocessable();
+            $this->assertSame($revision, PrototypeWorkspace::first()->revision);
+        }
+        $this->assertDatabaseCount('finance_kasbons', 0);
     }
 
     public static function singleKasbonComponents(): array

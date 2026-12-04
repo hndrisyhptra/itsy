@@ -1,5 +1,7 @@
 # it's Area 3 — Construction Workspace
 
+**4 Desember 2026 — Biaya tambahan kasbon dan WBS otomatis:** Tambah Biaya menyediakan komponen, No Akun, Nama Akun, Teks/Keperluan dan nilai rupiah utuh, dengan hapus/konfirmasi serta total otomatis. Biaya tambahan meningkatkan kasbon dan transfer; PPh Jasa Mandor tetap. WBS diambil dari ID Project pada PP dan dikunci sampai backend. Kasbon lama tetap. Source+build/checkassets/cacheclear, tanpa migration; restart hanya worker upload Area3 bila masih memakai kode lama. [Aturan dan QA](docs/KASBON_PPH_PAYMENT_LIST.md).
+
 **2 Desember 2026 — Timeout simpan/pengajuan/approval:** penulisan riwayat aktivitas diperpendek, payload disusun sesudah transaksi selesai, batas workflow didukung60detik dan respons terlambat diperiksa lewat bukti transaksi tanpa POST ulang. Tambahan diagnosis waktu proses server. Tidak mengubah alur atau data historis; tanpa migration baru. Deploy source+dua helperbaru+build/checkassets/cacheclear. [Panduan dan batas pengujian](docs/WORKFLOW_TIMEOUTS.md).
 
 **1 Desember 2026 — Submit paket setelah Sync:** pembandingan sumber tidak bergantung urutan key JSON; Ajukan Paket menyimpan SPK sekaligus mengajukan dalam satu transaksi. Tambahan **Muat ulang isian SPK** dengan konfirmasi; error mempertahankan editor dan isian. Fixture kedua unit turun2→1POST/102→69query. Deploy source+build/checkassets/cacheclear, tanpa migration/restart worker khusus. [Panduan melanjutkan dan batas pengujian](docs/PP_DRAFT_SYNC.md#1-desember-2026--submit-paket-dan-sync-yang-berulang).

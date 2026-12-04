@@ -9,6 +9,34 @@ use Tests\TestCase;
 
 class KasbonPphTest extends TestCase
 {
+    public function test_additional_cost_composition_keeps_all_four_frozen_pph_policies_and_rejects_changed_source(): void
+    {
+        $deal = ['rows' => [['rowId' => 'r', 'm' => true, 's' => true, 'pm' => 17, 'ps' => 20]]];
+        $term = ['actuals' => ['r' => ['m' => 1, 's' => 1]], 'moneyPolicy' => 'idr-trunc-v1'];
+        foreach ([KasbonSettlement::POLICY, KasbonSettlement::SERVICE_NET_ROUND_POLICY, KasbonSettlement::FINAL_ROUND_POLICY, KasbonSettlement::LEGACY_POLICY] as $policy) {
+            $base = KasbonSettlement::quote($deal, $term, $policy);
+            $before = $base;
+            $q = KasbonSettlement::withAdditional($base, '5000', 2);
+            $summary = ['amount' => $base['net'] + 5000, 'settlement' => $q];
+            $this->assertSame($before, $base);
+            $this->assertSame($base['withheld'], $q['withheld']);
+            $this->assertSame($base['gross'], $q['gross']);
+            $this->assertTrue(KasbonSettlement::matches($deal, $term, $summary, $base['gross']));
+            $this->assertSame(KasbonSettlement::components($base), KasbonSettlement::components($q));
+            $changed = $deal;
+            $changed['rows'][0]['ps']++;
+            $this->assertFalse(KasbonSettlement::matches($changed, $term, $summary, $base['gross']));
+            foreach ([['version' => 2], ['count' => 0], ['count' => 21], ['amount' => 0], ['amount' => 1.5], ['amount' => '5000']] as $bad) {
+                $x = $summary;
+                $x['settlement']['additional'] = array_replace($q['additional'], $bad);
+                $this->assertFalse(KasbonSettlement::matches($deal, $term, $x, $base['gross']));
+            }
+            $x = $summary;
+            unset($x['settlement']['additional']);
+            $this->assertFalse(KasbonSettlement::matches($deal, $term, $x, $base['gross']));
+        }
+    }
+
     public function test_saved_mandor_service_only_withholding_has_php_ts_parity_and_no_queries(): void
     {
         $this->assertVectors('kasbon-pph.json', KasbonSettlement::LEGACY_POLICY);

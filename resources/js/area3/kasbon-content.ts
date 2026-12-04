@@ -3,10 +3,10 @@ import type { KasbonPrintSigner } from './finance-payment';
 import type { KasbonSettlement } from './kasbon-settlement';
 import type { Role, Term, Approval } from './domain';
 import { bakhDocumentDate } from './bakh-content';
-export type KasbonComponent='service'|'material';
-export interface KasbonRow {component?:KasbonComponent;accountCode:string;accountName:string;text:string;amount:string}
-export const kasbonComponentLabel=(component:KasbonComponent)=>component==='service'?'Jasa':'Material';
-export const kasbonRowText=(row:KasbonRow)=>row.component?`${kasbonComponentLabel(row.component)} · ${row.text}`:row.text;
+export type KasbonComponent='service'|'material'|'additional';
+export interface KasbonRow {component?:KasbonComponent;componentName?:string;accountCode:string;accountName:string;text:string;amount:string}
+export const kasbonComponentLabel=(component:KasbonComponent,name?:string)=>component==='additional'?(name?.trim()||'Biaya Tambahan'):component==='service'?'Jasa':'Material';
+export const kasbonRowText=(row:KasbonRow)=>row.component?`${kasbonComponentLabel(row.component,row.componentName)} · ${row.text}`:row.text;
 export interface KasbonData {approvalScheme?:string;printSigner?:KasbonPrintSigner;printSignerApproval?:Approval;settlement?:KasbonSettlement;templateVersion?:2|3;settlementUserId?:string;issuerRole?:Role;issuerJob?:string;costCenter:string;wbs:string;activity:string;place:string;date:string;evp:string;businessSupport:string;rows:KasbonRow[];payee:{nik:string;accountNumber:string;accountName:string;bank:string;version?:number;ktpFileId?:string;bankFileId?:string};mandor:string;unit:string;project:string;projectCode:string;ppNo:string;spkNo:string;termNumber:number;termType:string;amount:number;signers:Partial<Record<Role,{name:string;userId:string;job?:string}>>;issuer:string}
 const words=['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];
 function integerWords(n:number):string {
