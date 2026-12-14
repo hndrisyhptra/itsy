@@ -1,5 +1,9 @@
 # Baris EVP pada penutup PP — 13 November 2026
 
+## 14 Desember 2026 — Identitas EVP terbaru dan format seragam
+
+Ketentuan identitas pada bagian historis di bawah digantikan **JOKO WIYONO / 730335 / EVP Area Jawa Bali**, melalui konstanta bersama. Berlaku saat render ulang PP lama/baru, Word, cetak dan paket gabungan; tidak menulis ulang persetujuan atau data PP. Kolom tanggal tetap kosong mengikuti permintaan terbaru; mark tidak menampilkan tanggal. Ruang tanda tangan cetak tetap kosong. Font11pt/Calibri dan semua halaman PP portrait; susunan BOQ preview/Word menjadi blok per item untuk menjaga angka utuh. [Aturan terbaru](DOCUMENT_TYPOGRAPHY.md).
+
 ## Pembaruan 15 November 2026 — Teks preview dipangkas
 
 Judul penandatangan, catatan referensi EVP di bawah tabel dan footer prototipe yang diminta pengguna dihapus dari preview/Word/PDF. Identitas EVP/tanggal/cap preview dan TTD cetak kosong tetap mengikuti aturan di bawah; lima tahap keputusan akun tidak berubah. Judul pada editor tetap. [Perilaku dan bukti terbaru](PP_WORD_PRINT.md).

@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-14",
+  "scope": "Local login HTTP 500 diagnosis, no database access",
+  "observed": {
+    "log_times": ["2026-12-14 07:20:59", "2026-12-14 07:21:04"],
+    "error": "File cache fopen failed: missing nested cache directory",
+    "application_call": "AuthController.php:48 RateLimiter::hit",
+    "cache_parent": "storage/framework/cache/data/45",
+    "parent_owner": "daemon",
+    "parent_mode": "0755",
+    "cli_user": "hendrisyahputra",
+    "cli_parent_writable": false,
+    "apache_configured_user": "daemon"
+  },
+  "verification": {
+    "isolated_temporary_FileStore_add_and_get": "passed, temporary files removed",
+    "runtime_auth_or_business_logic_changes": 0,
+    "new_queries_or_dependencies": 0
+  },
+  "repair": {
+    "proposed": "Add inherited write ACLs for the local PHP user and daemon, restricted to storage/framework/cache/data; retain existing cache and login throttling",
+    "attempt": "sudo -n chmod rejected by OS: a password is required",
+    "applied": false,
+    "operator_action_required": true
+  },
+  "limits": [
+    "Actual PHP web-process identity could not be listed under current process permissions",
+    "No live login attempted, no active database read or write",
+    "No cache flush, .env change, server or worker restart, vendor edit, Dompis change or deployment",
+    "No claim that local HTTP 500 is resolved before ACL repair and login verification"
+  ]
+}

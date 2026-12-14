@@ -1,10 +1,9 @@
 import type { Project, State } from './domain';
+import { EVP_SIGNATORY } from './evp-signatory';
 
 /** Administrative document marker requested by the user; never a sixth account decision. */
 export const PP_EVP_SIGNATORY = Object.freeze({
-  name: 'I GEDE WAHYU DANYNDRA',
-  nik: '730371',
-  job: 'EVP Area Jawa Bali',
+  ...EVP_SIGNATORY,
   label: 'Disetujui Oleh',
 });
 

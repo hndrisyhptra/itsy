@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-14",
+  "feature": "Combined BA PP package before Finance approval",
+  "interpretation": "Available since source-current Sah BA PP, including current Draft before kasbon; optional timing clarification unanswered, assumption stated in commentary",
+  "runtime_files": 2,
+  "backend_changes": 0,
+  "new_queries": 0,
+  "new_api_schema_migrations_dependencies_pollers": 0,
+  "rules": {
+    "parents": "exact Sah PP/deal/SPK, Cancel blocks",
+    "current": "Sah BA PP/current BA RP, Draft/Diajukan/Disetujui, no Finance approval or paid gate",
+    "previous": "same SPK, lower number, Disetujui and all actual decisions complete",
+    "private": "existing current-only UUID authorization and fail-closed loading, no fabricated kasbon",
+    "business_writes": 0
+  },
+  "tests": {
+    "frontend": {
+      "pass": 550,
+      "fail": 0,
+      "focused": 24
+    },
+    "php": {
+      "focused": 1,
+      "assertions": 56,
+      "db": "guarded SQLite memory/fake disk",
+      "current_only_service_queries": 3,
+      "current_only_http_queries": 6,
+      "full_suite_rerun": false
+    },
+    "build": "TypeScript/Vite passed",
+    "assets": {
+      "manifest_refs": 54,
+      "preloads": 45,
+      "profiles": 3
+    },
+    "docx_browser_downloads": [
+      {
+        "file": "case-0.docx",
+        "zip_crc": "passed",
+        "sections": 9,
+        "blank_approval_stamps": true
+      },
+      {
+        "file": "case-1.docx",
+        "zip_crc": "passed",
+        "sections": 10,
+        "blank_approval_stamps": true
+      },
+      {
+        "file": "case-2.docx",
+        "zip_crc": "passed",
+        "sections": 9,
+        "blank_approval_stamps": true
+      },
+      {
+        "file": "case-3.docx",
+        "zip_crc": "passed",
+        "sections": 10,
+        "blank_approval_stamps": true
+      }
+    ]
+  },
+  "browser": {
+    "environment": "actual package React component in local isolated harness, synthetic data, mocked private endpoint; no live app access",
+    "cases": [
+      {
+        "operation": false,
+        "hasKasbon": false,
+        "privateReads": 0,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      },
+      {
+        "operation": false,
+        "hasKasbon": true,
+        "privateReads": 1,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      },
+      {
+        "operation": true,
+        "hasKasbon": false,
+        "privateReads": 0,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      },
+      {
+        "operation": true,
+        "hasKasbon": true,
+        "privateReads": 1,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      }
+    ],
+    "widths": [
+      375,
+      768,
+      1440
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "confirmation": "TIDAK cancels then YA triggers download",
+    "initial_harness_corrections": [
+      "localhost listener required approved execution",
+      "test originally waited for native dialog; actual shared YA/TIDAK dialog now exercised"
+    ]
+  },
+  "limits": [
+    "No active database, server, env, worker, Dompis, deployment or commit/push changes",
+    "No real aaPanel/MySQL/concurrent load/physical print/desktop Word/PDF rendering claim",
+    "Existing document layout/print generators unchanged; Word ZIP/XML and browser interaction tested"
+  ],
+  "deployment": "Source+build/checkassets+refresh; no new migration or special worker restart"
+}

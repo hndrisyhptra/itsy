@@ -468,3 +468,23 @@ body{color:var(--text);background:var(--bg)}[data-theme=dark] .metric-label,[dat
 
 /* Supplemental kasbon costs stay in the existing bounded, horizontally scrollable grid. */
 .kasbon-input-rows th:last-child,.kasbon-input-rows td:last-child{min-width:64px;width:64px;text-align:center}.kasbon-input-rows td:last-child .btn{padding:8px}.kasbon-input-rows td:first-child input{min-width:150px}
+
+/* All physical documents share Calibri 11 pt, including legacy previews and combined exports.
+   Explicit user request supersedes old compact-font/title rules; the application shell is unchanged. */
+@layer document-typography{.document,.document *{font-family:Calibri,Carlito,'Segoe UI',sans-serif!important;font-size:11pt!important}}
+.document table{table-layout:fixed;max-width:100%}
+.document th,.document td{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.document .budget-boq-table th,.document .budget-boq-table td{padding:2pt 2.5pt!important;line-height:1.2!important}
+.document .budget-boq-table .budget-designator{min-width:0;max-width:none}
+@media print{
+  .document,.document *{font-family:Calibri,Carlito,'Segoe UI',sans-serif!important;font-size:11pt!important}
+  [data-project-plan-export="true"] .budget-boq-table th,[data-project-plan-export="true"] .budget-boq-table td{font-size:11pt!important}
+  [data-project-plan-export="true"] .document{page:pp-document-portrait}
+}
+.document .budget-boq-item{width:100%;margin:0 0 12pt;table-layout:fixed}
+.document .budget-boq-item th,.document .budget-boq-item td{padding:3pt 4pt;line-height:1.25}
+.document .budget-boq-item thead th{text-align:left;white-space:normal}
+.document .budget-boq-item .numeric{white-space:normal;overflow-wrap:normal;word-break:normal}
+.document .budget-boq-document-total{width:100%;margin:8pt 0}
+.document .budget-boq-document-total th{text-align:left}
+@media print{.document .budget-boq-item{break-inside:avoid}.document .budget-boq-item thead{display:table-header-group}}

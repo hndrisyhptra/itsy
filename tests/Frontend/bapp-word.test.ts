@@ -24,7 +24,7 @@ test('BA PP native Word keeps retained template parts and current HTML wording, 
  for(const [number,type] of [[1,'Final'],[1,'Parsial'],[2,'Final'],[3,'Final']] as const){
   t.number=number;t.type=type;const before=JSON.stringify(s),data=bappDocumentData(p,d,v,t),parts=docxParts(createBappDocx(p,d,v,t)),xml=parts['word/document.xml'];
   assert.equal(Object.keys(parts).length,18);
-  for(const [name,source] of Object.entries(BAPP_WORD_PARTS))if(name!=='word/document.xml')assert.equal(parts[name],source,name);
+  for(const [name,source] of Object.entries(BAPP_WORD_PARTS))if(name!=='word/document.xml'&&!/<w:(?:rFonts|sz|szCs|spacing)\b/.test(source))assert.equal(parts[name],source,name);
   for(const value of ['BERITA ACARA','Surabaya, 16 November 2026','WASPANG QA','MANDOR QA','HEAD QA',data.totalText])assert.ok(xml.includes(value),value);
   assert.doesNotMatch(xml,/HILARIUS|IKHWAN|HENDRA CAHYA|10761965-PT3-LWB-FC-RISWANDI|INTERNAL-BAPP|<!--BAPP_|\{\{BAPP_|altChunk|w:drawing/);
   if(number===1&&type==='Final')assert.doesNotMatch(xml,/(?:Tahap|Termin)\s*1/);else assert.match(xml,new RegExp('Tahap '+number));

@@ -1,4 +1,5 @@
 /** Small deterministic UTF-8 ZIP store writer for native OOXML, without external libraries. */
+import {documentTypography} from './document-typography';
 const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n >>> 0;
@@ -12,8 +13,9 @@ function crc32(bytes: Uint8Array) {
 
 export function ooxmlZip(entries: Record<string, string | Uint8Array>): Uint8Array<ArrayBuffer> {
   const encoder = new TextEncoder();
+  const wordDocument = Object.hasOwn(entries,'word/document.xml');
   const files = Object.entries(entries).map(([path, xml]) => {
-    const name = encoder.encode(path), bytes = typeof xml === 'string' ? encoder.encode(xml) : xml;
+    const name = encoder.encode(path), bytes = typeof xml === 'string' ? encoder.encode(wordDocument?documentTypography(path,xml):xml) : xml;
     return { name, bytes, crc: crc32(bytes), offset: 0 };
   });
   const localSize = files.reduce((n, f) => n + 30 + f.name.length + f.bytes.length, 0);

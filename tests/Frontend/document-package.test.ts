@@ -12,6 +12,7 @@ import {docxParts} from './helpers/docx-parts';
 import {ooxmlZip} from '../../resources/js/area3/ooxml-zip';
 import {paymentFlowSteps,PaymentFlowOverview,ProjectFlowOverview} from '../../resources/js/area3/workflow-overview';
 import {approvalRoles,type Term} from '../../resources/js/area3/domain';
+import {BappDetail} from '../../resources/js/area3/payments';
 import {historicalBarp} from '../../resources/js/area3/barp-content';
 import type {KasbonData} from '../../resources/js/area3/kasbon-content';
 
@@ -120,14 +121,30 @@ test('paid Partial stages export exact selected lineage through that stage, with
  }
 });
 
-test('Partial download stays hidden for unpaid, proof-only, partial paid, stale proof/UUID, revoked approval or invalid parents',async()=>{
+test('early package ignores payment/proof/decision progress but keeps Sah parents, current sources and editable-return guards',async()=>{
  const {paidPackageFixture}=await import('./helpers/paid-package-fixture');
- const edits=[(f:ReturnType<typeof paidPackageFixture>)=>{f.t.financePayment!.status='Diverifikasi';delete f.t.financePayment!.settledAt;},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.paid=0;},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.paid--;},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.transferProof!.kasbonId='stale';},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.approvals.pop();},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.approvals[0].kasbonId='stale';},(f:ReturnType<typeof paidPackageFixture>)=>{f.p.status='Cancel';},(f:ReturnType<typeof paidPackageFixture>)=>{f.b.status='Draft';},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.barp!.date='2026-11-24';}];
- for(const [index,edit] of edits.entries()){const f=paidPackageFixture();edit(f);assert.equal(renderToStaticMarkup(createElement(DocumentPackageButton,{s:f.s,bappId:f.b.id})), '','negative case '+index);assert.throws(()=>documentPackage(f.s,f.b.id));}
+ const allowed=[(f:ReturnType<typeof paidPackageFixture>)=>{f.t.financePayment!.status='Diverifikasi';delete f.t.financePayment!.settledAt;},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.paid=0;},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.paid--;},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.transferProof!.kasbonId='stale';},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.approvals.pop();},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.approvals[0].kasbonId='stale';}];
+ for(const edit of allowed){const f=paidPackageFixture();edit(f);const before=JSON.stringify(f.s);assert.match(renderToStaticMarkup(createElement(DocumentPackageButton,{s:f.s,bappId:f.b.id})),/Unduh semua dokumen/);assert.equal(documentPackage(f.s,f.b.id).current.id,f.t.id);assert.equal(JSON.stringify(f.s),before);}
+ const blocked=[(f:ReturnType<typeof paidPackageFixture>)=>{f.p.status='Cancel';},(f:ReturnType<typeof paidPackageFixture>)=>{f.b.status='Draft';},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.barp!.date='2026-11-24';},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.status='Dikembalikan';},(f:ReturnType<typeof paidPackageFixture>)=>{f.t.status='Ditolak';},(f:ReturnType<typeof paidPackageFixture>)=>{f.d.status='Draft';},(f:ReturnType<typeof paidPackageFixture>)=>{f.v.status='Draft';},(f:ReturnType<typeof paidPackageFixture>)=>{delete f.t.barpAttestation;},(f:ReturnType<typeof paidPackageFixture>)=>{f.b.termId='other';}];
+ for(const edit of blocked){const f=paidPackageFixture();edit(f);assert.equal(renderToStaticMarkup(createElement(DocumentPackageButton,{s:f.s,bappId:f.b.id})), '');assert.throws(()=>documentPackage(f.s,f.b.id));}
 });
 
-test('a settled sibling cannot unlock an unpaid selected Partial; Final remains available under existing approval rules',async()=>{
- const {paidPackageFixture}=await import('./helpers/paid-package-fixture');const {s,t,b}=paidPackageFixture();t.paid=0;
- assert.equal(renderToStaticMarkup(createElement(DocumentPackageButton,{s,bappId:b.id})), '');assert.throws(()=>documentPackage(s,b.id),/Finance.*lunas/);
+test('both units export selected Partial or Final at Sah BAPP before any approval or kasbon, without changing state',async()=>{
+ const {paidPackageFixture}=await import('./helpers/paid-package-fixture');const {bappBasis}=await import('../../resources/js/area3/bapp-workflow');
+ for(const operation of [false,true])for(const type of ['Parsial','Final'] as const)for(const status of ['Draft','Diajukan','Disetujui'] as const){
+  const {s,t,b}=paidPackageFixture(1,operation);t.type=type;t.status=status;t.paid=0;t.approvals=[];t.history=[];delete t.kasbon;delete t.transferProof;delete t.financePayment;
+  b.source=structuredClone(bappBasis(t));t.barpAttestation!.source=structuredClone(bappBasis(t));const before=JSON.stringify(s);
+  const c=documentPackage(s,b.id);const detail=renderToStaticMarkup(createElement(BappDetail,{s,id:b.id}));assert.match(detail,/Unduh semua dokumen/);assert.deepEqual(c.terms.map(x=>x.id),[t.id]);assert.match(renderToStaticMarkup(createElement(DocumentPackageButton,{s,bappId:b.id})),/Unduh semua dokumen/);
+  const html=renderToStaticMarkup(createElement(DocumentPackageContents,{s,c}));assert.match(html,/Lampiran BA PP/);assert.doesNotMatch(html,/Form Kasbon|APPROVED|DRAF —/);
+  const xml=docxParts(createDocumentPackageDocx(s,c,[{kind:'paragraph',runs:[{text:'PP QA'}]}],logo))['word/document.xml'];assert.equal((xml.match(/<w:sectPr\b/g)??[]).length,9);assert.doesNotMatch(xml,/APPROVED|DRAF —/);assert.equal(JSON.stringify(s),before);
+ }
+});
+
+test('early selected stage retains existing active kasbon and excludes future/sibling payments; stale BAPP cannot use paid sibling',async()=>{
+ const {paidPackageFixture}=await import('./helpers/paid-package-fixture');const f=paidPackageFixture(2,true);f.t.status='Diajukan';f.t.approvals=f.t.approvals.slice(0,5);f.t.paid=0;delete f.t.transferProof;delete f.t.financePayment;
+ const before=JSON.stringify(f.s),c=documentPackage(f.s,f.b.id);assert.deepEqual(c.terms.map(t=>t.number),[1,2]);
+ const xml=docxParts(createDocumentPackageDocx(f.s,c,[{kind:'paragraph',runs:[{text:'PP QA'}]}],logo,f.kasbons))['word/document.xml'];assert.match(xml,/PAYMENT-STAGE-1/);assert.match(xml,/PAYMENT-STAGE-2/);assert.doesNotMatch(xml,/APPROVED/);assert.equal(JSON.stringify(f.s),before);
+ assert.throws(()=>createDocumentPackageDocx(f.s,c,[],logo,new Map()),/Kasbon aktif/);
+ f.b.status='Draft';assert.equal(renderToStaticMarkup(createElement(DocumentPackageButton,{s:f.s,bappId:f.b.id})), '');assert.throws(()=>documentPackage(f.s,f.b.id),/disahkan/);
  const legacy=setup();legacy.c.current.apmStatus='Belum Terbit';legacy.c.current.paid=0;assert.equal(documentPackage(legacy.s,legacy.c.bapp.id).current.type,'Final');
 });

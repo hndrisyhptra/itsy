@@ -156,6 +156,33 @@ class FinanceKasbonTest extends TestCase
         return $this->term($t['id']);
     }
 
+    public function test_current_evp_is_canonical_on_new_issue_but_replay_and_historical_ciphertext_remain_unchanged(): void
+    {
+        $t = $this->setupTerm();
+        $this->payee($t['spkId']);
+        $input = $this->form($t);
+        $input['evp'] = 'I GEDE WAHYU DANYNDRA';
+        $request = (string) Str::uuid();
+        $revision = PrototypeWorkspace::first()->revision;
+        $path = '/api/finance/terms/'.$t['id'].'/kasbon';
+        $this->write($path, $input, $request, $revision)->assertOk();
+        $row = DB::table('finance_kasbons')->first();
+        $data = json_decode(Crypt::decryptString($row->private_data), true);
+        $this->assertSame('JOKO WIYONO', $data['evp']);
+        $savedRevision = PrototypeWorkspace::first()->revision;
+        $this->write($path, $input, $request, $revision)->assertOk()->assertJsonPath('replayed', true);
+        $this->assertSame($row->private_data, DB::table('finance_kasbons')->first()->private_data);
+        $this->write($path, array_replace($input, ['evp' => 'Different raw input']), $request, $revision)->assertConflict();
+        $this->assertSame($savedRevision, PrototypeWorkspace::first()->revision);
+        // Represent an already issued historical document; GET must not re-encrypt or backfill it.
+        $data['evp'] = 'I GEDE WAHYU DANYNDRA';
+        $ciphertext = Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR));
+        DB::table('finance_kasbons')->where('id_kasbon', $row->id_kasbon)->update(['private_data' => $ciphertext]);
+        $this->getJson($path.'?documents_only=1&current_only=1')->assertOk()->assertJsonPath('documents.0.data.evp', 'I GEDE WAHYU DANYNDRA');
+        $this->assertSame($ciphertext, DB::table('finance_kasbons')->first()->private_data);
+        $this->assertSame($savedRevision, PrototypeWorkspace::first()->revision);
+    }
+
     public function test_legacy_paid_kasbon_physical_signer_is_audited_without_reissuing_or_changing_payment(): void
     {
         $t = $this->setupTerm();
@@ -874,7 +901,7 @@ class FinanceKasbonTest extends TestCase
         $data = $this->getJson('/api/finance/terms/'.$t['id'].'/kasbon')->assertOk()->json('documents.0.data');
         $this->assertSame('Surabaya', $data['place']);
         $this->assertSame(now('Asia/Jakarta')->toDateString(), $data['date']);
-        $this->assertSame('I GEDE WAHYU DANYNDRA', $data['evp']);
+        $this->assertSame('JOKO WIYONO', $data['evp']);
         $this->assertSame("ARIZA ARBA'ATUS S", $data['businessSupport']);
         $this->assertSame(2, $data['templateVersion']);
         $this->assertSame('Admin Konstruksi', $data['issuerRole']);

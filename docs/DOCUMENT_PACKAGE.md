@@ -1,5 +1,14 @@
 # Paket dokumen PP sampai Lampiran BA PP — 16 November 2026
 
+## 14 December 2026 — Unduh Semua sejak BA PP Sah
+
+Permintaan terbaru menghapus syarat approval Finance dan pelunasan dari paket gabungan, termasuk Parsial. Tombol shared pada daftar/detail/timeline tersedia setelah BA PP Sah, PP/BA KH/SPK Sah, dan BA RP serta sumber BA PP masih sesuai. Berlaku Konstruksi/Operation. Current pengajuan boleh Draft/Diajukan/Disetujui; pengajuan dikembalikan/ditolak harus diperbaiki dahulu. Legacy BARP tanpa marker pengesahan tetap mengikuti gate cetak existing; tidak mengarang pengesahan historis.
+
+Paket selalu mencakup pengajuan current meskipun belum approval; pengajuan sebelumnya hanya yang Disetujui dan keputusan aktual lengkap, pada SPK sama dengan nomor lebih kecil. Tidak mencampur PID/sibling/future. Kasbon aktif yang sudah tersimpan wajib dibaca melalui endpoint private current-only existing; jika belum dibuat, paket berisi dokumen tersedia tanpa kasbon dan memberi petunjuk unduh ulang sesudah kasbon disimpan. Role/Branch/unit/assignee/UUID/no-store/abort/error/YA-TIDAK tetap. Tidak mengubah approval, status pembayaran, nominal, snapshot, ledger, release atau PP lanjutan; cap hanya keputusan aktual dan TTD Word/cetak tetap kosong.
+
+Resolver memakai graph loaded dan exact lineage existing; tidak menambah SQL/API/schema/migration/poller/dependency atau request privat pada daftar. Hanya saat modal dibuka: satu GET per kasbon aktif, maksimum3. Current-only regression tetap3service/6HTTPquery. Deploy source+build/checkassets dan refresh halaman, tanpa migration/workerrestart khusus. Bukti dan batas pengujian: [QA](qa/document-package-before-finance-20261214.json). Bagian bertanggal sebelumnya di bawah adalah aturan historis bila bertentangan dengan revisi ini.
+
+
 ## 23 November 2026 — Paket Parsial setelah Finance menandai lunas
 
 Permintaan terbaru membuka Unduh Semua pada termin Parsial yang sudah dilunasi Finance, menggantikan batas Final-only untuk kasus ini. Tombol shared tersedia di Aksi daftar BA PP, detail dan timeline. BA PP harus Sah sesuai sumber BA RP, parent PP/BA KH/SPK Sah, status pembayaran Disetujui dan semua keputusan aktual lengkap dengan assignee/UUID kasbon aktif. Parsial juga wajib canonical settlement, nilai terbayar penuh sesuai `paymentDue` dan bukti transfer terikat kasbon aktif pada settlement-v2. Upload bukti saja, approval saja, pembayaran sebagian, APM teks saja, history yang dicabut atau paid sibling tidak membuka tombol. APM tetap opsional pada pelunasan berbukti transfer. Final mempertahankan gate ekspor existing: parent dan BA PP Sah serta approval lengkap; tidak menambahkan kewajiban lunas baru pada Final.

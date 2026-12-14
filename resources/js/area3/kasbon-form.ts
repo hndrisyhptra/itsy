@@ -2,8 +2,9 @@ import { today } from './domain';
 import type { KasbonData } from './kasbon-document';
 import type { KasbonRow } from './kasbon-content';
 import {kasbonWithAdditional,type KasbonSettlement } from './kasbon-settlement';
+import {EVP_SIGNATORY} from './evp-signatory';
 
-export const KASBON_DEFAULTS={place:'Surabaya',evp:'I GEDE WAHYU DANYNDRA',businessSupport:"ARIZA ARBA'ATUS S"};
+export const KASBON_DEFAULTS={place:'Surabaya',evp:EVP_SIGNATORY.name,businessSupport:"ARIZA ARBA'ATUS S"};
 export type KasbonInput={settlementUserId?:string;costCenter:string;wbs:string;activity:string;place:string;date:string;evp:string;businessSupport:string;rows:KasbonRow[]};
 /** Frozen legacy input remains available to historical callers; the submission form passes a canonical quote. */
 export function kasbonInput(value:number|KasbonSettlement,previous?:KasbonData,projectCode?:string):KasbonInput {
@@ -12,7 +13,7 @@ export function kasbonInput(value:number|KasbonSettlement,previous?:KasbonData,p
     ?previous?.rows.reduce((n,r)=>n+Number(r.amount),0)===amount?previous.rows.map(r=>({...r,amount:String(r.amount)})):[{accountCode:'',accountName:'',text:'',amount:String(amount)}]
     :kasbonComponentRows(value,previous);
   return {settlementUserId:previous?.settlementUserId??'',costCenter:previous?.costCenter??'',wbs:projectCode??previous?.wbs??'',activity:previous?.activity??'',place:previous?.place??KASBON_DEFAULTS.place,date:today(),
-    evp:previous?.evp??KASBON_DEFAULTS.evp,businessSupport:previous?.businessSupport??KASBON_DEFAULTS.businessSupport,
+    evp:KASBON_DEFAULTS.evp,businessSupport:previous?.businessSupport??KASBON_DEFAULTS.businessSupport,
     rows};
 }
 

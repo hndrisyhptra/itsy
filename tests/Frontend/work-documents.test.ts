@@ -27,11 +27,11 @@ test('work page has an explicit attest action in its document card and no premat
  assert.doesNotMatch(html,/Kasbon Admin &amp; Review Pembayaran Finance|Ajukan Termin<\/button>|Ajukan Payment<\/button>|Isi Kasbon &amp; Ajukan Pembayaran<\/button>/);assert.equal(JSON.stringify(s),before);
 });
 
-test('Partial completion exposes preview and attestation then payment, without a release panel or full-package button',()=>{
+test('Partial legacy completion exposes preview and attestation then payment without unlocking release',()=>{
  const {s,t,p,d,v}=fixture(),b=s.bapps[0];let html=render(h(BappDetail,{s,id:b.id}));
  assert.ok(html.includes('Sahkan BA PP &amp; Lanjut Kasbon'));assert.ok(html.indexOf('Pengesahan Dokumen BA PP')<html.indexOf('Rekonsiliasi Pekerjaan'));
  assert.doesNotMatch(html,/Pelepasan Volume &amp; PP Lanjutan|Unduh semua dokumen PP sampai/);assert.equal(workPaymentReady(t,b),false);
- attestBapp(s,b.id,b.no);assert.equal(workPaymentReady(t,b),true);html=render(h(BappDetail,{s,id:b.id}));assert.ok(html.includes('Lanjut Kasbon &amp; Pembayaran'));assert.equal(t.approvals.length,0);
+ attestBapp(s,b.id,b.no);assert.equal(workPaymentReady(t,b),true);html=render(h(BappDetail,{s,id:b.id}));assert.ok(html.includes('Lanjut Kasbon &amp; Pembayaran'));assert.doesNotMatch(html,/Pelepasan Volume &amp; PP Lanjutan/);assert.equal(t.approvals.length,0);
  for(const bytes of [createBappDocx(p,d,v,t,b),createBappAppendixDocx(s,p,d,v,t,b)])assert.doesNotMatch(docxParts(bytes)['word/document.xml'],/APPROVED|SALINAN REVIEW|DRAF —/);
 });
 

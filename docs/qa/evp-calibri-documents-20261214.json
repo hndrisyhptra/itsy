@@ -1,0 +1,195 @@
+{
+  "date": "2026-12-14",
+  "task": "Current EVP JOKO WIYONO / 730335 and Calibri 11 all generated documents; all PP pages portrait",
+  "scope": {
+    "documents": [
+      "PP",
+      "BA KH",
+      "Lampiran BA KH",
+      "SPK",
+      "Lampiran SPK",
+      "BARP",
+      "Lampiran BARP",
+      "BAPP",
+      "Lampiran BAPP",
+      "Kasbon",
+      "Paket gabungan"
+    ],
+    "units": [
+      "Konstruksi",
+      "Operation"
+    ],
+    "historical": "Current EVP presentation only; encrypted issued snapshots, money, WBS, source graph, decisions and history never GET-rewritten",
+    "new_issuance": "Canonical EVP under existing lock after original-input replay/hash checks; old pre-hash fallback intentionally retained",
+    "physical_signatures": "Blank Word/print spaces; automatic screen marks keep prior prerequisites"
+  },
+  "tests": {
+    "full_php": {
+      "tests": 614,
+      "assertions": 29139,
+      "seconds": 138.931,
+      "note": "Run after runtime PHP change, before adding new regression; isolated memory DB, fake storage"
+    },
+    "subsequent_focused_php": {
+      "tests": 2,
+      "assertions": 82,
+      "includes": "New canonical EVP/replay/conflicting UUID/raw historical ciphertext regression plus current-only kasbon read"
+    },
+    "frontend": {
+      "tests": 553,
+      "pass": 553,
+      "fail": 0
+    },
+    "build": "TypeScript + Vite passed",
+    "assets": {
+      "manifest_refs": 54,
+      "preloads": 45,
+      "profiles": 3
+    },
+    "pint": "FinanceDocuments.php and FinanceKasbonTest.php passed"
+  },
+  "browser": {
+    "engine": "Local installed Chrome via Playwright",
+    "surface": "Actual DocumentPackageButton/React/CSS; synthetic graph and mocked private endpoint; application root print wrapper",
+    "cases": [
+      {
+        "operation": false,
+        "hasKasbon": false,
+        "privateReads": 0,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      },
+      {
+        "operation": false,
+        "hasKasbon": true,
+        "privateReads": 1,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      },
+      {
+        "operation": true,
+        "hasKasbon": false,
+        "privateReads": 0,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      },
+      {
+        "operation": true,
+        "hasKasbon": true,
+        "privateReads": 1,
+        "writes": 0,
+        "errors": [],
+        "download": "Paket-Dokumen_PP-026-AREA3_Termin-1.docx"
+      }
+    ],
+    "widths": [
+      375,
+      768,
+      1440
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "checks": [
+      "all document text computed 11pt on screen and print",
+      "JOKO and NIK, no previous EVP presentation",
+      "no root overflow",
+      "YA/TIDAK actual Word download",
+      "zero mutations and JS errors",
+      "0 private GET without kasbon / 1 existing GET with kasbon"
+    ],
+    "pdf": [
+      {
+        "file": "case-0.pdf",
+        "pages": 19,
+        "min_text_characters": 63,
+        "blank_pages": 0
+      },
+      {
+        "file": "case-1.pdf",
+        "pages": 21,
+        "min_text_characters": 63,
+        "blank_pages": 0
+      },
+      {
+        "file": "case-2.pdf",
+        "pages": 19,
+        "min_text_characters": 63,
+        "blank_pages": 0
+      },
+      {
+        "file": "case-3.pdf",
+        "pages": 21,
+        "min_text_characters": 63,
+        "blank_pages": 0
+      }
+    ],
+    "harness_correction": "Initial test omitted .app wrapper, causing a leading blank print sheet. Rerun with actual app wrapper yielded zero blank pages; no source change for that harness issue."
+  },
+  "word": {
+    "files": 22,
+    "validation": "All individual/combined generators XML fonts Calibri and sizes22 halfpoints; no APPROVED text; PP portrait; inputs unchanged",
+    "native_renderer": "Bundled LibreOffice/Poppler, Carlito fallback (Calibri unavailable)",
+    "final_combined": [
+      {
+        "folder": "native-construction-final",
+        "pages": 15,
+        "min_text_characters": 424,
+        "word_outside_page": [],
+        "portrait_pages": 11
+      },
+      {
+        "folder": "native-operation-final",
+        "pages": 15,
+        "min_text_characters": 426,
+        "word_outside_page": [],
+        "portrait_pages": 11
+      }
+    ],
+    "visual_review": "All15pages per unit inspected via sheets1-8; PP first5pages portrait; full prices and signatures readable; no words outside page",
+    "parity": "All22actual Word files SHA256-identical before/after final formatting optimization",
+    "synthetic_fixture_limits": "Names, missing optional signers and old source labels are test fixture content, not actual account data"
+  },
+  "optimization": {
+    "new_sql": 0,
+    "new_api": 0,
+    "new_schema": 0,
+    "new_dependency": 0,
+    "new_poller": 0,
+    "existing_private_kasbon_queries": {
+      "service": 3,
+      "http": 6
+    },
+    "formatting_benchmark": {
+      "synthetic_runs": 10000,
+      "source_bytes": 2220042,
+      "iterations": 5,
+      "previous_ms": 4826.786334,
+      "single_pass_ms": 30.027875000000677,
+      "exact_parity": true,
+      "new_sql": 0
+    },
+    "benchmark_limit": "Internal four-pass vs final simple single-pass formatting helper, not production server before/after or whole export latency",
+    "layout": "Loaded owner/Mandor rows and existing arithmetic, linear per-row rendering; editor unchanged"
+  },
+  "artifacts_temporary_root": "/private/tmp/area3-evp-font-20261214",
+  "documentation": "docs/DOCUMENT_TYPOGRAPHY.md",
+  "limitations": [
+    "Calibri metadata specified but not embedded; missing font falls back",
+    "No physical MySQL, aaPanel, desktop Word, live worker or server load claim",
+    "No active its data/env/server/workers/Dompis/commit/push/deploy writes"
+  ],
+  "deployment": [
+    "Source",
+    "npm run build",
+    "npm run check:assets",
+    "operator php artisan optimize:clear if needed",
+    "reload browser"
+  ],
+  "migration_required": false,
+  "specific_worker_restart_required": false
+}

@@ -1,0 +1,12 @@
+import {money,num} from './domain';
+import {cents} from './plan-budget';
+import type {OwnerPlanRow,MandorPlanRow} from './plan-budget';
+
+/** Four-column portrait layout: no reduced font, clipped amounts or omitted source columns. */
+export function BudgetBoqDocument({owners,mandor,lineAmount,percentage,totals}:{owners:OwnerPlanRow[];mandor?:MandorPlanRow[];lineAmount:(q:number,p:number)=>number;percentage:(v:number,b:number)=>string;totals?:{material:number;service:number;total:number;owner:number}}){
+  return <div className="budget-boq-document">{owners.map((owner,i)=>{
+    const row=mandor?.[i],qm=row?.qtyM??owner.qm,qs=row?.qtyS??owner.qs,m=owner.m===null?null:row?.priceM??owner.m,s=owner.s===null?null:row?.priceS??owner.s;
+    const material=m===null?0:lineAmount(qm,m),service=s===null?0:lineAmount(qs,s),total=(cents(lineAmount(qm,row?.priceM??owner.m??0))+cents(lineAmount(qs,row?.priceS??owner.s??0)))/100,base=(cents(lineAmount(owner.qm,owner.m??0))+cents(lineAmount(owner.qs,owner.s??0)))/100;
+    return <table key={owner.rowId} className="budget-boq-item"><colgroup>{[25,25,25,25].map((w,j)=><col key={j} style={{width:w+'%'}}/>)}</colgroup><thead><tr><th>Designator</th><th colSpan={2}>Uraian Pekerjaan</th><th>Satuan</th></tr><tr><td><strong>{owner.code}</strong></td><td colSpan={2}>{owner.name}</td><td>{owner.unit}</td></tr><tr><th>Komponen</th><th>Volume</th><th>Harga Satuan</th><th>Jumlah</th></tr></thead><tbody>{[['Material',m,qm,material],['Jasa',s,qs,service]].map(([label,price,qty,amount])=><tr key={String(label)}><td>{label}</td><td className="numeric">{price===null?'—':num(qty as number)}</td><td className="numeric">{price===null?'—':money(price as number)}</td><td className="numeric">{price===null?'—':money(amount as number)}</td></tr>)}<tr className="budget-total"><th colSpan={3}>Total Harga</th><td className="numeric"><strong>{money(total)}</strong></td></tr>{mandor&&<tr><th colSpan={3}>% Perbandingan HSS TA-Telkom</th><td className="numeric">{percentage(total,base)}</td></tr>}</tbody></table>;
+  })}{totals&&<table className="budget-boq-document-total"><tbody>{[['Total Material',money(totals.material)],['Total Jasa',money(totals.service)],['Total BoQ',money(totals.total)],['% Perbandingan HSS TA-Telkom',percentage(totals.total,totals.owner)]].map(([label,value])=><tr key={label}><th>{label}</th><td className="numeric">{value}</td></tr>)}</tbody></table>}</div>;
+}

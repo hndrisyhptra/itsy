@@ -36,9 +36,9 @@ test('Head completion creates an Admin kasbon task; Finance waits for kasbon and
 });
 
 test('new kasbon defaults match user names and Surabaya; a correction keeps saved fields without rewriting old data',()=>{
-  const form=kasbonInput(1234.5);assert.equal(form.place,'Surabaya');assert.equal(form.evp,'I GEDE WAHYU DANYNDRA');assert.equal(form.businessSupport,"ARIZA ARBA'ATUS S");assert.equal(form.date,today());assert.equal(form.rows[0].amount,'1234.5');
+  const form=kasbonInput(1234.5);assert.equal(form.place,'Surabaya');assert.equal(form.evp,'JOKO WIYONO');assert.equal(form.businessSupport,"ARIZA ARBA'ATUS S");assert.equal(form.date,today());assert.equal(form.rows[0].amount,'1234.5');
   const previous=kasbon();previous.place='Lokasi tersimpan';previous.evp='Nama historis';previous.date='2026-10-01';const before=JSON.stringify(previous);
-  const revised=kasbonInput(1000,previous);assert.equal(revised.place,'Lokasi tersimpan');assert.equal(revised.evp,'Nama historis');assert.equal(revised.date,today());assert.equal(JSON.stringify(previous),before);
+  const revised=kasbonInput(1000,previous);assert.equal(revised.place,'Lokasi tersimpan');assert.equal(revised.evp,'JOKO WIYONO');assert.equal(revised.date,today());assert.equal(JSON.stringify(previous),before);
 });
 
 test('Finance decision is bound to the kasbon version actually shown by the review panel',()=>{
@@ -50,7 +50,7 @@ test('Finance decision is bound to the kasbon version actually shown by the revi
 
 test('v2 print uses actual Admin maker, provided default officials and Surabaya date without the removed Mandor signature',()=>{
   const data=kasbon(),html=renderToStaticMarkup(createElement(KasbonDocument,{data}));
-  assert.match(html,/Admin Aktual/);assert.match(html,/Admin Konstruksi · Pengaju Kasbon/);assert.match(html,/I GEDE WAHYU DANYNDRA/);assert.match(html,/ARIZA ARBA&#x27;ATUS S/);
+  assert.match(html,/Admin Aktual/);assert.match(html,/Admin Konstruksi · Pengaju Kasbon/);assert.match(html,/JOKO WIYONO/);assert.match(html,/ARIZA ARBA&#x27;ATUS S/);
   assert.match(html,/Surabaya, 11 November 2026/);assert.doesNotMatch(html,/kasbon-mandor-signature|Ketua Mandor/);
   assert.equal((html.match(/class="kasbon-wet-signature"/g)??[]).length,7);
   assert.doesNotMatch(html,/Finance · Penerbit Kasbon|data:image|0011223344556677|APPROVED/);

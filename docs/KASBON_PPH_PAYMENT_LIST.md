@@ -1,5 +1,9 @@
 # Kasbon bersih dan List Payment — 16 November 2026
 
+## 14 Desember 2026 — EVP terbaru pada kasbon
+
+Nama/NIK EVP pada preview, Word, cetak dan paket gabungan menjadi **JOKO WIYONO / 730335**, termasuk rendering kasbon historis; nama EVP form baru/revisi read-only. Kasbon baru memakai nama canonical backend setelah pemeriksaan hash/replay asli. Snapshot terenkripsi lama tetap, GET tidak melakukan backfill dan UUID replay tetap idempotent. Penandatangan lain/nominal/PPh/WBS historis/approval tidak berubah. Mark EVP tetap hanya mengikuti persetujuan Mgr Finance yang sah sesuai aturan existing; Word/cetak tidak memuat cap. Semua teks Calibri11; ketersediaan font pada perangkat menentukan fallback. [Detail dan QA](DOCUMENT_TYPOGRAPHY.md).
+
 ## 4 Desember 2026 — Biaya tambahan dan WBS dari ID Project
 
 Pengguna menegaskan bahwa baris tambahan merupakan **biaya di luar tagihan yang meningkatkan total kasbon dan nilai transfer**. Bagian ini menggantikan aturan form maksimal2baris/tidak dapat tambah-hapus pada25November untuk pengajuan baru dan penerbitan ulang yang diizinkan. Tidak mengubah kasbon yang sudah diterbitkan atau dibayar.

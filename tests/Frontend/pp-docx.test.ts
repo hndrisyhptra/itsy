@@ -16,7 +16,7 @@ const blocks:PpWordBlock[]=[
   {kind:'break'},
   {kind:'table',columns:5,labels:['Keterangan','NAMA/NIK','JABATAN','TANGGAL','TANDA TANGAN'],rows:[
     {header:true,cells:['Keterangan','NAMA/NIK','JABATAN','TANGGAL','TANDA TANGAN'].map(text=>({span:1,paragraphs:[{kind:'paragraph',runs:[{text}]}]}))},
-    {header:false,cells:[{span:4,paragraphs:[{kind:'paragraph',runs:[{text:'I GEDE WAHYU DANYNDRA\n730371\nEVP Area Jawa Bali\n12 Nov 2026'}]}]},{span:1,paragraphs:[{kind:'paragraph',runs:[],blank:true}]}]},
+    {header:false,cells:[{span:4,paragraphs:[{kind:'paragraph',runs:[{text:'JOKO WIYONO\n730335\nEVP Area Jawa Bali\n12 Nov 2026'}]}]},{span:1,paragraphs:[{kind:'paragraph',runs:[],blank:true}]}]},
   ]},
 ];
 
@@ -45,7 +45,7 @@ test('PP Word escapes arbitrary text and preserves Unicode, line breaks, numeric
     const boq:PpWordBlock={kind:'table',columns,compactBoq:true,labels:['Designator','Uraian Pekerjaan'],rows:[{header:true,cells:Array.from({length:columns},(_,i)=>({span:1,paragraphs:[{kind:'paragraph',runs:[{text:i===0?'DESIGNATOR-UTUH-123':i===1?'Uraian & pekerjaan lengkap':i===2?'0':'Rp 140.960'}]}]}))}]};
     const compact=docxParts(createProjectPlanDocx([boq]))['word/document.xml'];
     assert.match(compact,/DESIGNATOR-UTUH-123/);assert.match(compact,/Uraian &amp; pekerjaan lengkap/);
-    assert.match(compact,/<w:sz w:val="12"/);assert.match(compact,/<w:top w:w="25"/);assert.match(compact,/<w:left w:w="40"/);assert.match(compact,/<w:tblHeader\/>/);
+    assert.match(compact,/<w:sz w:val="22"/);assert.match(compact,/<w:top w:w="25"/);assert.match(compact,/<w:left w:w="40"/);assert.match(compact,/<w:tblHeader\/>/);
     const grid=[...compact.matchAll(/<w:gridCol w:w="(\d+)"/g)].map(m=>Number(m[1]));
     assert.equal(grid.length,columns);assert.equal(grid.reduce((a,b)=>a+b,0),10544);assert.ok(grid[1]>grid[0]);
   }

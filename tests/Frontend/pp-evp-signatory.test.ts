@@ -18,7 +18,7 @@ test('PP form and preview always append the fixed read-only EVP row; only the pr
   const {s,p,deal}=fixture();s.deals=[deal('2026-11-13')];
   for(const printing of [false,true]) {
     const html=renderToStaticMarkup(createElement(RiskQualitySection,{s,p,editable:true,onChange:()=>{},printing})),row=evpRow(html);
-    for(const text of ['Disetujui Oleh:','I GEDE WAHYU DANYNDRA','730371','EVP Area Jawa Bali'])assert.ok(row.includes(text),text);
+    for(const text of ['Disetujui Oleh:','JOKO WIYONO','730335','EVP Area Jawa Bali'])assert.ok(row.includes(text),text);
     const table=html.match(/<div class="[^"]*pp-signatures-table[^"]*"><table[\s\S]*?<\/table>/)?.[0]??'';
     const rows=[...table.matchAll(/<tr(?:\s[^>]*)?>([\s\S]*?)<\/tr>/g)].filter(r=>r[1].includes('<td'));
     assert.equal(rows.length,5);
