@@ -553,7 +553,7 @@ class RelationalWorkflowStore
             }
             $contract = $this->id($w->id, 'deals', $deal['id']);
             // A hidden persisted work/payment relation is not permission to rewrite history.
-            if (DB::table('payment_terms as t')->join('work_orders as v', 'v.id_spk', '=', 't.work_order_id')->where('v.contract_id', $contract)->exists()) {
+            if (DB::table('payment_terms as t')->join('work_orders as v', 'v.id_spk', '=', 't.work_order_id')->where('v.contract_id', $contract)->where('t.status', '!=', 'CANCELLED')->exists()) {
                 throw ValidationException::withMessages(['boq' => 'BA RP/pembayaran tersimpan sudah merujuk SPK ini; sinkronisasi ditahan.']);
             }
             $existing = DB::table('contract_components')->where('contract_id', $contract)->get(['id_contract_component', 'boq_component_id']);
@@ -693,15 +693,15 @@ class RelationalWorkflowStore
         if (($document['workflowVersion'] ?? 1) < 2) {
             return; // Legacy identity-less decisions remain verbatim in the document record.
         }
-        if ($project && $document['status'] === 'Cancel') {
+        if ($document['status'] === 'Cancel') {
             $cancel = $document['cancellation'];
             if (! $previous) {
                 $original = $document;
                 $original['status'] = $cancel['previousStatus'];
-                $this->approvals($workspace, $original, true);
+                $this->approvals($workspace, $original, $project);
             }
             if ($cancel['previousStatus'] === 'Diajukan') {
-                $run = $this->id($workspace->id, 'approval-run', 'PP|'.$document['id'].'|'.($cancel['sourceCycleNo'] - 1));
+                $run = $this->id($workspace->id, 'approval-run', ($project ? 'PP' : 'TERM').'|'.$document['id'].'|'.($cancel['sourceCycleNo'] - 1));
                 DB::table('approval_runs')->where('id_approval_run', $run)->update(['status' => 'CANCELLED']);
             }
 
@@ -710,7 +710,7 @@ class RelationalWorkflowStore
         $cycles = ProjectHeadReopen::cycles($document, $project);
         // A self-reset or explicit unit-flow revision starts a cycle; older cycles are persisted under
         // this workspace lock. Keep their rows byte-identical instead of rewriting history.
-        if ($previous && (! empty($document['approvalResets']) || ($project && ! empty($document['operationApprovalRevision'])))) {
+        if ($previous && (! empty($document['approvalResets']) || ($project && (! empty($document['operationApprovalRevision']) || ! empty($document['paymentReturns']))))) {
             $oldCycles = ProjectHeadReopen::cycles($previous, $project);
             $last = array_key_last($cycles);
             foreach ($cycles as $i => $decisions) {

@@ -64,7 +64,7 @@ class PrototypeReportService
                 }
                 $v = $allSpks[$t['spkId']];
                 $d = $deals[$v['dealId']];
-                $amount = $domain->termTotal($t);
+                $amount = $t['cancellation']['amount'] ?? $domain->termTotal($t);
                 $rows[] = [$allProjects[$d['projectId']]['no'], $v['no'], $d['mandor'], $t['number'], $t['type'], $amount, $t['paid'], $t['status'] === 'Disetujui' ? round($domain->paymentDue($t) - $t['paid'], 2) : 0, $t['status'], $t['apmStatus']];
             }
         } elseif ($report === 'Approval Performance') {

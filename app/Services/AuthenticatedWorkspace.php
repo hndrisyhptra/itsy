@@ -127,6 +127,9 @@ class AuthenticatedWorkspace
 
             return;
         }
+        if ($command === 'cancelPayment') {
+            abort_unless(in_array($account['role'], PaymentCancellation::ROLES, true), 403, 'Cancel Pembayaran hanya tersedia bagi Superadmin dan Admin Area.');
+        }
         $lookup = function ($collection, $id) use ($state) {
             $record = collect($state[$collection])->firstWhere('id', $id);
             abort_unless($record, 404);
@@ -167,7 +170,7 @@ class AuthenticatedWorkspace
             'createTerm', 'createSettlementTerm' => $spk($input),
             'submitFinanceTerm', 'saveTerm' => $spk($input['spkId'] ?? ''),
             'attestBarp' => $term($input['id'] ?? ''),
-            'resetPaymentApproval', 'prepareBapp', 'adoptFinancePayment', '_issueKasbon', '_submitSettlementKasbon', '_attachTransferProof', 'decideFinancePayment', 'requestPartialPayment', 'verifyPartialPayment', 'payPartialPayment', 'decide', 'recordApm', 'settleFinancePayment', 'updatePaymentApm', 'setKasbonPrintSigner', 'decideLegacySettlementReview', 'recordPayment', 'verifyTermScan', '_attachTermScan', '_attachTermWorkEvidence', 'removeTermWorkEvidence' => $term($input),
+            'cancelPayment', 'resetPaymentApproval', 'prepareBapp', 'adoptFinancePayment', '_issueKasbon', '_submitSettlementKasbon', '_attachTransferProof', 'decideFinancePayment', 'requestPartialPayment', 'verifyPartialPayment', 'payPartialPayment', 'decide', 'recordApm', 'settleFinancePayment', 'updatePaymentApm', 'setKasbonPrintSigner', 'decideLegacySettlementReview', 'recordPayment', 'verifyTermScan', '_attachTermScan', '_attachTermWorkEvidence', 'removeTermWorkEvidence' => $term($input),
             'attestBapp', 'releaseVolume', 'createContinuation' => $bapp($input),
             default => null,
         };

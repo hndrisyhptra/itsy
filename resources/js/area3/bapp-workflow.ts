@@ -13,7 +13,7 @@ export function bappCurrent(b:Bapp|undefined,t:Term){return !!b&&b.termId===t.id
 export function assertBappBeforePayment(s:State,t:Term){if(requiresBapp(t)&&!bappCurrent(s.bapps.find(b=>b.termId===t.id),t))throw new Error('Sahkan BA PP sesuai BA RP tersimpan sebelum mengajukan atau memproses pembayaran.');}
 export function ensureBapp(s:State,t:Term,early=false){
   let b=s.bapps.find(b=>b.termId===t.id);
-  if(!b){let no=`BAPP/${s.spks.find(v=>v.id===t.spkId)!.no}${t.completionFlow==='bapp-each-payment-v2'?'/T'+t.number:''}`;if([...no].length>150)no=`BAPP/${t.id}/T${t.number}`;b={id:'bapp-'+crypto.randomUUID(),termId:t.id,no,status:'Draft',...(requiresBarp(t)?{date:t.barp?.date??''}:{}),evidence:'',released:{},releaseHistory:[]};s.bapps.push(b);}
+  if(!b){let no=`BAPP/${s.spks.find(v=>v.id===t.spkId)!.no}${t.completionFlow==='bapp-each-payment-v2'?'/T'+t.number:''}`;if([...no].length>150||s.bapps.some(record=>record.no===no))no=`BAPP/${t.id}/T${t.number}`;b={id:'bapp-'+crypto.randomUUID(),termId:t.id,no,status:'Draft',...(requiresBarp(t)?{date:t.barp?.date??''}:{}),evidence:'',released:{},releaseHistory:[]};s.bapps.push(b);}
   if(early&&!b.completionPolicy&&b.status!=='Sah')b.completionPolicy='barp-before-approval-v1';
   if(earlyBapp(b)&&b.status==='Sah'&&!bappCurrent(b,t)){
     (b.attestationHistory??=[]).push({source:b.source!,at:b.attestedAt!,by:b.attestedBy!,invalidatedAt:new Date().toISOString(),invalidatedBy:s.actorUserId??'',reason:'BARP berubah'});b.status='Draft';delete b.source;delete b.attestedAt;delete b.attestedBy;

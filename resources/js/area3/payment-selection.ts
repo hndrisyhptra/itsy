@@ -8,13 +8,13 @@ export interface PaymentLatest { id:string;number:number;type:string;status:stri
 export interface PaymentAction { action:'create'|'open'|'blocked';label:string;termId:string;nextNumber:number|null;reason:string }
 
 export function paymentAction(terms:PaymentLatest[],ppApproved:boolean):PaymentAction {
-  const ordered=[...terms].sort((a,b)=>a.number-b.number),latest=ordered.at(-1);
+  const ordered=terms.filter(t=>t.status!=='Cancel').sort((a,b)=>a.number-b.number),latest=ordered.at(-1);
   if(latest&&(latest.status!=='Disetujui'||(latest.apmStatus!=='Valid'&&!latest.settled))) {
     const editable=canReviseSubmission({status:latest.status,workflowVersion:latest.version} as Term);
     return {action:'open',label:editable?(latest.status==='Draft'?'Lanjutkan Draf':'Perbaiki Pengajuan'):'Buka Pengajuan',termId:latest.id,nextNumber:null,reason:''};
   }
-  if(terms.length>=3||terms.some(t=>t.type==='Final')) return {action:'open',label:'Buka Pengajuan',termId:latest!.id,nextNumber:null,reason:'Pembayaran Final sudah dibuat atau batas tiga pembayaran tercapai.'};
-  return {action:ppApproved?'create':'blocked',label:'Pilih SPK',termId:'',nextNumber:terms.length+1,reason:ppApproved?'':'PP belum Sah.'};
+  if(ordered.length>=3||ordered.some(t=>t.type==='Final')) return {action:'open',label:'Buka Pengajuan',termId:latest!.id,nextNumber:null,reason:'Pembayaran Final sudah dibuat atau batas tiga pembayaran tercapai.'};
+  return {action:ppApproved?'create':'blocked',label:'Pilih SPK',termId:'',nextNumber:ordered.length+1,reason:ppApproved?'':'PP belum Sah.'};
 }
 export const paymentLatest=(t:Term):PaymentLatest=>({id:t.id,number:t.number,type:t.type,status:t.status,version:t.workflowVersion??1,apmStatus:t.apmStatus,settled:settlementRecorded(t),scanStatus:t.scan?.status??'',financeApproved:!!t.financeApproval,...(usesFinancePayment(t)?{financePaymentStatus:financePaymentLabel(t)}:{}),...(usesPartialPayment(t)?{partialPaymentStatus:t.paymentRequest?.status}:{} )});
 export function paymentStage(latest:PaymentLatest|null):string {

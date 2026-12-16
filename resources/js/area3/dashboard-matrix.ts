@@ -40,6 +40,7 @@ export function dashboardMatrix(s:State,branch=''):DashboardMatrixData {
   for(const v of s.spks){const d=deals.get(v.dealId);if(!d)continue;d.spks.push(v);orders.set(v.id,{spk:v,terms:[],closed:false});}
   const settled=new Map<string,boolean>(),payments:MatrixPaymentDetail[]=[];
   for(const t of s.terms){
+    if(t.status==='Cancel')continue;
     const order=orders.get(t.spkId);if(!order)continue;
     order.terms.push(t);const d=deals.get(order.spk.dealId)!.deal;
     const amount=termTotalForDeal(d,t),paid=Number.isFinite(t.paid)?Math.max(0,round(t.paid)):0;

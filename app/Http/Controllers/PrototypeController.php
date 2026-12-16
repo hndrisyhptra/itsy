@@ -86,11 +86,11 @@ class PrototypeController extends Controller
         abort_if(strlen($request->getContent()) > 2 * 1024 * 1024, 413, 'Data transaksi terlalu besar.');
         $input = $request->validate([
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
-            'command' => ['required', 'string', 'in:cancelProject,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
+            'command' => ['required', 'string', 'in:cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
             'args' => ['present', 'array', 'max:5'], 'result_id' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
         ]);
         $types = [
-            'cancelProject' => ['string', 'array', 'string'], 'resetProjectApproval' => ['string', 'array', 'string'], 'resetPaymentApproval' => ['string', 'array', 'string'],
+            'cancelProject' => ['string', 'array', 'string'], 'cancelPayment' => ['string', 'array', 'string'], 'resetProjectApproval' => ['string', 'array', 'string'], 'resetPaymentApproval' => ['string', 'array', 'string'],
             'createSettlementTerm' => ['string'], 'saveProjectBundle' => ['array', 'boolean', 'boolean'], 'submitProjectBundle' => ['string', 'array'], 'adoptFinancePayment' => ['string'], 'submitFinanceTerm' => ['array'], 'decideFinancePayment' => ['string', 'string', 'string', 'string'], 'saveSpkFinance' => ['array', 'string'],
             'routeLegacyFinance' => ['array', 'string'], 'decideLegacySettlementReview' => ['string', 'string', 'string', 'string'], 'setKasbonPrintSigner' => ['string', 'string', 'string'], 'settleFinancePayment' => ['string', 'string'], 'updatePaymentApm' => ['string', 'string'],
             'requestPartialPayment' => ['string'], 'verifyPartialPayment' => ['string', 'string', 'string'], 'payPartialPayment' => ['string', 'string'],
@@ -109,6 +109,12 @@ class PrototypeController extends Controller
             $rules['args.'.$i] = ['sometimes', $type];
         }
         $nested = match ($input['command']) {
+            'cancelPayment' => ['args' => 'required|array|size:3',
+                'args.0' => 'required|string|max:100',
+                'args.1' => 'required|array:projectId,status,historyCount,kasbonId',
+                'args.1.projectId' => 'required|string|max:100', 'args.1.status' => 'required|string|max:30',
+                'args.1.historyCount' => 'required|integer|min:0', 'args.1.kasbonId' => 'present|nullable|string|max:100',
+                'args.2' => 'required|string|max:1000'],
             'routeLegacyFinance' => ['args.0' => 'required|array|min:1|max:50', 'args.0.*' => 'required|array:id,kasbonId', 'args.0.*.id' => 'required|string|max:100|distinct', 'args.0.*.kasbonId' => 'required|uuid', 'args.1' => 'required|string|max:100'],
             'decideLegacySettlementReview' => ['args.0' => 'required|string|max:100', 'args.1' => 'required|uuid', 'args.2' => 'required|in:Setujui,Kembalikan', 'args.3' => 'present|string|max:1000'],
             'saveProject', 'saveProjectBundle' => ['args.0.id' => 'required|string|max:100', 'args.0.draftSyncBase' => 'sometimes|array:version,revision,signature', 'args.0.draftSyncBase.version' => 'required_with:args.0.draftSyncBase|integer|in:1', 'args.0.draftSyncBase.revision' => 'required_with:args.0.draftSyncBase|integer|min:0', 'args.0.draftSyncBase.signature' => 'required_with:args.0.draftSyncBase|string|size:64|regex:/^[a-f0-9]{64}$/D', 'args.0.schedule' => 'sometimes|array|max:5', 'args.0.schedule.*' => 'array', 'args.0.team' => 'present|array|max:100', 'args.0.team.*' => 'array', 'args.0.costs' => 'required|array', 'args.0.boq' => 'present|array|max:500', 'args.0.boq.*' => 'array', 'args.0.boqUpload' => 'sometimes|nullable|array', 'args.0.boqUpload.id' => 'required_with:args.0.boqUpload|uuid'],

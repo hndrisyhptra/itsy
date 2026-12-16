@@ -27,7 +27,7 @@ final class ProjectCancellation
             $reason = 'Paket PP sudah Cancel atau statusnya tidak dapat dibatalkan.';
         } elseif (isset($p['headApprovalReopen']) && $p['status'] !== 'Sah') {
             $reason = 'Selesaikan koreksi khusus Head sebelum membatalkan paket.';
-        } elseif (collect($s['terms'])->contains(fn ($t) => isset($spkIds[$t['spkId']]))) {
+        } elseif (collect($s['terms'])->contains(fn ($t) => isset($spkIds[$t['spkId']]) && ($t['status'] ?? '') !== 'Cancel')) {
             $reason = 'Paket sudah memiliki BA RP/pengajuan pembayaran dan tidak dapat di-Cancel.';
         } elseif (collect($s['projects'])->contains(fn ($child) => $child['id'] !== $p['id'] && (($child['parentId'] ?? '') === $p['id'] || ($child['rootId'] ?? '') === $p['id']))) {
             $reason = 'Paket sudah memiliki PP lanjutan dan tidak dapat di-Cancel.';

@@ -11,7 +11,7 @@ export interface PaymentSpkChoice extends PaymentAction { id:string;no:string;pp
 const pageOf=<T>(items:T[],page:number):ChoicePage<T>=>({items:items.slice((page-1)*20,page*20),page,hasMore:items.length>page*20});
 function localIndex(s:State) {
   const projects=new Map(s.projects.map(p=>[p.id,p])),deals=new Map(s.deals.map(d=>[d.id,d]));
-  const terms=new Map<string,Term[]>();for(const t of s.terms){const rows=terms.get(t.spkId)??[];rows.push(t);terms.set(t.spkId,rows);}
+  const terms=new Map<string,Term[]>();for(const t of s.terms){if(t.status==='Cancel')continue;const rows=terms.get(t.spkId)??[];rows.push(t);terms.set(t.spkId,rows);}
   return {projects,deals,terms};
 }
 /** Offline fallback only; account-mode search uses the bounded SQL endpoints. */
@@ -41,7 +41,7 @@ export function localPaymentOrders(s:State,code:string,page:number):ChoicePage<P
 export function explicitPaymentChoice(s:State,id:string):PaymentSpkChoice|undefined {
   const v=s.spks.find(v=>v.id===id&&v.status==='Sah'),d=v&&s.deals.find(d=>d.id===v.dealId),p=d&&s.projects.find(p=>p.id===d.projectId);
   if(!v||!d||!p)return undefined;
-  const history=s.terms.filter(t=>t.spkId===v.id).map(paymentLatest).sort((a,b)=>a.number-b.number);
+  const history=s.terms.filter(t=>t.spkId===v.id&&t.status!=='Cancel').map(paymentLatest).sort((a,b)=>a.number-b.number);
   return {id:v.id,no:v.no,ppNo:p.no,name:p.name,projectCode:p.projectCode,branch:p.branch,mandor:d.mandor,amount:dealTotal(d),latest:history.at(-1)??null,...paymentAction(history,p.status==='Sah')};
 }
 export async function paymentChoiceRequest<T>(path:string,signal:AbortSignal):Promise<ChoicePage<T>> {

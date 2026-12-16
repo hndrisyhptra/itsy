@@ -124,7 +124,7 @@ trait BappWorkflow
                 $this->fail('ID BA PP sudah digunakan dokumen lain.');
             }
             $number = 'BAPP/'.$this->record('spks', $t['spkId'])['no'].(($t['completionFlow'] ?? '') === 'bapp-each-payment-v2' ? '/T'.$t['number'] : '');
-            if (mb_strlen($number) > 150) {
+            if (mb_strlen($number) > 150 || collect($this->state['bapps'])->contains('no', $number)) {
                 $number = 'BAPP/'.$t['id'].'/T'.$t['number'];
             }
             $b = ['id' => $id ?? 'bapp-'.Str::uuid(), 'termId' => $t['id'], 'no' => $number, 'status' => 'Draft', ...(self::requiresBarp($t) ? ['date' => $t['barp']['date'] ?? ''] : []), 'evidence' => '', 'released' => [], 'releaseHistory' => []];

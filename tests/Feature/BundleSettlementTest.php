@@ -9,6 +9,7 @@ use App\Services\FinancePaymentCatalog;
 use App\Services\KasbonSettlement;
 use App\Services\NegotiationProjectCatalog;
 use App\Services\OperationProjectRevision;
+use App\Services\PaymentCancellation;
 use App\Services\ProjectCancellation;
 use App\Services\PrototypeDomain;
 use App\Services\PrototypeWorkspaceService;
@@ -196,6 +197,108 @@ class BundleSettlementTest extends TestCase
         }
         $this->assertCount(0, DB::getQueryLog());
         DB::disableQueryLog();
+    }
+
+    public static function paymentCancellationUnits(): array
+    {
+        return ['Construction Admin Area' => [false], 'Operation Superadmin' => [true]];
+    }
+
+    #[DataProvider('paymentCancellationUnits')]
+    public function test_cancel_payment_reopens_exact_package_and_preserves_history_for_a_new_payment(bool $operation): void
+    {
+        [$p, $d, $v] = $this->package($operation);
+        $admin = $operation ? 'Admin Operation' : 'Admin Konstruksi';
+        $canceller = $operation ? 'Superadmin' : 'Admin Area';
+        $roles = $operation ? WorkUnitAccess::OPS_APPROVERS : PrototypeDomain::APPROVERS_V3;
+        $approvePackage = function () use ($p, $admin, $roles) {
+            $this->asRole($admin);
+            $this->api('submitProjectBundle', [$p['id']])->assertOk();
+            foreach ($roles as $role) {
+                $this->asRole($role);
+                $this->api('decideProject', [$p['id'], 'Setujui', 'QA package'])->assertOk();
+            }
+            $this->asRole($admin);
+        };
+        $approvePackage();
+        $termId = collect($this->api('createSettlementTerm', [$v['id']])->assertOk()->json('state.terms'))->firstWhere('spkId', $v['id'])['id'];
+        $t = collect($this->state()['terms'])->firstWhere('id', $termId);
+        $t['actuals'] = ['bundle-row' => ['m' => 0, 's' => 1]];
+        $this->api('saveTerm', [$t, false])->assertOk();
+        $t = collect($this->state()['terms'])->firstWhere('id', $termId);
+        $this->api('attestBarp', [$t])->assertOk();
+        $this->api('prepareBapp', [$termId])->assertOk();
+        $s = $this->state();
+        $b = collect($s['bapps'])->firstWhere('termId', $termId);
+        $this->api('attestBapp', [$b['id'], $b['no']])->assertOk();
+        $t = collect($this->state()['terms'])->firstWhere('id', $termId);
+        $this->submitKasbon($t)->assertOk();
+        $this->asRole($roles[0]);
+        $this->api('decide', [$termId, 'Setujui', 'QA pembayaran'])->assertOk();
+        $prior = $this->state();
+        $t = collect($prior['terms'])->firstWhere('id', $termId);
+        $plan = PaymentCancellation::plan($prior, $t);
+        $args = [$termId, $plan['expected'], 'Koreksi PP sebelum pembayaran'];
+        foreach ([['paid' => 1], ['apmStatus' => 'Valid'], ['transferProof' => ['id' => 'proof']]] as $recorded) {
+            $blocked = PaymentCancellation::plan($prior, array_replace($t, $recorded));
+            $this->assertStringContainsString('realisasi', $blocked['reason']);
+        }
+        $otherPayment = $prior;
+        $otherPayment['terms'][] = array_replace($t, ['id' => 'another-payment']);
+        $this->assertStringContainsString('pengajuan pembayaran lain', PaymentCancellation::plan($otherPayment, $t)['reason']);
+        $decisions = DB::table('approval_decisions')->orderBy('id_approval_decision')->get()->toJson();
+        $this->asRole($admin);
+        $this->api('cancelPayment', $args)->assertForbidden();
+        if ($operation) {
+            $this->asRole('Officer 1 Operation');
+            $this->api('cancelPayment', $args)->assertForbidden();
+        }
+        $this->asRole($canceller);
+        $this->api('cancelPayment', [$termId, $plan['expected'], ''])->assertUnprocessable();
+        $this->api('cancelPayment', [$termId, array_replace($plan['expected'], ['historyCount' => 0]), 'QA'])->assertConflict();
+        $body = ['command' => 'cancelPayment', 'args' => $args, 'revision' => PrototypeWorkspace::first()->revision, 'request_id' => (string) Str::uuid()];
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $state = $this->postJson('/api/prototype/commands', $body)->assertOk()->json('state');
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        $this->assertLessThan(75, $queries);
+        fwrite(STDERR, "\nCancel Pembayaran ".($operation ? 'Operation' : 'Konstruksi').": {$queries} HTTP queries.\n");
+        $this->postJson('/api/prototype/commands', $body)->assertOk()->assertJsonPath('replayed', true);
+        $this->getJson('/api/prototype/state?'.http_build_query(['command' => 'cancelPayment', 'document_id' => $termId, 'request_id' => $body['request_id'], 'expected_revision' => $body['revision']]))
+            ->assertOk()->assertJsonPath('confirmation.documentId', $termId);
+        $body['args'][2] = 'Alasan berbeda';
+        $this->postJson('/api/prototype/commands', $body)->assertConflict();
+        $cancelled = collect($state['terms'])->firstWhere('id', $termId);
+        $this->assertSame('Cancel', $cancelled['status']);
+        $this->assertSame($t['history'], $cancelled['history']);
+        $this->assertSame($t['kasbon'], $cancelled['kasbon']);
+        $this->assertSame($decisions, DB::table('approval_decisions')->orderBy('id_approval_decision')->get()->toJson());
+        $this->assertDatabaseHas('approval_runs', ['term_id' => DB::table('payment_terms')->where('source_id', $termId)->value('id_payment_term'), 'status' => 'CANCELLED']);
+        $returned = collect($state['projects'])->firstWhere('id', $p['id']);
+        $this->assertSame('Dikembalikan', $returned['status']);
+        $this->assertCount(5, $returned['approvalHistory']);
+        $this->assertSame('Draft', collect($state['deals'])->firstWhere('id', $d['id'])['status']);
+        $this->assertSame('Draft', collect($state['spks'])->firstWhere('id', $v['id'])['status']);
+        $this->asRole($admin);
+        $this->api('saveTerm', [$t, false])->assertUnprocessable();
+        $this->api('attestBapp', [$b['id'], $b['no']])->assertUnprocessable();
+        $this->api('createSettlementTerm', [$v['id']])->assertUnprocessable();
+        $returned = collect($this->state()['projects'])->firstWhere('id', $p['id']);
+        $this->assertNotEmpty($returned['draftSyncBase']);
+        $returned['name'] .= ' (Revisi QA)';
+        $this->api('saveProjectBundle', [$returned, false, true])->assertOk();
+        $approvePackage();
+        $replacement = collect($this->api('createSettlementTerm', [$v['id']])->assertOk()->json('state.terms'))->first(fn ($row) => $row['spkId'] === $v['id'] && $row['status'] === 'Draft')['id'];
+        $this->assertNotSame($termId, $replacement);
+        $this->assertDatabaseHas('payment_terms', ['source_id' => $replacement, 'term_no' => 1, 'status' => 'DRAFT']);
+        $this->assertDatabaseHas('payment_terms', ['source_id' => $termId, 'term_no' => 1, 'status' => 'CANCELLED']);
+        $newTerm = collect($this->state()['terms'])->firstWhere('id', $replacement);
+        $newTerm['actuals'] = $t['actuals'];
+        $this->api('saveTerm', [$newTerm, false])->assertOk();
+        $this->api('attestBarp', [collect($this->state()['terms'])->firstWhere('id', $replacement)])->assertOk();
+        $this->api('prepareBapp', [$replacement])->assertOk();
+        $this->assertNotSame($b['no'], collect($this->state()['bapps'])->firstWhere('termId', $replacement)['no']);
     }
 
     public static function cancellablePackages(): array

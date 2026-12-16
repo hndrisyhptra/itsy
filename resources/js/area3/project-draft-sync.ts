@@ -36,7 +36,7 @@ export function draftSyncGuard(s:State,p:Project):string{
  const deals=s.deals.filter(d=>d.projectId===p.id),ids=new Set(deals.map(d=>d.id)),orders=s.spks.filter(v=>ids.has(v.dealId)),orderIds=new Set(orders.map(v=>v.id));
  if(deals.length!==1||orders.length>1)return 'Sinkronisasi memerlukan satu draf BA KH dan maksimal satu draf SPK pada PP yang tepat. Periksa daftar dokumen terkait.';
  if(deals.some(d=>d.status!=='Draft')||orders.some(v=>v.status!=='Draft'))return 'BA KH dan SPK Terbit/Sah tetap terkunci; sinkronisasi hanya untuk dokumen Draft.';
- if(s.terms.some(t=>orderIds.has(t.spkId))||s.projects.some(v=>v.parentId===p.id))return 'Paket sudah mempunyai BA RP/pembayaran atau PP lanjutan; sinkronisasi draf ditahan.';
+ if(s.terms.some(t=>t.status!=='Cancel'&&orderIds.has(t.spkId))||s.projects.some(v=>v.parentId===p.id))return 'Paket sudah mempunyai BA RP/pembayaran atau PP lanjutan; sinkronisasi draf ditahan.';
  return '';
 }
 export function planDraftSync(s:State,old:Project,p:Project){

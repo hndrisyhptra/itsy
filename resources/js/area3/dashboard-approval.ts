@@ -80,6 +80,7 @@ export function dashboardApprovalData(s:State,branch='',unit='Konstruksi'):{proj
   const deals=new Map(s.deals.filter(d=>plans.has(d.projectId)).map(d=>[d.id,d]));
   const spks=new Map(s.spks.filter(v=>deals.has(v.dealId)).map(v=>[v.id,v]));
   for(const t of s.terms){
+    if(t.status==='Cancel')continue;
     const v=spks.get(t.spkId);if(!v)continue;const d=deals.get(v.dealId)!,p=plans.get(d.projectId)!;
     const waiting=current(t,false),since=waiting.since||date(t.submitted);
     if(t.status==='Disetujui'&&settlementRecorded(t)&&t.paid>0&&t.paid>=paymentDue(t,termTotalForDeal(d,t))){add(payment,p,t,'paid','Sudah Dibayar','',date(t.financePayment?.settledAt)||since);continue;}

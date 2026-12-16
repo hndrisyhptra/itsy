@@ -247,6 +247,9 @@ trait PrototypeWorkflowV2
         }
         $p['approvals'] = [];
         $p['approvalHistory'] = $old['approvalHistory'] ?? [];
+        if (isset($old['paymentReturns'])) {
+            $p['paymentReturns'] = $old['paymentReturns'];
+        }
         if (isset($old['approvalResets'])) {
             $p['approvalResets'] = $old['approvalResets'];
         }

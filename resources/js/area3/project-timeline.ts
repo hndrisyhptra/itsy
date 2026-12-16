@@ -46,6 +46,7 @@ export function projectPosition(p:Project):string {
 }
 
 export function paymentPosition(t:Term,project?:Pick<Project,'unit'>):string {
+  if(t.status==='Cancel') return 'Pembayaran Cancel · PP dikembalikan untuk perbaikan';
   if(t.status==='Diajukan') return 'Menunggu approval '+(nextApprovalRole(t)??'—');
   if(t.status==='Dikembalikan') return 'Dikembalikan · menunggu perbaikan '+workUnitAdmin({...t,unit:t.unit??project?.unit});
   if(t.status==='Ditolak') return (t.workflowVersion??1)>=3?`Ditolak · menunggu perbaikan dan pengajuan ulang ${workUnitAdmin({...t,unit:t.unit??project?.unit})} dari ${approvalRoles(t)[0]}`:'Ditolak · proses pembayaran berhenti';

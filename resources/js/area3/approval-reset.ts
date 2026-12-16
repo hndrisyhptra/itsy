@@ -9,10 +9,13 @@ export interface ApprovalResetRecord {version:1;id:string;mode:ResetMode;history
 export function approvalCycles(document:Project|Term,project:boolean):Approval[][] {
  const history=project?(document as Project).approvalHistory??document.approvals??[]:(document as Term).history??document.approvals??[],cycles:Approval[][]=[[]];
  const reopen=project?(document as Project).headApprovalReopen:undefined;
+ const returns=new Map<number,number>();
+ if(project)for(const r of (document as Project).paymentReturns??[])returns.set(r.historyOffset,(returns.get(r.historyOffset)??0)+1);
  const resets=new Map<number,ApprovalResetRecord[]>();for(const r of document.approvalResets??[])if(r.mode==='workflow')resets.set(r.historyOffset,[...(resets.get(r.historyOffset)??[]),r]);
  for(let offset=0;offset<=history.length;offset++){
   if(reopen&&reopen.historyOffset===offset)cycles.push([...reopen.carriedApprovals]);
   for(const r of resets.get(offset)??[])cycles.push([...r.carriedApprovals]);
+  for(let i=0;i<(returns.get(offset)??0);i++)cycles.push([]);
   if(offset===history.length)break;
   cycles.at(-1)!.push(history[offset]);if(history[offset].decision!=='Setujui')cycles.push([]);
  }

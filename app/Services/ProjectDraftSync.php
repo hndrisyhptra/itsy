@@ -71,7 +71,7 @@ class ProjectDraftSync
         }
         $orders = array_fill_keys(array_column($spks, 'id'), true);
         foreach ($state['terms'] as $t) {
-            if (isset($orders[$t['spkId']])) {
+            if (isset($orders[$t['spkId']]) && $t['status'] !== 'Cancel') {
                 self::fail('Paket sudah mempunyai BA RP/pembayaran; sinkronisasi draf ditahan.');
             }
         }

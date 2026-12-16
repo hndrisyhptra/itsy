@@ -28,11 +28,13 @@ class PrototypeDomain
         $this->state = $state;
         ProjectHeadReopen::assertCommandAllowed($state, $command, $args);
         ProjectCancellation::assertCommandAllowed($state, $command, $args);
+        PaymentCancellation::archiveGuard($state, $command, $args);
         $result = match ($command) {
             'saveProject' => ($state['schema'] ?? 1) >= 2 ? $this->saveProjectV2($this->object($args[0] ?? null), (bool) ($args[1] ?? false)) : $this->saveProject($this->object($args[0] ?? null), (bool) ($args[1] ?? false)),
             'saveProjectBundle' => $this->saveProjectBundle($this->object($args[0] ?? null), (bool) ($args[1] ?? false), ($args[2] ?? false) === true),
             'submitProjectBundle' => $this->submitProjectBundle($args[0] ?? '', $args[1] ?? null, $args[2] ?? null),
             'cancelProject' => $this->cancelProject($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', $args[3] ?? []),
+            'cancelPayment' => $this->cancelPayment($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', $args[3] ?? []),
             'resetProjectApproval' => $this->resetApproval($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', true, $args[3] ?? []),
             'resetPaymentApproval' => $this->resetApproval($args[0] ?? '', $this->object($args[1] ?? null), $args[2] ?? '', false, $args[3] ?? []),
             'decideProject' => $this->decideProject($args[0] ?? '', $args[1] ?? '', $args[2] ?? ''),
@@ -96,6 +98,45 @@ class PrototypeDomain
         $p = ProjectCancellation::apply($this->state, $this->record('projects', $id), $expected, $reason, $context);
         $this->put('projects', $p);
         $this->log('Paket PP Cancel', $p['no'].' · '.$this->state['role'].' · '.$p['cancellation']['reason'], '/project-plan/'.$id);
+
+        return null;
+    }
+
+    private function cancelPayment(string $id, array $expected, string $reason, array $context): null
+    {
+        $actor = $this->existing('users', $this->state['actorUserId'] ?? '');
+        abort_unless(($actor['active'] ?? false) && $actor['role'] === $this->state['role']
+            && in_array($actor['role'], PaymentCancellation::ROLES, true), 403, 'Cancel Pembayaran hanya tersedia bagi Superadmin dan Admin Area.');
+        $term = $this->record('terms', $id);
+        $plan = PaymentCancellation::plan($this->state, $term);
+        $p = $plan['project'];
+        abort_unless(in_array($p['branch'], $actor['branches'], true) && WorkUnitAccess::permits($actor + ['code' => array_search($actor['role'], AccountAccess::ROLES, true)], $p), 403);
+        PaymentCancellation::assertExpected($plan, $expected, $reason);
+
+        $term['cancellation'] = [
+            'version' => 1, 'previousStatus' => $term['status'], 'actorUserId' => $actor['id'],
+            'actorName' => $actor['name'], 'role' => $actor['role'], 'at' => now()->toISOString(),
+            'reason' => trim($reason), 'projectId' => $p['id'], 'amount' => $this->termTotal($term),
+            'sourceCycleNo' => count(ProjectHeadReopen::cycles($term, false)),
+        ] + array_intersect_key($context, array_flip(['requestId', 'payloadHash']));
+        $term['status'] = 'Cancel';
+        $this->put('terms', $term);
+
+        $p['paymentReturns'][] = ['termId' => $id, 'historyOffset' => count($p['approvalHistory'] ?? []), 'at' => $term['cancellation']['at']];
+        $p['status'] = 'Dikembalikan';
+        $p['approvals'] = [];
+        unset($p['draftSaveReceipt']);
+        $this->put('projects', $p);
+        if (self::usesContractBundle($p)) {
+            foreach (['deals', 'spks'] as $kind) {
+                foreach ($plan[$kind] as $document) {
+                    $document['status'] = 'Draft';
+                    unset($document['approvedWithProject']);
+                    $this->put($kind, $document);
+                }
+            }
+        }
+        $this->log('Pembayaran Cancel · PP dikembalikan', $p['no'].' · '.$term['cancellation']['reason'], '/project-plan/'.$p['id']);
 
         return null;
     }
@@ -777,7 +818,7 @@ class PrototypeDomain
         if ($spk['status'] !== 'Sah') {
             $this->fail('SPK harus sah.');
         }
-        $terms = array_values(array_filter($this->state['terms'], fn ($t) => $t['spkId'] === $spkId));
+        $terms = array_values(array_filter($this->state['terms'], fn ($t) => $t['spkId'] === $spkId && $t['status'] !== 'Cancel'));
         usort($terms, fn ($a, $b) => $a['number'] <=> $b['number']);
         if (count($terms) >= 3 || collect($terms)->contains('type', 'Final')) {
             $this->fail('Maksimal tiga termin dan tidak ada termin setelah Final.');

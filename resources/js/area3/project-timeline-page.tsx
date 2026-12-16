@@ -1,4 +1,5 @@
 import { ApprovalResetHistory } from './approval-actions';
+import {PaymentCancellationNotice} from './payment-cancel-ui';
 import { ProjectFlowOverview,PaymentFlowOverview,currentFlowApproval } from './workflow-overview';
 import { DocumentPackageButton } from './document-package-ui';
 import { usesContractBundle } from './project-bundle';
@@ -38,6 +39,11 @@ function DecisionHistory({s,rows}:{s:State;rows:Approval[]}) {
 
 function PaymentTimeline({s,t,project}:{s:State;t:Term;project:Project}) {
   const spk=s.spks.find(v=>v.id===t.spkId)!,deal=s.deals.find(d=>d.id===spk.dealId)!;
+  if(t.status==='Cancel')return <article className="project-payment-timeline">
+    <div className="project-timeline-heading"><h3>Pembayaran Cancel</h3><Link className="btn" to={'/termin/'+t.id}>Lihat pembayaran <ArrowUpRight size={14}/></Link></div>
+    <PaymentCancellationNotice t={t}/>
+    {t.history.length>0&&<details><summary>Riwayat keputusan ({t.history.length})</summary><DecisionHistory s={s} rows={t.history}/></details>}
+  </article>;
   const amount=termTotal(s,t),modern=(t.workflowVersion??1)>=2;
   const validFinance=(t.workflowVersion??1)>=3?t.scan?.status==='Valid'&&t.financeApproval?.decision==='Setujui'&&t.financeApproval.scanId===t.scan.id:t.scan?.status==='Valid';
   const financeDecisions=[...legacyReviewDecisions(t),...(usesSettlementPayment(t)?[]:(t.financePaymentHistory??[]))];

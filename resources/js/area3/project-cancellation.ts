@@ -6,7 +6,7 @@ export interface ProjectCancellation {version:1;previousStatus:Project['status']
 export const CANCEL_MESSAGE='Paket PP sudah Cancel. Perubahan, pengajuan ulang dan proses turunannya tidak dapat dilanjutkan.';
 /** Build the loaded relationship graph once for all visible list actions. */
 export function projectCancellationPlans(s:State){
- const actor=s.users.find(u=>u.id===s.actorUserId),deals=new Map(s.deals.map(d=>[d.id,d.projectId])),spks=new Map(s.spks.map(v=>[v.id,deals.get(v.dealId)])),work=new Set(s.terms.map(t=>spks.get(t.spkId))),parents=new Set(s.projects.flatMap(p=>[p.parentId,...(p.rootId!==p.id?[p.rootId]:[])].filter(Boolean)));
+ const actor=s.users.find(u=>u.id===s.actorUserId),deals=new Map(s.deals.map(d=>[d.id,d.projectId])),spks=new Map(s.spks.map(v=>[v.id,deals.get(v.dealId)])),work=new Set(s.terms.filter(t=>t.status!=='Cancel').map(t=>spks.get(t.spkId))),parents=new Set(s.projects.flatMap(p=>[p.parentId,...(p.rootId!==p.id?[p.rootId]:[])].filter(Boolean)));
  return new Map(s.projects.map(p=>{
   const unit=p.unit==='Operation'?'Operation':'Konstruksi',role=unit==='Operation'?'Officer 1 Operation':'Admin Area',own=!!actor&&actor.active&&actor.role===s.role&&[role,'Superadmin'].includes(s.role)&&!!actor.branches?.includes(p.branch)&&(!actor.workUnits||actor.workUnits.includes(unit));
   const reason=p.status==='Cancel'?'Paket PP sudah Cancel.':p.headApprovalReopen&&p.status!=='Sah'?'Selesaikan koreksi khusus Head sebelum membatalkan paket.':work.has(p.id)?'Paket sudah memiliki BA RP/pengajuan pembayaran dan tidak dapat di-Cancel.':parents.has(p.id)?'Paket sudah memiliki PP lanjutan dan tidak dapat di-Cancel.':'';

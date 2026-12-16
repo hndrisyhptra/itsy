@@ -20,7 +20,9 @@ final class ProjectDraftSyncVersion
             $orders[$v['dealId']][] = $v;
         }
         foreach ($state['terms'] as $t) {
-            $terms[$t['spkId']] = true;
+            if (($t['status'] ?? '') !== 'Cancel') {
+                $terms[$t['spkId']] = true;
+            }
         }
         foreach ($state['projects'] as $p) {
             if (! empty($p['parentId'])) {

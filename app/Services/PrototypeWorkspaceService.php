@@ -123,7 +123,8 @@ class PrototypeWorkspaceService
             $before = $access->bind(app(RelationalWorkflowStore::class)->read($row));
             $this->timing->mark('load');
             $access->authorize($before, $input['command'], $input['args']);
-            $isCancel = $input['command'] === 'cancelProject';
+            $isPaymentCancel = $input['command'] === 'cancelPayment';
+            $isCancel = $isPaymentCancel || $input['command'] === 'cancelProject';
             $isReset = in_array($input['command'], ['resetProjectApproval', 'resetPaymentApproval'], true);
             $cancelHash = $isCancel ? hash('sha256', json_encode(Arr::sortRecursive(array_slice($input['args'], 0, 3)), JSON_THROW_ON_ERROR)) : null;
             $resetHash = $isReset ? hash('sha256', json_encode(Arr::sortRecursive(['command' => $input['command'], 'args' => array_slice($input['args'], 0, 3)]), JSON_THROW_ON_ERROR)) : null;
@@ -157,7 +158,7 @@ class PrototypeWorkspaceService
                     }
                 }
                 if ($isCancel) {
-                    $document = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
+                    $document = collect($before[$isPaymentCancel ? 'terms' : 'projects'])->firstWhere('id', $input['args'][0] ?? '');
                     $marker = $document['cancellation'] ?? [];
                     abort_unless(($marker['requestId'] ?? '') === $input['request_id'] && hash_equals($marker['payloadHash'] ?? '', $cancelHash) && ($marker['actorUserId'] ?? '') === $before['actorUserId'] && ($marker['role'] ?? '') === $before['role'], 409, 'UUID Cancel sudah digunakan untuk isi atau akun lain.');
                 }
@@ -186,7 +187,17 @@ class PrototypeWorkspaceService
             if (($hasSyncBase && ! $samePackage) || ($row->revision !== $input['revision'] && ! $samePackage && ! $this->canCreateDraftAtCurrentRevision($before, $input, $row->revision))) {
                 throw new HttpResponseException(response()->json($this->payload($row) + ['message' => $atomicSubmit ? 'Versi paket PP/BA KH/SPK berubah. Pilih Muat ulang isian SPK, periksa paket terbaru lalu ajukan kembali. Isian belum ditimpa.' : ($sync ? 'Versi paket PP/BA KH/SPK berubah atau bukti versi belum tersedia. Pilih Muat ulang isian PP, periksa paket terbaru, lalu Sync kembali. Isian belum ditimpa.' : 'Data berubah di tab lain. Muat ulang data terbaru; perubahan tidak ditimpa.')], 409));
             }
-            if ($isCancel) {
+            if ($isPaymentCancel) {
+                $term = collect($before['terms'])->firstWhere('id', $input['args'][0]);
+                $plan = PaymentCancellation::plan($before, $term);
+                PaymentCancellation::assertExpected($plan, $input['args'][1], $input['args'][2]);
+                abort_unless(DB::table('migrations')->where('migration', '2026_12_16_000001_allow_cancelled_payments')->exists(), 503, 'Cancel Pembayaran memerlukan migration terbaru.');
+                abort_if(DB::table('upload_tasks')->where('workspace_id', $row->id)->whereIn('document_id', $plan['documents'])->whereIn('status', ['queued', 'processing'])->exists(), 422, 'Tunggu upload terkait selesai sebelum Cancel Pembayaran.');
+                $termSql = app(RelationalWorkflowStore::class)->id($row->id, 'terms', $term['id']);
+                abort_if(DB::table('apm_settlements')->where('term_id', $termSql)->exists()
+                    || DB::table('finance_private_files')->where('workspace_id', $row->id)->where('term_id', $termSql)->where('kind', 'transfer-proof')->exists(), 422, 'Realisasi pembayaran atau bukti transfer sudah tersimpan.');
+                $input['args'] = [...array_slice($input['args'], 0, 3), ['requestId' => $input['request_id'], 'payloadHash' => $cancelHash]];
+            } elseif ($isCancel) {
                 $document = collect($before['projects'])->firstWhere('id', $input['args'][0] ?? '');
                 abort_unless($document, 404);
                 $plan = ProjectCancellation::plan($before, $document);
