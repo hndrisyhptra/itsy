@@ -13,6 +13,10 @@ class BudgetPidWorkbook
 {
     public const MAX_PIDS = 10000;
 
+    private const MAX_DATA_ROWS = 60000;
+
+    private const MAX_SHEET_ROW = 1048576;
+
     public const CATEGORIES = ['Material', 'Non Material', 'Tenaga Kerja', 'Depresiasi', 'Operasional'];
 
     private function invalid(string $message): never
@@ -113,19 +117,25 @@ class BudgetPidWorkbook
             $reader->setParserProperty(XMLReader::SUBST_ENTITIES, false);
             $table = [];
             $header = null;
-            $seenRows = [];
+            $seenRows = str_repeat("\0", self::MAX_SHEET_ROW + 1);
             $dataRows = 0;
             try {
                 while ($reader->read()) {
                     if ($reader->nodeType !== XMLReader::ELEMENT || $reader->localName !== 'row' || $reader->depth !== 2) {
                         continue;
                     }
-                    $number = $reader->getAttribute('r');
-                    if (! ctype_digit($number ?? '') || (int) $number < 1 || (int) $number > 60001 || isset($seenRows[$number])) {
-                        $this->invalid('Baris workbook duplikat/tidak valid atau melebihi 60.000 baris data.');
+                    $reference = $reader->getAttribute('r') ?? '';
+                    $number = (int) $reference;
+                    if ((string) $number !== $reference || $number < 1 || $number > self::MAX_SHEET_ROW) {
+                        $this->invalid('Nomor baris pada struktur sheet tidak valid. Simpan ulang file sebagai .xlsx dari Excel.');
                     }
-                    $seenRows[$number] = true;
-                    $number = (int) $number;
+                    if ($seenRows[$number] === "\1") {
+                        $this->invalid("Baris Excel {$number} tercatat dua kali dalam struktur sheet. Simpan ulang file sebagai .xlsx dari Excel.");
+                    }
+                    $seenRows[$number] = "\1";
+                    if ($reader->isEmptyElement) {
+                        continue;
+                    }
                     $row = $this->xml($reader->readOuterXml());
                     $cells = [];
                     foreach ($row->query('/*/*[local-name()="c"]') as $cell) {
@@ -165,8 +175,11 @@ class BudgetPidWorkbook
 
                         continue;
                     }
-                    if (! $header || ++$dataRows > 60000) {
-                        $this->invalid('Header harus di baris 1; maksimal 60.000 baris data / 10.000 PID.');
+                    if (! $header) {
+                        $this->invalid('Header harus berada di baris 1 sesuai contoh master PID.');
+                    }
+                    if (++$dataRows > self::MAX_DATA_ROWS) {
+                        $this->invalid("Baris Excel {$number} membuat jumlah data melebihi 60.000 baris. Bagi file per PID lengkap.");
                     }
                     $level = str_pad($cells['B'] ?? '', 2, '0', STR_PAD_LEFT);
                     $title = strtoupper($cells['D'] ?? '');

@@ -67,7 +67,15 @@ export function BudgetImportModal({initialUnit,units,onClose,onComplete}:{initia
   function reset(){setPreview(null);setRequestId('');setError('');setProgress(null);setPage(1);}
   async function send(commit:boolean){if(!file||busy||commit&&!preview)return;setBusy(true);setError('');setProgress(startingUpload());
     try{const result=await importBudget(file,unit,commit?preview:null,requestId,setProgress);setUncertain(false);if(commit){toast(`Impor budgeting selesai: ${result.summary.created} baru, ${result.summary.updated} diperbarui.`);onComplete(unit);}else{setPreview(result as BudgetPreview);setRequestId(crypto.randomUUID());setPage(1);}}
-    catch(e){setProgress(p=>({phase:'error',percent:p?.percent??null}));setError(e instanceof Error?e.message:'Permintaan belum dikonfirmasi.');if(commit){if(e instanceof BudgetRequestError&&e.status===409){reset();setError('Data berubah. Periksa file kembali; belum ada impor baru yang disimpan.');}else if(!(e instanceof BudgetRequestError)||e.uncertain)setUncertain(true);}}
+    catch(e){
+      const rejected=e instanceof BudgetRequestError&&e.status>=400&&e.status<500&&!e.uncertain;
+      setProgress(p=>({phase:rejected?'failed':'error',percent:p?.percent??null}));
+      setError(e instanceof Error?e.message:'Permintaan belum dikonfirmasi.');
+      if(commit){
+        if(rejected&&e.status===409){reset();setError('Data berubah. Periksa file kembali; belum ada impor baru yang disimpan.');}
+        else if(!rejected)setUncertain(true);
+      }
+    }
     finally{setBusy(false);}}
   return <Modal wide title="Import Master Budgeting PID" onClose={()=>{if(!busy&&!uncertain)onClose();}}><div className="stack budget-pid-import"><Notice>Satu file untuk satu unit kerja. Gunakan struktur contoh: Level, Description, Title, Release, Tot.cst.cm, Act.costs. Maksimal 20 MB, 60.000 baris / 10.000 PID; lima rincian tiap PID harus lengkap. Kode Rxxx yang cocok dengan kode Branch aktif dipetakan otomatis; kode tidak dikenal atau ambigu dipetakan manual. Pemetaan tersimpan tetap dipertahankan. PID yang tidak ada dalam file tetap disimpan.</Notice>
     <Field label="Unit Kerja untuk seluruh file"><select aria-label="Unit Kerja impor PID" value={unit} disabled={busy||uncertain} onChange={e=>{setUnit(e.target.value as BudgetUnit);reset();}}>{units.map(u=><option key={u}>{u}</option>)}</select></Field>

@@ -74,6 +74,27 @@ class BudgetPidMasterTest extends TestCase
         return $this->post('/api/budgeting-pid/import', $fields, ['Accept' => 'application/json']);
     }
 
+    public function test_sparse_workbook_ignores_blank_formatted_rows_and_reports_duplicate_excel_rows(): void
+    {
+        $bytes = $this->workbook(alter: function ($xml) {
+            $xml = str_replace('r="7"', 'r="60002"', $xml);
+            $xml = preg_replace('/r="([A-T])7"/', 'r="${1}60002"', $xml);
+            return str_replace('</sheetData>', '<row r="90000" s="1"><c r="A90000" s="1"/></row><row r="1048576" s="1"/></sheetData>', $xml);
+        });
+        $preview = $this->send($bytes)->assertOk()->assertJsonPath('summary.created', 1)->json();
+        $this->assertDatabaseCount('budget_pids', 0);
+        $this->send($bytes, 'Konstruksi', $preview)->assertOk();
+        $this->assertDatabaseHas('budget_pid_items', ['category' => 'Operasional', 'source_row' => 60002]);
+
+        $duplicate = $this->workbook(alter: fn ($xml) => str_replace('</sheetData>', '<row r="7"/></sheetData>', $xml));
+        $this->send($duplicate)->assertUnprocessable()
+            ->assertJsonPath('errors.file.0', 'Baris Excel 7 tercatat dua kali dalam struktur sheet. Simpan ulang file sebagai .xlsx dari Excel.');
+        $invalid = $this->workbook(alter: fn ($xml) => str_replace('</sheetData>', '<row r="1048577"/></sheetData>', $xml));
+        $this->send($invalid)->assertUnprocessable()
+            ->assertJsonPath('errors.file.0', 'Nomor baris pada struktur sheet tidak valid. Simpan ulang file sebagai .xlsx dari Excel.');
+        $this->assertDatabaseCount('budget_pid_imports', 1);
+    }
+
     public function test_preview_is_read_only_commit_preserves_ids_history_and_no_op_import_is_visible(): void
     {
         $bytes = $this->workbook();
