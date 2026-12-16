@@ -1,8 +1,8 @@
 # Arsitektur aplikasi it's Area 3
 
-## 14 December 2026 — EVP JOKO WIYONO and Calibri 11
+## Desember 2026 — EVP JOKO WIYONO dan font Calibri
 
-Shared current EVP identity JOKO WIYONO/730335 renders on PP and kasbon, including historical presentation; newly issued kasbon canonicalizes only after original-input replay checks. Old encrypted payloads, approval decisions, monetary policies and document source snapshots remain unchanged. Word generated XML and scoped preview/print typography use Calibri11; PP remains portrait with four-column per-designator BOQ blocks, full source quantities/prices/subtotals/comparison. SPK and reconciliation appendix widths adjusted for11pt. Physical signatures remain empty; automatic marks keep existing prerequisites. No new queries/API/schema/migration/worker/dependency/poller. Font unavailable locally: browser fallback/LibreOffice Carlito; Calibri is specified, not embedded. [Behavior, deployment and limits](DOCUMENT_TYPOGRAPHY.md), [actual QA audit](qa/evp-calibri-documents-20261214.json).
+Preview, cetak/PDF, Word individual dan Unduh Semua memakai Calibri dengan ukuran, spasi, lebar kolom, dan orientasi template sebelum perubahan font. PP portrait kembali memakai dua tabel BOQ Owner/Mandor. Identitas EVP tetap JOKO WIYONO/730335, dengan NIK pada slot nama di kasbon. Proyeksi dokumen, otorisasi, dan penyimpanan tetap memakai jalur existing. [Perilaku dan verifikasi](DOCUMENT_TYPOGRAPHY.md).
 
 ## 14 December 2026 — Paket dokumen sebelum approval Finance
 

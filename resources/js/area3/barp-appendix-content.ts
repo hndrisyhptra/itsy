@@ -8,13 +8,13 @@ import { paymentSigner } from './barp-signers';
 const number=rupiahNumber;
 const volume=new Intl.NumberFormat('id-ID',{maximumFractionDigits:3});
 export const BARP_APPENDIX_TITLE='LAMPIRAN BERITA ACARA REKONSILIASI PEKERJAAN';
-export const BARP_APPENDIX_WIDTHS=[3,10,19,5,7,7,12,10,9,9,11];
+export const BARP_APPENDIX_WIDTHS=[3,10,23,6,7,7,12,6,8,8,10];
 export const BARP_APPENDIX_LEFT=['NO','DESIGNATOR','URAIAN','SATUAN'];
 export const BARP_APPENDIX_RIGHT=['TOTAL VOL','MATERIAL','JASA','JUMLAH'];
 export function barpAppendixData(state:State,project:Project,deal:Deal,spk:Spk,term:Term){
   const singleFinal=isSingleFinalBarp(term);
   const numbers=singleFinal?[1]:Array.from({length:Math.max(1,Math.min(3,term.number))},(_,i)=>i+1);
-  const weights=[...BARP_APPENDIX_WIDTHS.slice(0,6),...numbers.map(()=>12),BARP_APPENDIX_WIDTHS[7],...BARP_APPENDIX_WIDTHS.slice(8)];
+  const weights=[...BARP_APPENDIX_WIDTHS.slice(0,6),...numbers.map(()=>12),numbers.length>1?8:BARP_APPENDIX_WIDTHS[7],...BARP_APPENDIX_WIDTHS.slice(8)];
   const weightTotal=weights.reduce((a,b)=>a+b,0),widths=weights.map(w=>100*w/weightTotal);
   widths[widths.length-1]=100-widths.slice(0,-1).reduce((a,b)=>a+b,0);
   const note=singleFinal?'Harga dan nilai dalam Rupiah (Rp). Total Vol dan nilai mengikuti aktual pembayaran Final satu kali.':'Harga dan nilai dalam Rupiah (Rp). Total Vol, Material, Jasa dan Jumlah adalah kumulatif termin sebelumnya yang disetujui ditambah termin ini, bukan tagihan ulang. Tagihan termin ini ditampilkan terpisah di rekap. Pembulatan mengikuti masing-masing termin.';

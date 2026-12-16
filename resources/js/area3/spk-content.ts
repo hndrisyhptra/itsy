@@ -6,7 +6,6 @@ import { spkIssueDate } from './spk-issuance';
 
 const filled=(value?:string)=>value?.trim()||'…';
 const number=rupiahNumber;
-export const SPK_TABLE_COLUMNS=[6,40,18,18,18] as const;
 export const SPK_TEXT={
   title:'SURAT PERINTAH KERJA (SPK)',
   coordination:'Untuk menghindari hal-hal yang tidak sesuai dengan kelancara tugas, Saudara dapat berkordinasi dengan Waspang PT. Telkom Akses saudara ',

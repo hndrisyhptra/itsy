@@ -10,20 +10,16 @@ Mark PP tetap administratif otomatis seperti sebelumnya. Mark EVP kasbon tetap m
 
 ## Font dan tata letak
 
-Semua teks di dalam `.document` menggunakan **Calibri 11pt**, termasuk judul, tabel, catatan dan penandatangan. Layer CSS khusus mengalahkan aturan print tabel lama yang lebih kecil tanpa mengubah font navigasi/form aplikasi. Export Word menerapkan default dan run formatting11pt pada XML Word yang dihasilkan; font theme override dihapus. Media/logo dan berkas Excel tidak diubah.
+Preview, cetak/PDF, dan Word memakai **Calibri** dengan ukuran huruf dari template sebelum perubahan tipografi. Ukuran judul dan tabel, spasi, margin, serta orientasi mengikuti template masing-masing. CSS menerapkan keluarga font hanya di dokumen. Word mengganti keluarga font dan referensi font tema pada bagian OOXML Word.
 
-**Semua halaman PP tetap A4 portrait**, sesuai konfirmasi pengguna. BOQ Owner dan Mandor pada preview/Word disusun sebagai blok empat kolom untuk setiap designator: identitas designator/uraian/satuan, kemudian Komponen/Volume/Harga Satuan/Jumlah. Material dan Jasa terpisah, harga/volume/total/perbandingan tetap dari sumber yang sama. Tabel input editor tetap. Pemisah Word mencegah blok berdekatan tergabung dan mengulang header item lain. Jumlah halaman dapat bertambah. Lebar angka pada tabel SPK dan lampiran rekonsiliasi diperbaiki; orientasi lampiran landscape existing tetap.
-
-Font tidak disematkan/didistribusikan. Jika Calibri tidak tersedia, browser/Word memakai fallback. Mesin pengujian tidak memiliki Calibri; LibreOffice memakai **Carlito** dan glyph checkbox fallback. Metadata Word dan ukuran11pt terverifikasi, tetapi kesamaan glyph Calibri asli di semua perangkat tidak diklaim.
+PP kembali memakai tabel BOQ Owner **9 kolom** dan Mandor **10 kolom** pada preview, cetak, dan Word. PP tetap A4 portrait. Lebar kolom surat SPK dan lampiran rekonsiliasi mengikuti template sebelum perubahan font. NIK EVP pada kasbon memakai slot nama yang sama dengan nama EVP agar jumlah baris tanda tangan kembali mengikuti template. Font Calibri dirujuk dalam berkas dan perangkat menggunakan fallback jika font tersebut tidak tersedia.
 
 ## Optimasi dan keselamatan data
 
-`document-typography.ts` melakukan satu pass formatting pada tag self-closing yang memang dihasilkan generator internal. Bukan parser unggahan Word. `ooxml-zip.ts` menerapkannya hanya untuk paket Word dan string XML, tanpa memodifikasi binary/media atau XML Excel. Helper idempotent; isi teks, nomor, grid, relasi, orientasi dan ruang tanda tangan dipertahankan.
-
-Tidak ada query, endpoint, polling, dependency atau migration baru. Baris BOQ memakai graph/perhitungan existing. Query private kasbon existing tetap3service/6HTTP. Benchmark internal format10.000run/2,22MB×5: empat pass4826,786ms menjadi satu pass30,028ms dengan output sama; bukan ukuran performa server. Source BOQ, nilai uang/PPh/transfer, volume, PID, scope/role, keputusan dan riwayat tidak diubah.
+`document-typography.ts` mengganti tag font pada XML Word yang dihasilkan dan menetapkan Calibri sebagai font default ketika paket Word gabungan tidak memiliki default. Ukuran font, tinggi baris, lebar kolom, penomoran halaman, media dan relasi dipertahankan. Berkas Excel tidak ikut diformat. Tidak ada query, endpoint, dependency, atau migration baru.
 
 ## Verifikasi dan penerapan
 
-FullPHP614tests/29.139assertions, fokus tambahan2tests/82assertions, frontend553, TypeScript/Vite dan verifikasi54manifest/45preload×3 lulus. Fixture kedua unit mencakup22Word individual/gabungan; semua halaman kedua paket hasil render (15halaman/unit, PP5halaman portrait) diperiksa visual. Browser actualReact memakai API mock,3lebar×2tema, tanpa write/JSerror. Batas dan hasil rinci ada di [audit](qa/evp-calibri-documents-20261214.json).
+Verifikasi dibandingkan dengan template sebelum commit Calibri (`8071637`). Empat preview paket dan 44 berkas Word individual/gabungan dari contoh Konstruksi dan Operation cocok pada perbandingan HTML dan bagian Word setelah menormalkan perubahan keluarga font, identitas EVP, dan jalur logo pengujian. Pemeriksaan ini memakai data sintetis. Pemeriksaan visual di Word desktop dan PDF produksi belum dilakukan. [Audit pengujian rilis 14 Desember](qa/evp-calibri-documents-20261214.json).
 
 Penerapan oleh operator: pull source, jalankan `npm run build` dan `npm run check:assets`, bersihkan cache aplikasi bila diperlukan (`php artisan optimize:clear`), lalu muat ulang halaman. Tidak ada migration atau restart worker khusus untuk perubahan ini. Agent tidak mengubah database aktif, `.env`, worker/server, Dompis, commit/push maupun deployment. Pengujian bukan bukti hasil aaPanel, MySQL fisik, Word desktop atau beban server produksi.

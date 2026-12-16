@@ -19,6 +19,7 @@ function integerWords(n:number):string {
 export function kasbonTerbilang(amount:number){const cents=Math.round(amount*100),whole=Math.floor(cents/100),sen=cents%100;return ((whole?integerWords(whole):'nol')+' rupiah'+(sen?' '+integerWords(sen)+' sen':'')).replace(/\s+/g,' ').trim();}
 
 export interface KasbonSignature {action:string;name:string;nik?:string;job:string;role?:Role;approved?:Approval;automatic?:'issuer'|'evp';span?:number}
+export function kasbonSignerLabel({name,nik}:KasbonSignature){return nik?`${name} · NIK: ${nik}`:name;}
 export function kasbonSignatureColumns(d:KasbonData){return d.templateVersion===3?6:4;}
 export function kasbonDate(d:KasbonData){return `${d.place}, ${bakhDocumentDate(d.date)?.full??'…'}`;}
 export function kasbonTermSuffix(d:Pick<KasbonData,'termNumber'|'termType'>){return d.termNumber===1&&d.termType==='Final'?'':` · Termin ${d.termNumber}`;}

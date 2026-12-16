@@ -34,7 +34,7 @@ export function captureProjectPlan(root:HTMLElement):PpWordBlock[] {
         if(c.querySelector('.pp-signature-print'))value.paragraphs=[{kind:'paragraph',runs:[],blank:true}];
         return value;
       })}));
-      if(rows.length)result.push({kind:'table',rows,columns:Math.max(...rows.map(r=>r.cells.reduce((n,c)=>n+c.span,0))),labels:Array.from((e as HTMLTableElement).rows[0]?.cells??[]).map(c=>c.textContent??''),keepTogether:!!e.closest('.pp-signatures-table,.budget-boq-item'),compactBoq:!!e.closest('.budget-boq-table,.budget-boq-document')});
+      if(rows.length)result.push({kind:'table',rows,columns:Math.max(...rows.map(r=>r.cells.reduce((n,c)=>n+c.span,0))),labels:Array.from((e as HTMLTableElement).rows[0]?.cells??[]).map(c=>c.textContent??''),keepTogether:!!e.closest('.pp-signatures-table'),compactBoq:!!e.closest('.budget-boq-table')});
       return;
     }
     if(e.tagName==='DL') {
@@ -74,7 +74,7 @@ function wordParagraph(p:PpWordParagraph,cellSize?:number,align?:'left'|'center'
 
 /** Native OOXML from captured presentation blocks; every table and paragraph remains editable. */
 export function createProjectPlanDocx(blocks:PpWordBlock[]) {
-  const body=blocks.map(b=>b.kind==='break'?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':b.kind==='paragraph'?wordParagraph(b):table(b.rows.map((row,i)=>tableRow(row.cells.map(c=>({span:c.span,paragraphs:c.paragraphs.map(p=>wordParagraph({...p,runs:p.runs.map(r=>({...r,bold:r.bold||row.header}))},b.compactBoq?12:b.columns>=9?13:16,c.align,!!b.keepTogether&&i<b.rows.length-1)).join('')})),widths(b),row.header)),widths(b),true,b.compactBoq?{vertical:25,horizontal:40}:undefined)+(b.compactBoq?paragraph('',{after:40}):'')).join('');
+  const body=blocks.map(b=>b.kind==='break'?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':b.kind==='paragraph'?wordParagraph(b):table(b.rows.map((row,i)=>tableRow(row.cells.map(c=>({span:c.span,paragraphs:c.paragraphs.map(p=>wordParagraph({...p,runs:p.runs.map(r=>({...r,bold:r.bold||row.header}))},b.compactBoq?12:b.columns>=9?13:16,c.align,!!b.keepTogether&&i<b.rows.length-1)).join('')})),widths(b),row.header)),widths(b),true,b.compactBoq?{vertical:25,horizontal:40}:undefined)).join('');
   if(!body)throw new Error('Isi PP kosong. Buka kembali preview sebelum mengunduh.');
   return ooxmlZip({
     '[Content_Types].xml':xmlHeader+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',

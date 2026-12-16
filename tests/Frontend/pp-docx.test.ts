@@ -45,7 +45,7 @@ test('PP Word escapes arbitrary text and preserves Unicode, line breaks, numeric
     const boq:PpWordBlock={kind:'table',columns,compactBoq:true,labels:['Designator','Uraian Pekerjaan'],rows:[{header:true,cells:Array.from({length:columns},(_,i)=>({span:1,paragraphs:[{kind:'paragraph',runs:[{text:i===0?'DESIGNATOR-UTUH-123':i===1?'Uraian & pekerjaan lengkap':i===2?'0':'Rp 140.960'}]}]}))}]};
     const compact=docxParts(createProjectPlanDocx([boq]))['word/document.xml'];
     assert.match(compact,/DESIGNATOR-UTUH-123/);assert.match(compact,/Uraian &amp; pekerjaan lengkap/);
-    assert.match(compact,/<w:sz w:val="22"/);assert.match(compact,/<w:top w:w="25"/);assert.match(compact,/<w:left w:w="40"/);assert.match(compact,/<w:tblHeader\/>/);
+    assert.match(compact,/<w:sz w:val="12"/);assert.match(compact,/<w:top w:w="25"/);assert.match(compact,/<w:left w:w="40"/);assert.match(compact,/<w:tblHeader\/>/);
     const grid=[...compact.matchAll(/<w:gridCol w:w="(\d+)"/g)].map(m=>Number(m[1]));
     assert.equal(grid.length,columns);assert.equal(grid.reduce((a,b)=>a+b,0),10544);assert.ok(grid[1]>grid[0]);
   }
@@ -78,5 +78,10 @@ test('print CSS preserves nested document ancestor paths, releases modal clippin
     if(rule.selector.includes('.app :has(.modal-backdrop .document)'))rule.walkDecls('display',d=>{if(d.value==='block'&&d.important)pathVisible=true;});
     if(rule.selector==='html,body')rule.walkDecls('overflow',d=>{bodyOverflow=d.value==='visible'&&d.important;});
   });});
-  assert.ok(safeHide&&pathVisible&&bodyOverflow&&ppPage);
+  const typography:string[]=[];
+  css.walkAtRules('layer',rule=>{if(rule.params==='document-typography')rule.walkDecls(d=>{typography.push(d.prop);assert.match(d.value,/^Calibri,/);});});
+  assert.deepEqual(typography,['font-family']);
+  let compactBoqSize=false;
+  css.walkDecls('font-size',d=>{if(d.parent?.type==='rule'&&d.parent.selector.includes('[data-project-plan-export="true"] .budget-boq-table'))compactBoqSize=d.value==='6pt'&&d.important;});
+  assert.ok(safeHide&&pathVisible&&bodyOverflow&&ppPage&&compactBoqSize);
 });

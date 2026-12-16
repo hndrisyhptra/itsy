@@ -1,7 +1,7 @@
 import { isSinglePayment } from './payment-labels';
 import type { Term } from './domain';
 import { money } from './currency';
-import { kasbonRowText, kasbonTerbilang, kasbonSignatures, kasbonSignatureColumns, kasbonDate, kasbonTermSuffix, type KasbonData } from './kasbon-content';
+import { kasbonRowText, kasbonTerbilang, kasbonSignatures, kasbonSignerLabel, kasbonSignatureColumns, kasbonDate, kasbonTermSuffix, type KasbonData } from './kasbon-content';
 import { xmlHeader, wns, relns, officeRel, paragraph, table, tableRow } from './word-ooxml';
 import { ooxmlZip } from './ooxml-zip';
 
@@ -24,7 +24,7 @@ export function createKasbonDocx(d:KasbonData,logo:Uint8Array,term?:Term,kasbonI
   body+=table([['Nama Penerima',d.payee.accountName],['No Rekening',d.payee.accountNumber],['Nama Bank',d.payee.bank]].map(([label,value])=>tableRow([{text:label,align:'left'},{text:value,align:'left'}],meta,false,18)),meta,false);
   const groups=kasbonSignatures(d,term,kasbonId),signatureWidths=Array(kasbonSignatureColumns(d)).fill(10200/kasbonSignatureColumns(d));
   for(let i=0;i<groups.length;i++){
-    const cells=groups[i].map(r=>({span:r.span??1,paragraphs:paragraph(r.action,{align:'center',size:16,keep:true,before:100,after:0})+paragraph('',{blankHeight:800,keep:true,after:0})+paragraph([{text:r.name,bold:true}],{align:'center',size:16,keep:true,after:0})+(r.nik?paragraph('NIK: '+r.nik,{align:'center',keep:true,after:0}):'')+paragraph(r.job,{align:'center',size:16,after:80})}));
+    const cells=groups[i].map(r=>({span:r.span??1,paragraphs:paragraph(r.action,{align:'center',size:16,keep:true,before:100,after:0})+paragraph('',{blankHeight:800,keep:true,after:0})+paragraph([{text:kasbonSignerLabel(r),bold:true}],{align:'center',size:16,keep:true,after:0})+paragraph(r.job,{align:'center',size:16,after:80})}));
     body+=table([tableRow(cells,signatureWidths,false,16)],signatureWidths,false);
   }
   const contentTypes=xmlHeader+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>';
