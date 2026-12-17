@@ -166,15 +166,15 @@ export async function uploadBoq(file:File,documentId:string,onProgress?:(message
   await waitUpload(task,onProgress,signal,onUploadProgress);
   return (await uploadTask(task.id,true,signal)).result;
 }
-export async function refreshState():Promise<void> {
-  if(!boot)return;
+export async function refreshState():Promise<State> {
+  if(!boot)return state;
   for(let attempt=0;attempt<3;attempt++){
     if(persistencePending)await waitForPersistence().catch(()=>{});
-    const response=await fetch(workspaceUrl('state'),{credentials:'same-origin',headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+    const response=await fetch(workspaceUrl('state'),{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw new Error('Data terbaru belum dapat dimuat. Gunakan Muat ulang data.');
     const data=await response.json();
     if(persistencePending||data.revision<revision)continue;
-    confirmed=data.state;state=structuredClone(confirmed);revision=data.revision;csrf=data.csrf??csrf;emit();return;
+    confirmed=data.state;state=structuredClone(confirmed);revision=data.revision;csrf=data.csrf??csrf;emit();return state;
   }
   throw new Error('Data sedang berubah. Muat ulang untuk melihat hasil upload terbaru.');
 }

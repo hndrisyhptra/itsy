@@ -1,12 +1,12 @@
 import {useMemo,useRef,useState} from 'react';
-import {ArrowRight,Download,Eye,Printer,Save,Trash2} from 'lucide-react';
+import {ArrowRight,Download,Eye,Printer,RefreshCw,Save,Trash2} from 'lucide-react';
 import type {Deal,Project,Spk,State,Term} from './domain';
 import {operational} from './domain';
-import {barmFields,barmResultFields,barmResultKeys,barmResultRow,barmSource,bappmSource,barmValues,blankReturn,canUseBarm,emptyBarm,materialSigners,type BarmAdjustment,type BarmDraft,type BarmField,type BarmReturn,type MaterialDocumentKind,type MaterialSigner,type MaterialSignerSlot} from './barm-content';
+import {barmFields,barmResultFields,barmResultKeys,barmResultRow,barmSource,bappmSource,barmValues,blankReturn,canUseBarm,emptyBarm,materialSigners,syncBarmVolumes,type BarmAdjustment,type BarmDraft,type BarmField,type BarmReturn,type MaterialDocumentKind,type MaterialSigner,type MaterialSignerSlot} from './barm-content';
 import {BappmDocument} from './bappm-document';
 import {BarmDocument,BarmMaterialRows,BarmStageHeader} from './barm-document';
 import {recordCommand} from './commands';
-import {mutate,persistencePending,waitForPersistence} from './store';
+import {mutate,persistencePending,refreshState,waitForPersistence} from './store';
 import {Badge,Button,Card,download,Empty,Field,Link,Modal,navigate,Notice,PageTitle,Table,toast} from './ui';
 
 const PAGE_SIZE=20;
@@ -72,6 +72,8 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
     ?{...emptyBarm(),noReturns:t.barm.noReturns,returns:t.barm.noReturns?[]:t.barm.returns}:emptyBarm()));
   const savedDraft=useRef(draft);
   const [show,setShow]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [emptyVolume,setEmptyVolume]=useState<string>();
+  const [draftChangedOnServer,setDraftChangedOnServer]=useState(false);
   const [materialPage,setMaterialPage]=useState(1),[returnPage,setReturnPage]=useState(1),[selected,setSelected]=useState('');
   const source=useMemo(()=>{
     const current=barmSource(s,p,d,v,t);
@@ -90,7 +92,7 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
     const qty=row[key as keyof typeof returnInputs];
     return qty!==null&&!validQuantity(qty);
   }));
-  const invalidDraft=staleResults||staleReturns||invalidResults||invalidReturns;
+  const invalidDraft=draftChangedOnServer||staleResults||staleReturns||invalidResults||invalidReturns;
   const savingWord=useRef(false),[wordBusy,setWordBusy]=useState(false);
   const materialCurrent=Math.min(materialPage,Math.max(1,Math.ceil(source.materials.length/PAGE_SIZE)));
   const returnCurrent=Math.min(returnPage,Math.max(1,Math.ceil(draft.returns.length/PAGE_SIZE)));
@@ -126,6 +128,23 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
   }
   function setSigner(slot:MaterialSignerSlot,field:keyof MaterialSigner,value:string) {
     setDraft(old=>({...old,signatures:{...old.signatures,[slot]:{...old.signatures?.[slot],[field]:value}}}));
+  }
+  async function syncFromBarp(){
+    if(!editable||busy||persistencePending||draftChangedOnServer)return;
+    setBusy(true);setError('');
+    try{
+      const latest=(await refreshState()).terms.find(term=>term.id===t.id);
+      if(!latest||latest.status==='Cancel')throw new Error('BA RP sudah tidak tersedia untuk sinkronisasi.');
+      if(JSON.stringify(latest.barm)!==JSON.stringify(t.barm)){
+        setDraftChangedOnServer(true);
+        throw new Error('Draf BA RM sudah diperbarui di server. Buka kembali BA RM untuk memakai draf terbaru.');
+      }
+      setDraft(syncBarmVolumes);
+      setEmptyVolume(undefined);
+      setMaterialPage(1);
+      toast('Volume mengikuti BA RP terbaru. Klik Simpan Draf untuk menyimpan perubahan.');
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
   }
   async function saveWord() {
     if(savingWord.current||invalidDraft)return;
@@ -181,17 +200,25 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
     <Card title={`Header ${label}`}>{fields(['project','jobType','mandor'])}</Card>
     {!bappm&&<Card title="1. Obyek Rekonsiliasi">{fields(['work','location','remarks'])}</Card>}
     <Card title={bappm?'Pemakaian Material':'2. Hasil Rekonsiliasi'} subtitle={editable?(bappm?'Nilai awal mengikuti BARM yang tersimpan atau Lampiran BA RP. Kosongkan isian untuk memakai nilai awal.':'Volume awal mengikuti Lampiran BA RP dan keterangan awal adalah Gudang TA. Kosongkan isian untuk memakai nilai awal.'):'Volume rekonsiliasi untuk tahap yang dipilih.'}>
+      {!bappm&&editable&&<div className="actions"><Button disabled={busy||persistencePending||draftChangedOnServer} confirm="Ganti koreksi volume poin 2 dengan nilai dari BA RP terbaru?" onClick={()=>void syncFromBarp()}><RefreshCw size={15}/> Sinkronkan dari BA RP</Button></div>}
+      {!source.materials.length&&<Notice tone="warning">Belum ada designator material pada Lampiran BA RP untuk pembayaran ini.</Notice>}
       {invalidResults&&<Notice tone="error">Volume hasil rekonsiliasi harus nonnegatif dengan maksimal tiga angka desimal.</Notice>}
       {staleResults&&<Notice tone="warning">Ada koreksi untuk designator yang sudah tidak tersedia. {editable&&<Button disabled={busy} confirm="Hapus koreksi untuk designator yang sudah tidak tersedia?" onClick={()=>setDraft(old=>({...old,adjustments:old.adjustments?.filter(row=>materialIndex.has(row.rowId))}))}>Hapus koreksi tersebut</Button>}</Notice>}
       <div className="table-scroll"><table className="barm-form-table"><BarmStageHeader stage={source.stage}/>
         {editable&&source.materials.length?<tbody>{source.materials.slice((materialCurrent-1)*PAGE_SIZE,materialCurrent*PAGE_SIZE).map((row,i)=>{
           const correction=adjustments.get(row.rowId),number=(materialCurrent-1)*PAGE_SIZE+i+1;
           return <tr key={row.rowId}><td>{number}</td><td>{row.code}</td><td>{row.unit}</td>
-            {barmResultKeys.map(key=><td key={key}><input type="number" min={0} max={1e9} step="0.001"
-              className="barm-return-volume" value={correction?.[key]??''} disabled={busy}
-              aria-label={`${barmResultFields[key]} hasil rekonsiliasi baris ${number}`}
-              placeholder={row[key]===null?'–':String(row[key])}
-              onChange={e=>setResult(row.rowId,key,e.target.value===''?undefined:e.target.valueAsNumber)}/></td>)}
+            {barmResultKeys.map(key=>{
+              const cell=`${row.rowId}:${key}`;
+              return <td key={key}><input type="number" min={0} max={1e9} step="0.001"
+                className="barm-return-volume" value={emptyVolume===cell?'':(correction?.[key]??row[key]??'')} disabled={busy}
+                aria-label={`${barmResultFields[key]} hasil rekonsiliasi baris ${number}`} placeholder={row[key]===null?'–':undefined}
+                onBlur={()=>setEmptyVolume(undefined)} onChange={e=>{
+                  const cleared=e.target.value==='';
+                  setEmptyVolume(cleared?cell:undefined);
+                  setResult(row.rowId,key,cleared?undefined:e.target.valueAsNumber);
+                }}/></td>;
+            })}
             <td><input type="text" maxLength={300} value={correction?.remarks??''} disabled={busy}
               aria-label={`Keterangan hasil rekonsiliasi baris ${number}`} placeholder={row.remarks}
               onChange={e=>setResult(row.rowId,'remarks',e.target.value||undefined)}/></td></tr>;

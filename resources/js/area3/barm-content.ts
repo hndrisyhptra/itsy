@@ -5,6 +5,7 @@ import {isSingleFinalBarp} from './barp-labels';
 import {paymentSigner} from './barp-signers';
 import {projectSigningPlace} from './document-place';
 import {isOperation} from './work-unit';
+import {termVolumeData} from './term-volume';
 
 export const barmFields = {
   project: 'Nama Proyek', jobType: 'Jenis Pekerjaan', mandor: 'Nama',
@@ -44,18 +45,13 @@ export const canUseBarm = (p:Project,d:Deal,v:Spk,t:Term) =>
 export function barmSource(s:State,p:Project,d:Deal,v:Spk,t:Term) {
   const barp=t.barp??historicalBarp(d,v), project=barp.job?.trim()||p.name;
   const root=p.rootId===p.id?p:s.projects.find(x=>x.id===p.rootId);
-  const boq=new Map(root?.boq.map(row=>[row.id,row]));
-  const catalog=new Map(s.khs.map(row=>[row.id,row]));
-  // Match the same contract rows and KHS identity as Lampiran BA RP. Read the selected stage only.
-  const materials=d.rows.flatMap(row=>{
-    const source=boq.get(row.rowId);
-    if(!row.m && !(row.s&&source?.m!=null))return [];
-    const item=catalog.get(source?.khsId??''), actual=t.actuals[row.rowId];
-    const mandor=row.m?(actual?.m??0):0;
-    const volume=mandor>0||!row.s?mandor:actual?.s??0;
-    return [{rowId:row.rowId,code:item?.code??'Referensi tidak tersedia',unit:item?.unit??'',
-      mandor:mandor>0?mandor:null,withdrawn:volume,used:volume,remarks:'Gudang TA'}];
-  });
+  const materialBoq=new Set(root?.boq.filter(row=>row.m!=null).map(row=>row.id));
+  const materialContracts=new Set(d.rows.filter(row=>row.m).map(row=>row.rowId));
+  // Lampiran BA RP uses this same ledger. When both components exist, zero material is a real value.
+  const materials=termVolumeData(s,p,d,v,t).rows
+    .filter(row=>row.component==='m'||(!materialContracts.has(row.rowId)&&materialBoq.has(row.rowId)))
+    .map(row=>({rowId:row.rowId,code:row.code,unit:row.unit,
+      mandor:row.component==='m'&&row.current>0?row.current:null,withdrawn:row.current,used:row.current,remarks:'Gudang TA'}));
   const ppHeadId=p.approverUserIds?.['Head of PMO'], ppHead=p.signatureUsers?.['Head of PMO'];
   const ppDecision=ppHeadId?p.approvals?.find(a=>a.role==='Head of PMO'&&a.userId===ppHeadId&&a.decision==='Setujui'):undefined;
   const ppSnapshot=ppHeadId&&ppHead?.userId===ppHeadId?ppHead:undefined;
@@ -129,6 +125,10 @@ export function barmResultRow(row:BarmSource['materials'][number],correction?:Ba
     ...row,withdrawn:correction?.withdrawn??row.withdrawn,mandor:correction?.mandor??row.mandor,
     used:correction?.used??row.used,remarks:correction?.remarks?.trim()||row.remarks,
   };
+}
+
+export function syncBarmVolumes(draft:BarmDraft):BarmDraft {
+  return {...draft,adjustments:draft.adjustments?.flatMap(({rowId,remarks})=>remarks?.trim()?[{rowId,remarks}]:[])};
 }
 
 export function barmDocumentData(source:BarmSource,draft:BarmDraft) {

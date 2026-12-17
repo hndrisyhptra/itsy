@@ -3,13 +3,14 @@ import {test} from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {paidPackageFixture} from './helpers/paid-package-fixture';
-import {barmDocumentData,barmSource,bappmSource,barmValues,emptyBarm,materialSigners} from '../../resources/js/area3/barm-content';
+import {barmDocumentData,barmSource,bappmSource,barmValues,emptyBarm,materialSigners,syncBarmVolumes} from '../../resources/js/area3/barm-content';
 import {BappmDocument} from '../../resources/js/area3/bappm-document';
 import {bappmDocumentData} from '../../resources/js/area3/bappm-content';
 import {BarmDocument} from '../../resources/js/area3/barm-document';
 import {MaterialReconciliation} from '../../resources/js/area3/barm';
 import {createBarmDocx,barmWordFilename} from '../../resources/js/area3/barm-docx';
 import {docxParts} from './helpers/docx-parts';
+import {barpAppendixData} from '../../resources/js/area3/barp-appendix-content';
 
 test('BARM uses the exact BA RP stage, its header and material component quantities',()=>{
   const {s,p,d,v,t}=paidPackageFixture(2,false);
@@ -34,6 +35,29 @@ test('BARM uses the exact BA RP stage, its header and material component quantit
   assert.equal(barmSource(s,p,d,v,{...t,number:1,type:'Final'}).stage,'Rekon');
   assert.equal(barmSource(s,p,d,v,{...t,type:'Final'}).stage,'Rekon Tahap-2');
   assert.equal(JSON.stringify(s),before);
+});
+
+test('BARM shows saved BA RP volume as an input value and sync restores actuals while keeping remarks and returns',()=>{
+  const {s,p,d,v,t}=paidPackageFixture(2,false),rowId=d.rows[0].rowId;
+  s.role='Admin Konstruksi';
+  d.rows[0].m=d.rows[0].s=true;
+  t.actuals[rowId]={m:0,s:12};
+  const source=barmSource(s,p,d,v,t),material=source.materials.find(row=>row.rowId===rowId)!;
+  const appendix=barpAppendixData(s,p,d,v,t).rows.find(row=>row.id===`${rowId}-m`)!;
+  assert.equal(appendix.cells[7],'0');
+  assert.deepEqual([material.code,material.unit,material.withdrawn,material.used,material.mandor],[appendix.cells[1],appendix.cells[3],0,0,null]);
+  t.actuals[rowId].m=9.25;
+  const before={...emptyBarm(),adjustments:[{rowId,withdrawn:99,mandor:0,used:15,remarks:'Catatan tersimpan'}],
+    returns:[{rowId,withdrawn:10,used:8,remaining:2,rfc:'RFC-1'}]};
+  t.barm=syncBarmVolumes(before);
+  assert.deepEqual(t.barm.adjustments,[{rowId,remarks:'Catatan tersimpan'}]);
+  assert.deepEqual(t.barm.returns,before.returns);
+  assert.equal(before.adjustments[0].withdrawn,99);
+  const html=renderToStaticMarkup(createElement(MaterialReconciliation,{s,id:t.id}));
+  assert.match(html,/Sinkronkan dari BA RP/);
+  for(const label of ['Pengambilan WH TA','Material Mandor','Realisasi Pemakaian']){
+    assert.match(html,new RegExp(`aria-label="${label} hasil rekonsiliasi baris 1"[^>]*value="9.25"`));
+  }
 });
 
 test('BARM preview keeps the three sections, editable text and blank return table with three wet signature spaces',()=>{
