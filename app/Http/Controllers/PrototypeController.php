@@ -86,10 +86,11 @@ class PrototypeController extends Controller
         abort_if(strlen($request->getContent()) > 2 * 1024 * 1024, 413, 'Data transaksi terlalu besar.');
         $input = $request->validate([
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
-            'command' => ['required', 'string', 'in:cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
+            'command' => ['required', 'string', 'in:saveBarm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
             'args' => ['present', 'array', 'max:5'], 'result_id' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
         ]);
         $types = [
+            'saveBarm' => ['string', 'array'],
             'cancelProject' => ['string', 'array', 'string'], 'cancelPayment' => ['string', 'array', 'string'], 'resetProjectApproval' => ['string', 'array', 'string'], 'resetPaymentApproval' => ['string', 'array', 'string'],
             'createSettlementTerm' => ['string'], 'saveProjectBundle' => ['array', 'boolean', 'boolean'], 'submitProjectBundle' => ['string', 'array'], 'adoptFinancePayment' => ['string'], 'submitFinanceTerm' => ['array'], 'decideFinancePayment' => ['string', 'string', 'string', 'string'], 'saveSpkFinance' => ['array', 'string'],
             'routeLegacyFinance' => ['array', 'string'], 'decideLegacySettlementReview' => ['string', 'string', 'string', 'string'], 'setKasbonPrintSigner' => ['string', 'string', 'string'], 'settleFinancePayment' => ['string', 'string'], 'updatePaymentApm' => ['string', 'string'],
@@ -109,6 +110,28 @@ class PrototypeController extends Controller
             $rules['args.'.$i] = ['sometimes', $type];
         }
         $nested = match ($input['command']) {
+            'saveBarm' => [
+                'args' => 'required|array|size:2',
+                'args.0' => 'required|string|max:100',
+                'args.1' => 'required|array:overrides,noReturns,returns,adjustments',
+                'args.1.overrides' => 'present|array:project,jobType,mandor,work,location,remarks',
+                'args.1.overrides.*' => 'nullable|string|max:300',
+                'args.1.adjustments' => 'sometimes|array|list|max:500',
+                'args.1.adjustments.*' => 'required|array:rowId,withdrawn,mandor,used,remarks',
+                'args.1.adjustments.*.rowId' => 'required|string|max:100|distinct:strict',
+                'args.1.adjustments.*.withdrawn' => 'sometimes|required|numeric|decimal:0,3|min:0|max:1000000000',
+                'args.1.adjustments.*.mandor' => 'sometimes|required|numeric|decimal:0,3|min:0|max:1000000000',
+                'args.1.adjustments.*.used' => 'sometimes|required|numeric|decimal:0,3|min:0|max:1000000000',
+                'args.1.adjustments.*.remarks' => 'sometimes|nullable|string|max:300',
+                'args.1.noReturns' => 'required|boolean',
+                'args.1.returns' => 'present|array|list|max:500',
+                'args.1.returns.*' => 'required|array:rowId,withdrawn,used,remaining,rfc',
+                'args.1.returns.*.rowId' => 'required|string|max:100|distinct:strict',
+                'args.1.returns.*.withdrawn' => 'present|nullable|decimal:0,3|min:0|max:1000000000',
+                'args.1.returns.*.used' => 'present|nullable|decimal:0,3|min:0|max:1000000000',
+                'args.1.returns.*.remaining' => 'present|nullable|decimal:0,3|min:0|max:1000000000',
+                'args.1.returns.*.rfc' => 'present|nullable|string|max:100',
+            ],
             'cancelPayment' => ['args' => 'required|array|size:3',
                 'args.0' => 'required|string|max:100',
                 'args.1' => 'required|array:projectId,status,historyCount,kasbonId',

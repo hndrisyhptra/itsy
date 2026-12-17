@@ -27,7 +27,7 @@ export function projectTimeline(s:State,id:string) {
     if(parts[0]==='ba-kh') return dealProjects.get(parts[1]);
     if(parts[0]==='spk') return parts[1]==='ba-kh'?dealProjects.get(parts[2]):spkProjects.get(parts[1]);
     if(parts[0]==='termin') return termProjects.get(parts[1]);
-    if(parts[0]==='ba-rp') return termProjects.get(parts[1]);
+    if(parts[0]==='ba-rp'||parts[0]==='barm') return termProjects.get(parts[1]);
     if(parts[0]==='ba-pp') return bappProjects.get(parts[1]);
     return undefined;
   };

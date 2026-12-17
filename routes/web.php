@@ -90,7 +90,7 @@ Route::middleware(PrivatePrototype::class)->group(function () {
         Route::get('/', fn () => redirect()->route('prototype.dashboard'));
         Route::get('/dashboard', [PrototypeController::class, 'show'])->name('prototype.dashboard');
         Route::get('/{module}/{path?}', [PrototypeController::class, 'show'])
-            ->where('module', 'project-plan|boq|ba-kh|spk|ba-rp|termin|inbox|ba-pp|master-designator|master-khs|master-mandor|budgeting-pid|laporan|pengaturan')
+            ->where('module', 'project-plan|boq|ba-kh|spk|ba-rp|termin|inbox|ba-pp|barm|master-designator|master-khs|master-mandor|budgeting-pid|laporan|pengaturan')
             ->where('path', '[a-zA-Z0-9/-]+');
     });
 });

@@ -1,0 +1,29 @@
+.barm-input{display:flex;align-items:flex-end;gap:8px}.barm-input>.field{flex:1;min-width:0}.barm-input .btn{flex-shrink:0}
+.barm-return-check{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.barm-add-return{display:flex;align-items:flex-end;gap:8px;margin-bottom:12px}.barm-add-return>.field{flex:1;max-width:420px}
+.barm-return-volume{width:110px}.barm-form-table{min-width:670px}
+.document.barm-document{box-sizing:border-box;min-width:0;width:100%;max-width:210mm;padding:17mm 16mm;margin-inline:auto;background:#fff;color:#111;font:10pt/1.25 Calibri,Carlito,sans-serif}
+.barm-document h2{font-size:11.5pt;text-align:center;text-decoration:underline;margin:0 0 9px;break-after:avoid}
+.barm-document p{margin:3px 0;text-align:left}
+.barm-letter-heading{margin:0 0 17px;display:grid;grid-template-columns:max-content 1fr;column-gap:14px;font-weight:700}
+.barm-letter-heading dd{margin:0;min-width:0;overflow-wrap:anywhere}.barm-letter-heading dd::before{content:': ';white-space:pre}
+.barm-letter-sections{margin:2px 0 0;padding-inline-start:20px}.barm-letter-sections li{margin:0 0 12px;padding:0}
+.barm-letter-sections li:last-child{margin-bottom:2px}
+.barm-letter-sections h3{font-size:inherit;font-weight:400;margin:0;break-after:avoid}
+.barm-document table{width:100%;table-layout:fixed;border-collapse:collapse;margin:3px 0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.barm-document .barm-object-table{width:58%;font-weight:700}
+.barm-document th,.barm-document td{border:1px solid #111;padding:2px 4px;color:#111;font-size:inherit;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.15;min-height:17px}
+.barm-document th{background:#ffad26;font-weight:700}.barm-document .barm-stage{text-transform:uppercase}
+.barm-document .barm-data-table td:nth-child(2){text-align:left}.barm-document .barm-data-table td:empty{height:17px}
+.barm-document .barm-letter-closing{margin-left:20px}
+.barm-letter-signatures{display:grid;grid-template-columns:1fr 1fr;gap:22px 12px;text-align:center;margin-top:22px;break-inside:avoid}
+.barm-letter-signatures .barm-sign-date{text-align:center;margin:0 0 3px}.barm-letter-signatures strong{text-decoration:underline}
+.barm-head-signature{grid-column:1/-1}.barm-wet-signature{height:52px}
+@media(max-width:650px){.document.barm-document{padding:20px 10px}.barm-document .barm-object-table{width:100%}.barm-input,.barm-add-return{flex-wrap:wrap}}
+@page barm-portrait{size:A4 portrait;margin:15mm 14mm}
+@media print{
+  .document.barm-document{page:barm-portrait;max-width:none;padding:0}
+  .barm-document thead{display:table-header-group}
+  .barm-document tr,.barm-letter-signatures section{break-inside:avoid}
+  .barm-document p,.barm-document h3{orphans:2;widows:2}
+}

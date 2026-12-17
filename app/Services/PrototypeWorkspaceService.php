@@ -343,8 +343,9 @@ class PrototypeWorkspaceService
             $balanceQuery = fn () => DB::table('volume_balances')->join('boq_components as c', 'c.id_boq_component', '=', 'volume_balances.boq_component_id')
                 ->join('boq_lines as b', 'b.id_boq', '=', 'c.boq_line_id')->join('project_plans as p', 'p.id_pp', '=', 'b.root_pp_id')
                 ->where('p.workspace_id', $row->id)->select('volume_balances.*');
-            // New roots have no previous component balances and cannot move old stock.
-            $balances = $newRootDraft ? collect() : $balanceQuery()->get()->keyBy('boq_component_id');
+            // New roots and BARM metadata edits cannot move existing stock.
+            $trackVolume = ! $newRootDraft && $domainCommand !== 'saveBarm';
+            $balances = ! $trackVolume ? collect() : $balanceQuery()->get()->keyBy('boq_component_id');
             $row->revision++;
             app(RelationalWorkflowStore::class)->write($row, $state, $before);
             if ($inheritedMandor) {
@@ -373,7 +374,7 @@ class PrototypeWorkspaceService
                 'before_sha256' => $beforeHash,
                 'after_sha256' => $afterHash, 'created_at' => now(),
             ]);
-            foreach ($newRootDraft ? [] : $balanceQuery()->get() as $balance) {
+            foreach ($trackVolume ? $balanceQuery()->get() : [] as $balance) {
                 $old = $balances->get($balance->boq_component_id);
                 // Opening stock/draft BOQ quantity changes are recorded by the receipt,
                 // not presented as transfers between the four ledger buckets.

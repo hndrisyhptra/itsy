@@ -278,6 +278,14 @@ class RelationalWorkflowStore
             if (! isset($changed['terms'][$t['id']])) {
                 continue;
             }
+            $oldTerm = $previousTerms[$t['id']] ?? null;
+            if ($oldTerm && Arr::except($oldTerm, ['barm']) === Arr::except($t, ['barm'])) {
+                DB::table('payment_terms')->where('id_payment_term', $key('terms', $t['id']))
+                    ->update(['document_data' => $this->json($t), 'revision' => $workspace->revision]);
+                unset($changed['terms'][$t['id']]); // Only the BARM draft changed, so the balance projection is unchanged.
+
+                continue;
+            }
             $spk = $spks[$t['spkId']];
             $this->record($workspace, 'terms', $t, $i, [
                 'contract_id' => $key('deals', $spk['dealId']), 'work_order_id' => $key('spks', $t['spkId']),
@@ -287,7 +295,6 @@ class RelationalWorkflowStore
                 'approved_amount' => $t['status'] === 'Disetujui' ? $domain->termTotal($t) : null,
                 'submitted_at' => $this->dateTime($t['submitted'] ?? null), 'revision' => $workspace->revision,
             ]);
-            $oldTerm = $previousTerms[$t['id']] ?? null;
             if (! $oldTerm || $oldTerm['actuals'] !== $t['actuals']) {
                 $termId = $key('terms', $t['id']);
                 $candidates = [];

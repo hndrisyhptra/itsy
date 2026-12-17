@@ -23,12 +23,12 @@ export function paragraph(content: string | WordRun[], options: ParagraphOptions
   return `<w:p><w:pPr>${props}</w:pPr>${(typeof content === 'string' ? [{ text: content }] : content).map(value => run(value, options.size, options.font)).join('')}</w:p>`;
 }
 
-interface Cell { keep?: boolean; text?: string; paragraphs?: string; span?: number; merge?: 'restart' | 'continue'; align?: 'left' | 'center' | 'right'; bold?: boolean; valign?: 'top' | 'center' }
+interface Cell { keep?: boolean; text?: string; paragraphs?: string; span?: number; merge?: 'restart' | 'continue'; align?: 'left' | 'center' | 'right'; bold?: boolean; fill?: string; valign?: 'top' | 'center' }
 export function tableRow(cells: Cell[], widths: number[], header = false, fontSize = 14) {
   let column = 0;
   return `<w:tr><w:trPr>${header ? '<w:tblHeader/>' : ''}<w:cantSplit/></w:trPr>${cells.map(cell => {
     const span = cell.span ?? 1, width = widths.slice(column, column + span).reduce((a, b) => a + b, 0); column += span;
-    const props = `<w:tcW w:w="${width}" w:type="dxa"/>` + (span > 1 ? `<w:gridSpan w:val="${span}"/>` : '') + (cell.merge ? `<w:vMerge w:val="${cell.merge}"/>` : '') + `<w:vAlign w:val="${cell.valign ?? 'center'}"/>`;
+    const props = `<w:tcW w:w="${width}" w:type="dxa"/>` + (span > 1 ? `<w:gridSpan w:val="${span}"/>` : '') + (cell.merge ? `<w:vMerge w:val="${cell.merge}"/>` : '') + (cell.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${xml(cell.fill)}"/>` : '') + `<w:vAlign w:val="${cell.valign ?? 'center'}"/>`;
     return `<w:tc><w:tcPr>${props}</w:tcPr>${cell.paragraphs ?? paragraph([{ text: cell.text ?? '', bold: cell.bold ?? header }], { align: cell.align ?? 'center', size: fontSize, after: 0, keep: cell.keep })}</w:tc>`;
   }).join('')}</w:tr>`;
 }

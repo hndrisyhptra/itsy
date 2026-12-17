@@ -1,0 +1,120 @@
+import type {Deal, Project, Spk, State, Term} from './domain';
+import {bakhDocumentDate} from './bakh-content';
+import {historicalBarp} from './barp-content';
+import {isSingleFinalBarp} from './barp-labels';
+import {paymentSigner} from './barp-signers';
+import {projectSigningPlace} from './document-place';
+import {isOperation} from './work-unit';
+
+export const barmFields = {
+  project: 'Nama Proyek', jobType: 'Jenis Pekerjaan', mandor: 'Nama',
+  work: 'Pekerjaan', location: 'Lokasi', remarks: 'Keterangan',
+};
+export type BarmField = keyof typeof barmFields;
+export interface BarmReturn {
+  rowId: string;
+  withdrawn: number | null;
+  used: number | null;
+  remaining: number | null;
+  rfc: string;
+}
+export const barmResultFields = {withdrawn:'Pengambilan WH TA', mandor:'Material Mandor', used:'Realisasi Pemakaian'};
+export type BarmResultField = keyof typeof barmResultFields;
+export const barmResultKeys = Object.keys(barmResultFields) as BarmResultField[];
+export type BarmAdjustment = {rowId:string; remarks?:string} & Partial<Record<BarmResultField,number>>;
+
+export interface BarmDraft {
+  adjustments?: BarmAdjustment[];
+  overrides: Partial<Record<BarmField, string>>;
+  noReturns: boolean;
+  returns: BarmReturn[];
+}
+
+export const emptyBarm = (): BarmDraft => ({overrides:{}, noReturns:false, returns:[]});
+export const blankReturn = (): BarmReturn => ({rowId:'', withdrawn:null, used:null, remaining:null, rfc:''});
+export const barmTitle = 'BERITA ACARA REKONSILIASI MATERIAL';
+export const barmQuantity = new Intl.NumberFormat('id-ID', {maximumFractionDigits:3});
+export const canUseBarm = (p:Project,d:Deal,v:Spk,t:Term) =>
+  p.status==='Sah' && d.status==='Sah' && v.status==='Sah' && t.status!=='Cancel';
+
+export function barmSource(s:State,p:Project,d:Deal,v:Spk,t:Term) {
+  const barp=t.barp??historicalBarp(d,v), project=barp.job?.trim()||p.name;
+  const root=p.rootId===p.id?p:s.projects.find(x=>x.id===p.rootId);
+  const boq=new Map(root?.boq.map(row=>[row.id,row]));
+  const catalog=new Map(s.khs.map(row=>[row.id,row]));
+  // Match the same contract rows and KHS identity as Lampiran BA RP. Read the selected stage only.
+  const materials=d.rows.flatMap(row=>{
+    const source=boq.get(row.rowId);
+    if(!row.m && !(row.s&&source?.m!=null))return [];
+    const item=catalog.get(source?.khsId??''), actual=t.actuals[row.rowId];
+    const mandor=row.m?(actual?.m??0):0;
+    const volume=mandor>0||!row.s?mandor:actual?.s??0;
+    return [{rowId:row.rowId,code:item?.code??'Referensi tidak tersedia',unit:item?.unit??'',
+      mandor:mandor>0?mandor:null,withdrawn:volume,used:volume,remarks:'Gudang TA'}];
+  });
+  const ppHead=p.signatureUsers?.['Head of PMO'];
+  const head=(!isOperation(t)?barp.headName:'')||paymentSigner(s,p,t,'Head of PMO').name
+    ||(ppHead?.userId===p.approverUserIds?.['Head of PMO']?ppHead?.name:'')||'';
+  const defaults:Record<BarmField,string>={project,jobType:'SWAKELOLA MANDORAN',mandor:barp.mandor,
+    work:project,location:barp.location?.trim()||d.location?.trim()||projectSigningPlace(p),remarks:''};
+  const single=isSingleFinalBarp(t);
+  return {defaults,materials, stage:single?'Rekon':`Rekon Tahap-${t.number}`,number:single?null:t.number,
+    date:bakhDocumentDate(barp.date),place:barp.place?.trim()||projectSigningPlace(p),
+    waspang:barp.waspang,head};
+}
+
+export type BarmSource = ReturnType<typeof barmSource>;
+
+export function barmValues(source:BarmSource,draft:BarmDraft):Record<BarmField,string> {
+  return {...source.defaults,...draft.overrides,work:draft.overrides.work??draft.overrides.project??source.defaults.work};
+}
+
+export const barmObjectHeaders = ['NO','PEKERJAAN','LOKASI','KETERANGAN'];
+export const barmObjectWidths = [15,39,21,25];
+export const barmGridHeaders = ['No','Designator Material','Satuan'];
+export const barmGridWidths = [8,22,12,14.5,14.5,14.5,14.5];
+export const barmReturnHeaders = ['Pengambilan WH TA','Pemakaian','Sisa','ID RFC'];
+export const barmSections = ['Obyek Rekonsiliasi','Hasil Rekonsiliasi','Total Material yang Dibuatkan Berita Acara Pengembalian'];
+export const barmReturnNote = '*) Pengembalian material wajib melampirkan RFC pengembalian material';
+export const barmClosing = 'Demikian Berita Acara Rekonsiliasi Material ini dibuat sesuai keadaan yang sebenarnya untuk dipergunakan sebagaimana mestinya.';
+export const barmSigners = ['WASPANG PROJECT','KETUA MANDOR','HEAD OF PMO AREA JAWA BALI'];
+export const barmVolumeText = (value:number|null) => value===null?'':barmQuantity.format(value);
+
+export function barmResultRow(row:BarmSource['materials'][number],correction?:BarmAdjustment) {
+  return {
+    ...row,withdrawn:correction?.withdrawn??row.withdrawn,mandor:correction?.mandor??row.mandor,
+    used:correction?.used??row.used,remarks:correction?.remarks?.trim()||row.remarks,
+  };
+}
+
+export function barmDocumentData(source:BarmSource,draft:BarmDraft) {
+  const values=barmValues(source,draft);
+  const items=new Map(source.materials.map(row=>[row.rowId,row]));
+  const adjustments=new Map(draft.adjustments?.map(row=>[row.rowId,row]));
+  const results=source.materials.map(row=>barmResultRow(row,adjustments.get(row.rowId)));
+  const returns=draft.noReturns?[]:draft.returns.flatMap(row=>{
+    const item=items.get(row.rowId);
+    return item?[{...row,code:item.code,unit:item.unit}]:[];
+  });
+  const {date}=source;
+  return {
+    values,results,returns,dateLine:`${source.place} ${date?.full??''}`.trim(),
+    opening:[
+      {text:'Pada hari ini '},{text:date?.weekday??'…',bold:true},{text:' Tanggal '},
+      {text:date?.dayWords??'…',bold:true},{text:' Bulan '},{text:date?.month??'…',bold:true},
+      {text:' Tahun '},{text:date?.yearWords??'…',bold:true},
+      {text:', telah dilakukan Rekonsiliasi terhadap pekerjaan '},{text:values.project,bold:true},
+      {text:' antara '},{text:'PT. TELKOM AKSES',bold:true},{text:' dengan '},
+      {text:values.mandor,bold:true},{text:' selanjutnya disebut '},{text:'MANDOR',bold:true},
+      {text:' dengan kesepakatan sebagai berikut:'},
+    ],
+    scopeText:`Lingkup Rekonsiliasi Material meliputi pekerjaan ${values.work} sesuai dengan spesifikasi di lapangan dengan rincian sebagai berikut:`,
+    scopeClosing:`Dengan total Material yang diambil MANDOR ${values.work} meliputi:`,
+    resultText:`PT. TELKOM AKSES dan MANDOR sepakat bahwa jumlah Material yang diambil dibandingkan dengan realisasi BOQ hasil Rekonsiliasi${source.number!==null?` Tahap ${source.number}`:''} dengan rincian sebagai berikut:`,
+    returnText:`PT. TELKOM AKSES dan MANDOR sepakat bahwa ${draft.noReturns?'tidak ada':returns.length?'ada':'ada/tidak ada'} material yang dikembalikan dengan rincian sebagai berikut:`,
+  };
+}
+
+export function barmResultValues(row:BarmSource['materials'][number]) {
+  return [barmVolumeText(row.withdrawn),row.mandor===null?'–':barmVolumeText(row.mandor),barmVolumeText(row.used)];
+}

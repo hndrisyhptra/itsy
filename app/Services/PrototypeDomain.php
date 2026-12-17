@@ -64,6 +64,7 @@ class PrototypeDomain
             '_submitSettlementKasbon' => $this->submitSettlementKasbon($args[0] ?? '', $this->object($args[1] ?? null)),
             'createSettlementTerm' => $this->createSettlementTerm($args[0] ?? '', $resultId),
             'createTerm' => $this->createTerm($args[0] ?? '', $resultId),
+            'saveBarm' => $this->saveBarm($args[0] ?? '', $this->object($args[1] ?? null)),
             'saveTerm' => $this->saveTerm($this->object($args[0] ?? null), (bool) ($args[1] ?? false)),
             'decide' => $this->decide($args[0] ?? '', $args[1] ?? '', $args[2] ?? ''),
             'requestPartialPayment' => $this->requestPartialPayment($args[0] ?? ''),
@@ -870,6 +871,59 @@ class PrototypeDomain
         $this->log('Draft termin dibuat', $spk['no'].' · Termin '.$number, '/termin/'.$id);
 
         return $id;
+    }
+
+    private function saveBarm(string $id, array $form): null
+    {
+        $this->admin();
+        $term = $this->record('terms', $id);
+        $spk = $this->record('spks', $term['spkId']);
+        $deal = $this->record('deals', $spk['dealId']);
+        $project = $this->record('projects', $deal['projectId']);
+        abort_unless($project['status'] === 'Sah' && $deal['status'] === 'Sah' && $spk['status'] === 'Sah', 422, 'BARM memerlukan PP, BA KH dan SPK Sah.');
+        $root = $project['rootId'] === $project['id'] ? $project : $this->record('projects', $project['rootId']);
+        $boq = array_column($root['boq'], null, 'id');
+        $materialIds = [];
+        foreach ($deal['rows'] as $row) {
+            if ($row['m'] || ($row['s'] && isset($boq[$row['rowId']]['m']))) {
+                $materialIds[$row['rowId']] = true;
+            }
+        }
+        $returns = [];
+        $noReturns = (bool) $form['noReturns'];
+        abort_if($noReturns && $form['returns'], 422, 'Kosongkan daftar material ketika memilih Tidak ada pengembalian material.');
+        foreach ($form['returns'] as $row) {
+            abort_unless(isset($materialIds[$row['rowId']]), 422, 'Designator pengembalian harus berasal dari daftar material BA RP yang dipilih.');
+            $returns[] = ['rowId' => $row['rowId'], 'rfc' => $this->text($row['rfc'] ?? '', 100)] + array_map(
+                fn ($value) => $value === null ? null : $this->number((float) $value, true),
+                array_intersect_key($row, array_flip(['withdrawn', 'used', 'remaining']))
+            );
+        }
+        $overrides = [];
+        foreach (array_intersect_key($form['overrides'], array_flip(['project', 'jobType', 'mandor', 'work', 'location', 'remarks'])) as $field => $value) {
+            $overrides[$field] = $this->text($value ?? '', 300);
+        }
+        $adjustments = [];
+        foreach ($form['adjustments'] ?? [] as $row) {
+            abort_unless(isset($materialIds[$row['rowId']]), 422, 'Designator koreksi volume harus berasal dari daftar material BA RP yang dipilih.');
+            $volumes = array_intersect_key($row, array_flip(['withdrawn', 'mandor', 'used']));
+            $remarks = $this->text($row['remarks'] ?? '', 300);
+            $correction = array_map(fn ($value) => $this->number((float) $value, true), $volumes);
+            if ($remarks !== '') {
+                $correction['remarks'] = $remarks;
+            }
+            if ($correction) {
+                $adjustments[] = ['rowId' => $row['rowId']] + $correction;
+            }
+        }
+        $term['barm'] = ['overrides' => $overrides, 'noReturns' => $noReturns, 'returns' => $returns];
+        if ($adjustments) {
+            $term['barm']['adjustments'] = $adjustments;
+        }
+        $this->put('terms', $term);
+        $this->log('Draf BARM disimpan', $project['no'].' · '.$spk['no'], '/barm/'.$id);
+
+        return null;
     }
 
     private function saveTerm(array $input, bool $submit): null
