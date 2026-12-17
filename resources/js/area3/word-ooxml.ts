@@ -1,4 +1,4 @@
-export interface WordRun { text: string; bold?: boolean; italic?: boolean; underline?: boolean }
+export interface WordRun { text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean }
 
 export const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 export const wns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -10,14 +10,14 @@ function xml(value: string) {
 }
 
 function run(value: WordRun, size?: number, font?: string) {
-  const format = (value.bold ? '<w:b/>' : '') + (value.italic ? '<w:i/>' : '') + (value.underline ? '<w:u w:val="single"/>' : '') + (size ? `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>` : '') + (font ? `<w:rFonts w:ascii="${font}" w:hAnsi="${font}"/>` : '');
+  const format = (value.bold ? '<w:b/>' : '') + (value.italic ? '<w:i/>' : '') + (value.strike ? '<w:strike/>' : '') + (value.underline ? '<w:u w:val="single"/>' : '') + (size ? `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>` : '') + (font ? `<w:rFonts w:ascii="${font}" w:hAnsi="${font}"/>` : '');
   const text = value.text.replace(/\r\n?/g, '\n').split(/([\n\t])/).map(part => part === '\n' ? '<w:br/>' : part === '\t' ? '<w:tab/>' : `<w:t xml:space="preserve">${xml(part)}</w:t>`).join('');
   return `<w:r>${format ? `<w:rPr>${format}</w:rPr>` : ''}${text}</w:r>`;
 }
 
-interface ParagraphOptions { style?: string; align?: 'left' | 'center' | 'right' | 'both'; size?: number; font?: string; after?: number; before?: number; keep?: boolean; numbered?: boolean; left?: number; hanging?: number; blankHeight?: number; tabs?: number[] }
+interface ParagraphOptions { style?: string; align?: 'left' | 'center' | 'right' | 'both'; size?: number; font?: string; after?: number; before?: number; keep?: boolean; numbered?: boolean; left?: number; hanging?: number; blankHeight?: number; tabs?: number[]; bottomBorder?: boolean }
 export function paragraph(content: string | WordRun[], options: ParagraphOptions = {}) {
-  const props = (options.style ? `<w:pStyle w:val="${xml(options.style)}"/>` : '') + `<w:jc w:val="${options.align ?? 'left'}"/><w:spacing w:before="${options.before ?? 0}" w:after="${options.after ?? 100}" w:line="${options.blankHeight ?? 240}" w:lineRule="${options.blankHeight ? 'exact' : 'auto'}"/>` +
+  const props = (options.style ? `<w:pStyle w:val="${xml(options.style)}"/>` : '') + (options.bottomBorder ? '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="222222"/></w:pBdr>' : '') + `<w:jc w:val="${options.align ?? 'left'}"/><w:spacing w:before="${options.before ?? 0}" w:after="${options.after ?? 100}" w:line="${options.blankHeight ?? 240}" w:lineRule="${options.blankHeight ? 'exact' : 'auto'}"/>` +
     (options.keep ? '<w:keepNext/>' : '') + (options.numbered ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>' : '') +
     (options.left ? `<w:ind w:left="${options.left}"${options.hanging ? ` w:hanging="${options.hanging}"` : ''}/>` : '') + (options.tabs ? `<w:tabs>${options.tabs.map(pos => `<w:tab w:val="left" w:pos="${pos}"/>`).join('')}</w:tabs>` : '');
   return `<w:p><w:pPr>${props}</w:pPr>${(typeof content === 'string' ? [{ text: content }] : content).map(value => run(value, options.size, options.font)).join('')}</w:p>`;

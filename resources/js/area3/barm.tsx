@@ -146,7 +146,10 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
     }
     setBusy(true);setError('');
     try{
-      const next:BarmDraft={...draft,returns:draft.noReturns?[]:draft.returns};
+      const overrides={...draft.overrides};
+      if(!overrides.date)delete overrides.date;
+      if(!overrides.place?.trim())delete overrides.place;
+      const next:BarmDraft={...draft,overrides,returns:draft.noReturns?[]:draft.returns};
       mutate(state=>{
         const target=state.terms.find(term=>term.id===t.id);
         if(!target)throw new Error('BA RP tidak ditemukan.');
@@ -162,7 +165,7 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
   }
   function fields(names:BarmField[]) {
     return <div className="form-grid">{names.map(field=><div className="barm-input" key={field}>
-      <Field label={barmFields[field]}><input readOnly={!editable} disabled={busy} maxLength={300} value={values[field]} onChange={e=>setOverride(field,e.target.value)}/></Field>
+      <Field label={barmFields[field]}><input type={field==='date'?'date':'text'} readOnly={!editable} disabled={busy} maxLength={field==='place'?150:300} value={values[field]} onChange={e=>setOverride(field,e.target.value)}/></Field>
       {editable&&Object.hasOwn(draft.overrides,field)&&<Button disabled={busy} onClick={()=>useAutomatic(field)}>Isi otomatis</Button>}
     </div>)}</div>;
   }
@@ -216,6 +219,7 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
       </Table>
       {!draft.noReturns&&<Pager count={draft.returns.length} page={returnCurrent} setPage={setReturnPage}/>}
     </Card>
+    <Card title="Tempat dan Tanggal">{fields(['place','date'])}</Card>
     <Card title="Tanda Tangan" subtitle="Kosongkan koreksi untuk memakai identitas otomatis.">
       <div className="form-grid">{(bappm?bappmSignerSlots:signerSlots).map(slot=><fieldset className="barm-signer-fields" key={slot}><legend>{signerFields[slot]}</legend>
         {([['name','Nama',150],['title','Jabatan',150],...(slot==='head'?[['nik','NIK',40] as const]:[])] as const).map(([field,fieldLabel,max])=>

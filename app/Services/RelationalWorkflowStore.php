@@ -279,10 +279,15 @@ class RelationalWorkflowStore
                 continue;
             }
             $oldTerm = $previousTerms[$t['id']] ?? null;
-            if ($oldTerm && Arr::except($oldTerm, ['barm', 'bappm']) === Arr::except($t, ['barm', 'bappm'])) {
+            $supportFields = ['barm', 'bappm', 'baEvidence', 'baEvidenceFiles'];
+            $baEvidenceChanged = ($oldTerm['baEvidenceFiles'] ?? []) !== ($t['baEvidenceFiles'] ?? []);
+            if ($oldTerm && Arr::except($oldTerm, $supportFields) === Arr::except($t, $supportFields)) {
                 DB::table('payment_terms')->where('id_payment_term', $key('terms', $t['id']))
                     ->update(['document_data' => $this->json($t), 'revision' => $workspace->revision]);
-                unset($changed['terms'][$t['id']]); // Only material document drafts changed, so the balance projection is unchanged.
+                if ($baEvidenceChanged) {
+                    $this->workEvidenceFiles($workspace, $t, true, $oldTerm['baEvidenceFiles'] ?? []);
+                }
+                unset($changed['terms'][$t['id']]); // Only supporting documents changed, so the balance projection is unchanged.
 
                 continue;
             }
@@ -330,6 +335,9 @@ class RelationalWorkflowStore
             }
             if (! $oldTerm || ($oldTerm['workEvidence'] ?? []) != ($t['workEvidence'] ?? [])) {
                 $this->workEvidenceFiles($workspace, $t);
+            }
+            if ($baEvidenceChanged) {
+                $this->workEvidenceFiles($workspace, $t, true, $oldTerm['baEvidenceFiles'] ?? []);
             }
         }
         foreach ($state['bapps'] as $i => $b) {
@@ -524,12 +532,16 @@ class RelationalWorkflowStore
         }
     }
 
-    private function workEvidenceFiles(PrototypeWorkspace $workspace, array $term): void
+    private function workEvidenceFiles(PrototypeWorkspace $workspace, array $term, bool $baEvidence = false, array $previous = []): void
     {
-        foreach ($term['workEvidence'] ?? [] as $file) {
+        $before = array_column($previous, null, 'id');
+        foreach ($term[$baEvidence ? 'baEvidenceFiles' : 'workEvidence'] ?? [] as $file) {
+            if (($before[$file['id']] ?? null) === $file) {
+                continue;
+            }
             $id = $this->id($workspace->id, 'term-evidence-file', $file['id']);
             DB::table('document_files')->updateOrInsert(['id_document_file' => $id], [
-                'storage_disk' => 'local', 'storage_key' => 'work-evidence/'.$workspace->id.'/'.$term['id'].'/'.$file['id'].'.'.$file['extension'],
+                'storage_disk' => 'local', 'storage_key' => ($baEvidence ? 'ba-evidence/' : 'work-evidence/').$workspace->id.'/'.$term['id'].'/'.$file['id'].'.'.$file['extension'],
                 'original_name' => $file['name'], 'mime_type' => $file['mime'], 'byte_size' => $file['size'], 'sha256' => $file['sha256'],
                 'uploaded_by' => $this->user($file['uploadedBy']), 'uploaded_at' => $this->dateTime($file['uploadedAt']),
             ]);

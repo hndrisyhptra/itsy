@@ -44,6 +44,9 @@ class PrototypeDomain
             'setNumberFormat' => $this->setNumberFormat($args[0] ?? ''),
             'selectActor' => $this->selectActor($args[0] ?? ''),
             '_attachTermScan' => $this->attachTermScan($args[0] ?? '', $this->object($args[1] ?? null)),
+            'saveBaEvidence' => $this->saveBaEvidence($args[0] ?? '', $this->object($args[1] ?? null)),
+            '_attachBaEvidenceFile' => $this->attachTermWorkEvidence($args[0] ?? '', $this->object($args[1] ?? null), true),
+            'removeBaEvidenceFile' => $this->removeTermWorkEvidence($args[0] ?? '', $args[1] ?? '', true),
             '_attachTermWorkEvidence' => $this->attachTermWorkEvidence($args[0] ?? '', $this->object($args[1] ?? null)),
             'removeTermWorkEvidence' => $this->removeTermWorkEvidence($args[0] ?? '', $args[1] ?? ''),
             'verifyTermScan' => $this->verifyTermScan($args[0] ?? '', $args[1] ?? '', $args[2] ?? ''),
@@ -876,11 +879,7 @@ class PrototypeDomain
     private function saveMaterialDocument(string $id, array $form, string $kind): null
     {
         $this->admin();
-        $term = $this->record('terms', $id);
-        $spk = $this->record('spks', $term['spkId']);
-        $deal = $this->record('deals', $spk['dealId']);
-        $project = $this->record('projects', $deal['projectId']);
-        abort_unless($project['status'] === 'Sah' && $deal['status'] === 'Sah' && $spk['status'] === 'Sah', 422, 'Dokumen material memerlukan PP, BA KH dan SPK Sah.');
+        [$term, $spk, $deal, $project] = $this->supportDocumentContext($id);
         $root = $project['rootId'] === $project['id'] ? $project : $this->record('projects', $project['rootId']);
         $boq = array_column($root['boq'], null, 'id');
         $materialIds = [];
@@ -915,6 +914,12 @@ class PrototypeDomain
             if ($correction) {
                 $adjustments[] = ['rowId' => $row['rowId']] + $correction;
             }
+        }
+        if (! empty($form['overrides']['place'])) {
+            $overrides['place'] = $this->text($form['overrides']['place'], 150);
+        }
+        if (! empty($form['overrides']['date'])) {
+            $overrides['date'] = $this->date($form['overrides']['date']);
         }
         $draft = ['overrides' => $overrides, 'noReturns' => $noReturns, 'returns' => $returns];
         if ($adjustments) {

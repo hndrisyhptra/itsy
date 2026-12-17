@@ -28,6 +28,7 @@ const WorkDocuments=lazy(()=>import('./work-documents').then(m=>({default:m.Work
 const WorkDocumentEditor=lazy(()=>import('./work-documents').then(m=>({default:m.WorkDocumentEditor})));
 const NewWorkDocument=lazy(()=>import('./work-documents').then(m=>({default:m.NewWorkDocument})));
 const MaterialReconciliation=lazy(()=>import('./barm').then(m=>({default:m.MaterialReconciliation})));
+const BaEvidence=lazy(()=>import('./ba-evidence').then(m=>({default:m.BaEvidence})));
 const BappDetail=lazy(()=>import('./payments').then(m=>({default:m.BappDetail})));
 import { selectActor } from './domain';
 const MasterKhs=lazy(()=>import('./management').then(m=>({default:m.MasterKhs})));
@@ -42,6 +43,7 @@ const NAV = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }, { path: '/project-plan', label: 'Project Plan', icon: FolderKanban },
   { path: '/spk', label: 'SPK', icon: FileSignature }, { path: '/ba-pp', label: 'BA RP & BA PP', icon: ClipboardCheck },
   { path: '/barm', label: 'BARM & BAPPM', icon: ClipboardCheck },
+  { path: '/ba-eviden', label: 'BA Eviden', icon: ClipboardCheck },
   { path: '/termin', label: 'Pembayaran', icon: ReceiptText }, { path: '/inbox', label: 'Inbox Approval', icon: Inbox },
   { path: '/master-designator', label: 'Master Designator', icon: Database }, { path: '/master-mandor', label: 'Master Mandor', icon: Users }, { path: '/budgeting-pid', label: 'Master Budgeting PID', icon: Database }, { path: '/laporan', label: 'Laporan', icon: ChartNoAxesCombined },
   { path: '/pengaturan', label: 'Pengaturan', icon: Settings },
@@ -78,6 +80,7 @@ export default function App() {
     const legacyBappm=module==='barm'&&id==='bappm',kind=legacyBappm?'bappm':module;
     content = <MaterialReconciliation key={clean} s={s} kind={kind} id={legacyBappm?parts[2]:id}/>;
   }
+  else if (module === 'ba-eviden') content = <BaEvidence key={id??'evidence-list'} s={s} id={id} attachment={parts[2]==='lampiran'}/>;
   else if (module === 'termin') content = id==='list-payment'?<FinancePaymentList s={s}/>:id==='new'?<NewWorkDocument s={s}/>:!id?<Terms s={s}/> : <TermEditor key={`${s.scenario}-${id}`} s={s} id={id}/>;
   else if (module === 'inbox') content = <ApprovalInbox s={s}/>;
   else if (module === 'ba-pp') content = id ? <BappDetail key={`${s.scenario}-${id}`} s={s} id={id}/> : <WorkDocuments s={s} tab="bapp"/>;

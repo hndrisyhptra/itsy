@@ -86,10 +86,11 @@ class PrototypeController extends Controller
         abort_if(strlen($request->getContent()) > 2 * 1024 * 1024, 413, 'Data transaksi terlalu besar.');
         $input = $request->validate([
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
-            'command' => ['required', 'string', 'in:saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
+            'command' => ['required', 'string', 'in:saveBaEvidence,removeBaEvidenceFile,saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
             'args' => ['present', 'array', 'max:5'], 'result_id' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
         ]);
         $types = [
+            'saveBaEvidence' => ['string', 'array'], 'removeBaEvidenceFile' => ['string', 'string'],
             'saveBarm' => ['string', 'array'], 'saveBappm' => ['string', 'array'],
             'cancelProject' => ['string', 'array', 'string'], 'cancelPayment' => ['string', 'array', 'string'], 'resetProjectApproval' => ['string', 'array', 'string'], 'resetPaymentApproval' => ['string', 'array', 'string'],
             'createSettlementTerm' => ['string'], 'saveProjectBundle' => ['array', 'boolean', 'boolean'], 'submitProjectBundle' => ['string', 'array'], 'adoptFinancePayment' => ['string'], 'submitFinanceTerm' => ['array'], 'decideFinancePayment' => ['string', 'string', 'string', 'string'], 'saveSpkFinance' => ['array', 'string'],
@@ -110,12 +111,25 @@ class PrototypeController extends Controller
             $rules['args.'.$i] = ['sometimes', $type];
         }
         $nested = match ($input['command']) {
+            'saveBaEvidence' => [
+                'args' => 'required|array|size:2', 'args.0' => 'required|string|max:100',
+                'args.1' => 'required|array:project,place,date,decision,signatures',
+                'args.1.project' => 'required|string|max:300', 'args.1.place' => 'required|string|max:150',
+                'args.1.date' => 'required|date_format:Y-m-d', 'args.1.decision' => 'required|in:DITERIMA,DITOLAK',
+                'args.1.signatures' => 'required|array:waspang,mandor,deployment|size:3',
+                'args.1.signatures.*' => 'required|array:name,title',
+                'args.1.signatures.*.name' => 'required|string|max:150',
+                'args.1.signatures.*.title' => 'required|string|max:150',
+            ],
+            'removeBaEvidenceFile' => ['args' => 'required|array|size:2', 'args.0' => 'required|string|max:100', 'args.1' => 'required|uuid'],
             'saveBarm', 'saveBappm' => [
                 'args' => 'required|array|size:2',
                 'args.0' => 'required|string|max:100',
                 'args.1' => 'required|array:overrides,noReturns,returns,adjustments,signatures',
-                'args.1.overrides' => 'present|array:project,jobType,mandor,work,location,remarks',
+                'args.1.overrides' => 'present|array:project,jobType,mandor,work,location,remarks,place,date',
                 'args.1.overrides.*' => 'nullable|string|max:300',
+                'args.1.overrides.place' => 'sometimes|nullable|string|max:150',
+                'args.1.overrides.date' => 'sometimes|nullable|date_format:Y-m-d',
                 'args.1.adjustments' => 'sometimes|array|list|max:500',
                 'args.1.adjustments.*' => 'required|array:rowId,withdrawn,mandor,used,remarks',
                 'args.1.adjustments.*.rowId' => 'required|string|max:100|distinct:strict',

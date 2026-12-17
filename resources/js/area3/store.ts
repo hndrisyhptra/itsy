@@ -44,7 +44,7 @@ if (typeof window !== 'undefined') window.addEventListener('beforeunload', event
   event.preventDefault();
   event.returnValue = '';
 });
-async function commit(command: Command, resultId?: string, scan?: { termId: string; file: File; kind?:'work-evidence'; onProgress?:UploadProgressHandler }): Promise<void> {
+async function commit(command: Command, resultId?: string, scan?: { termId: string; file: File; kind?:'work-evidence'|'ba-evidence'; onProgress?:UploadProgressHandler }): Promise<void> {
   if (!boot) return;
   persistencePending = true; persistenceError = ''; emit();
   const controller = new AbortController();
@@ -55,7 +55,7 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
     const form = new FormData();
     if (scan) { form.set('file', scan.file); form.set('revision', String(revision)); form.set('request_id', requestId); }
     const response = scan
-      ? await postUpload(appUrl('/api/prototype/payments/' + scan.termId + (scan.kind ? '/work-evidence' : '/scan')),form,{'Accept':'application/json','X-CSRF-TOKEN':csrf},scan.onProgress,controller.signal,20000)
+      ? await postUpload(appUrl(`/api/prototype/payments/${scan.termId}/${scan.kind??'scan'}`),form,{'Accept':'application/json','X-CSRF-TOKEN':csrf},scan.onProgress,controller.signal,20000)
       : await fetch(workspaceUrl('commands'),{method:'POST',credentials:'same-origin',signal:controller.signal,headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf},body:JSON.stringify({...command,revision,request_id:requestId,result_id:resultId??null})});
     if (response.status === 401 || response.status === 419) { if (boot.accountUrls) window.location.assign(boot.accountUrls.login); }
     uncertain=response.status>=500||response.ok;
@@ -68,7 +68,7 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
     }
     if(!isWorkspacePayload(data))throw new Error('Server belum memberikan data konfirmasi yang valid.');
     confirmed = data.state; state = structuredClone(confirmed); revision = data.revision; csrf = data.csrf ?? csrf;
-    scan?.onProgress?.({phase:'completed',percent:100,message:'Scan tersimpan; verifikasi Finance mengikuti alur dokumen.'});
+    scan?.onProgress?.({phase:'completed',percent:100,message:scan.kind==='ba-evidence'?'Lampiran BA Eviden tersimpan.':'Scan tersimpan; verifikasi Finance mengikuti alur dokumen.'});
   } catch (error) {
     clearTimeout(timeout);
     try {
@@ -98,8 +98,8 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
     persistenceError = `${message} Perubahan belum dikonfirmasi; data terakhir yang berhasil dimuat ditampilkan kembali. Draft formulir tetap tersedia.`;
     // Keep PP editor input mounted on a failed save; its explicit save handler shows the error.
     // Package/SPK forms and decision cards show their own errors; retain inputs and exact target.
-    const localApprovalError=['submitProjectBundle','saveSpk','saveSpkFinance','cancelProject','cancelPayment','saveBarm','saveBappm','decideProject','decide','decideFinancePayment','decideLegacySettlementReview','resetProjectApproval','resetPaymentApproval'].includes(command.command);
-    if(scan?.kind!=='work-evidence'&&!projectSave&&!localApprovalError)window.dispatchEvent(new CustomEvent('area3:server-error',{detail:persistenceError}));
+    const localApprovalError=['submitProjectBundle','saveSpk','saveSpkFinance','cancelProject','cancelPayment','saveBarm','saveBappm','saveBaEvidence','removeBaEvidenceFile','decideProject','decide','decideFinancePayment','decideLegacySettlementReview','resetProjectApproval','resetPaymentApproval'].includes(command.command);
+    if(!scan?.kind&&!projectSave&&!localApprovalError)window.dispatchEvent(new CustomEvent('area3:server-error',{detail:persistenceError}));
     throw new Error(persistenceError);
   } finally { clearTimeout(timeout); persistencePending=false; persistenceChecking=false; emit(); }
 }
@@ -197,6 +197,12 @@ export function uploadTermScan(termId: string, file: File,onProgress?:UploadProg
   // useSyncExternalStore needs a new snapshot to render the upload's pending state.
   state = structuredClone(state);
   active = commit({ command: 'uploadScan', args: [] }, undefined, { termId, file,onProgress });
+  return active;
+}
+export function uploadBaEvidence(termId:string,file:File,onProgress?:UploadProgressHandler) {
+  if(!boot||persistencePending)return Promise.reject(new Error('Tunggu konfirmasi transaksi Laravel sebelumnya.'));
+  state=structuredClone(state);
+  active=commit({command:'uploadBaEvidence',args:[]},undefined,{termId,file,kind:'ba-evidence',onProgress});
   return active;
 }
 export async function queueTermWorkEvidence(termId:string,file:File,onProgress?:UploadProgressHandler) {

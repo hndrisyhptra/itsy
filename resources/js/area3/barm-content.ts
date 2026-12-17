@@ -1,4 +1,4 @@
-import type {Deal, Project, Spk, State, Term} from './domain';
+import {today,type Deal,type Project,type Spk,type State,type Term} from './domain';
 import {bakhDocumentDate} from './bakh-content';
 import {historicalBarp} from './barp-content';
 import {isSingleFinalBarp} from './barp-labels';
@@ -8,7 +8,7 @@ import {isOperation} from './work-unit';
 
 export const barmFields = {
   project: 'Nama Proyek', jobType: 'Jenis Pekerjaan', mandor: 'Nama',
-  work: 'Pekerjaan', location: 'Lokasi', remarks: 'Keterangan',
+  work: 'Pekerjaan', location: 'Lokasi', remarks: 'Keterangan', place:'Tempat penandatanganan', date:'Tanggal penandatanganan',
 };
 export type BarmField = keyof typeof barmFields;
 export interface BarmReturn {
@@ -70,10 +70,11 @@ export function barmSource(s:State,p:Project,d:Deal,v:Spk,t:Term) {
   // Complete an older snapshot only from an explicitly matching account identity.
   const headNik=signer?.nik?.trim()||(signer?.userId?signers.find(candidate=>candidate.userId===signer.userId&&candidate.nik?.trim())?.nik?.trim():'')||'';
   const defaults:Record<BarmField,string>={project,jobType:'SWAKELOLA MANDORAN',mandor:barp.mandor,
-    work:project,location:barp.location?.trim()||d.location?.trim()||projectSigningPlace(p),remarks:''};
+    work:project,location:barp.location?.trim()||d.location?.trim()||projectSigningPlace(p),remarks:'',
+    place:projectSigningPlace(p),date:bakhDocumentDate(barp.date)?barp.date:today()};
   const single=isSingleFinalBarp(t);
   return {defaults,materials, stage:single?'Rekon':`Rekon Tahap-${t.number}`,number:single?null:t.number,
-    date:bakhDocumentDate(barp.date),place:barp.place?.trim()||projectSigningPlace(p),
+    date:bakhDocumentDate(defaults.date),place:defaults.place,
     waspang:barp.waspang,head,headNik,
     signers:{
       waspang:{name:barp.waspang,title:barmSigners[0],nik:''},
@@ -103,7 +104,7 @@ export function bappmSource(source:BarmSource,s:State,p:Project,barm?:BarmDraft)
     &&/\binventory\b/i.test(u.jabatan??'')&&/\basset management\b/i.test(u.jabatan??''));
   const inventorySigner=inventory.length===1?{...source.signers.inventory,name:inventory[0].name,title:inventory[0].jabatan!.trim()}:source.signers.inventory;
   const adjustments=new Map(barm?.adjustments?.map(row=>[row.rowId,row]));
-  return {...source,defaults:barm?barmValues(source,barm):source.defaults,
+  return {...source,defaults:barm?{...barmValues(source,barm),place:source.defaults.place,date:source.defaults.date}:source.defaults,
     materials:source.materials.map(row=>barmResultRow(row,adjustments.get(row.rowId))),
     signers:{...(barm?materialSigners(source,barm):source.signers),inventory:inventorySigner}};
 }
@@ -139,9 +140,9 @@ export function barmDocumentData(source:BarmSource,draft:BarmDraft) {
     const item=items.get(row.rowId);
     return item?[{...row,code:item.code,unit:item.unit}]:[];
   });
-  const {date}=source;
+  const date=bakhDocumentDate(values.date);
   return {
-    values,results,returns,dateLine:`${source.place} ${date?.full??''}`.trim(),
+    values,results,returns,dateLine:`${values.place} ${date?.full??''}`.trim(),
     opening:[
       {text:'Pada hari ini '},{text:date?.weekday??'…',bold:true},{text:' Tanggal '},
       {text:date?.dayWords??'…',bold:true},{text:' Bulan '},{text:date?.month??'…',bold:true},
