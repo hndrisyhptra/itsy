@@ -1,4 +1,4 @@
-import {barmClosing,barmDocumentData,barmGridHeaders,barmGridWidths,barmObjectHeaders,barmObjectWidths,barmResultKeys,barmResultFields,barmResultValues,barmReturnHeaders,barmReturnNote,barmSections,barmSigners,barmTitle,barmVolumeText,type BarmDraft,type BarmSource} from './barm-content';
+import {barmClosing,barmDocumentData,barmGridHeaders,barmGridWidths,barmObjectHeaders,barmObjectWidths,barmResultKeys,barmResultFields,barmResultValues,barmReturnHeaders,barmReturnNote,barmSections,barmTitle,materialSigners,barmVolumeText,type BarmDraft,type BarmSource,type MaterialSignerSlot} from './barm-content';
 
 export function BarmStageHeader({stage,returns=false}:{stage:string;returns?:boolean}) {
   return <thead><tr>{barmGridHeaders.map(label=><th key={label} rowSpan={2} scope="col">{label}</th>)}<th colSpan={4} scope="colgroup" className="barm-stage">{stage}</th></tr>
@@ -16,13 +16,31 @@ function BlankRow() {
   return <tr>{barmGridWidths.map((_,i)=><td key={i}></td>)}</tr>;
 }
 
+export function MaterialDocumentOpening({title,data}:{title:string;data:ReturnType<typeof barmDocumentData>}) {
+  const {project,jobType,mandor}=data.values;
+  return <><h2>{title}</h2>
+    <dl className="barm-letter-heading"><dt>Nama Proyek</dt><dd>{project}</dd><dt>Jenis Pekerjaan</dt><dd>{jobType}</dd><dt>Nama</dt><dd>{mandor}</dd></dl>
+    <p>{data.opening.map((run,i)=>run.bold?<b key={i}>{run.text}</b>:run.text)}</p></>;
+}
+
+export function MaterialDocumentSignatures({source,draft,dateLine,bappm=false}:{source:BarmSource;draft:BarmDraft;dateLine:string;bappm?:boolean}) {
+  const signers=materialSigners(source,draft),slots:MaterialSignerSlot[]=bappm?['waspang','mandor','inventory','head']:['waspang','mandor','head'];
+  const dated=bappm?'inventory':'mandor';
+  return <div className="barm-letter-signatures">{slots.map(slot=>{
+    const signer=signers[slot];
+    return <section key={slot} className={slot==='head'?'barm-head-signature':undefined}>
+      {slot!=='head'&&<p className="barm-sign-date">{slot===dated?dateLine:'\u00a0'}</p>}
+      <b>{slot==='head'&&<>Mengetahui / Menyetujui<br/></>}{signer.title}</b>
+      <div className="barm-wet-signature"/><strong>{signer.name}</strong>{signer.nik&&<div>NIK: {signer.nik}</div>}
+    </section>;
+  })}</div>;
+}
+
 export function BarmDocument({source,draft}:{source:BarmSource;draft:BarmDraft}) {
-  const data=barmDocumentData(source,draft),{project,jobType,mandor,work,location,remarks}=data.values;
+  const data=barmDocumentData(source,draft),{work,location,remarks}=data.values;
   const grid=<colgroup>{barmGridWidths.map((width,i)=><col key={i} style={{width:width+'%'}}/>)}</colgroup>;
   return <article className="document barm-document" aria-label={barmTitle}>
-    <h2>{barmTitle}</h2>
-    <dl className="barm-letter-heading"><dt>Nama Proyek</dt><dd>{project}</dd><dt>Jenis Pekerjaan</dt><dd>{jobType}</dd><dt>Nama</dt><dd>{mandor}</dd></dl>
-    <p>{data.opening.map((run,i)=>run.bold?<b key={i}>{run.text}</b>:run.text)}</p>
+    <MaterialDocumentOpening title={barmTitle} data={data}/>
     <ol className="barm-letter-sections">
       <li><h3>{barmSections[0]}</h3><p>{data.scopeText}</p>
         <table className="barm-object-table"><colgroup>{barmObjectWidths.map((width,i)=><col key={i} style={{width:width+'%'}}/>)}</colgroup>
@@ -42,10 +60,6 @@ export function BarmDocument({source,draft}:{source:BarmSource;draft:BarmDraft})
       </li>
     </ol>
     <p className="barm-letter-closing">{barmClosing}</p>
-    <div className="barm-letter-signatures">
-      <section><p className="barm-sign-date" aria-hidden="true">&nbsp;</p><b>{barmSigners[0]}</b><div className="barm-wet-signature"/><strong>{source.waspang}</strong></section>
-      <section><p className="barm-sign-date">{data.dateLine}</p><b>{barmSigners[1]}</b><div className="barm-wet-signature"/><strong>{mandor}</strong></section>
-      <section className="barm-head-signature"><b>Mengetahui / Menyetujui<br/>{barmSigners[2]}</b><div className="barm-wet-signature"/><strong>{source.head}</strong></section>
-    </div>
+    <MaterialDocumentSignatures source={source} draft={draft} dateLine={data.dateLine}/>
   </article>;
 }

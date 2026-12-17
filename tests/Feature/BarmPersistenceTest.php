@@ -67,4 +67,46 @@ class BarmPersistenceTest extends TestCase
         $this->postJson('/api/prototype/commands', $payload)->assertOk()->assertJsonMissingPath('state.terms.0.barm.adjustments');
         $this->assertDatabaseCount('volume_movements', 0);
     }
+    public function test_bappm_and_barm_keep_separate_signature_drafts(): void
+    {
+        $this->withoutVite();
+        $state = $this->seedWorkflow('E');
+        $id = $state['terms'][0]['id'];
+        $this->asRole('Admin Konstruksi');
+        $payload = ['command' => 'saveBarm', 'revision' => PrototypeWorkspace::firstOrFail()->revision,
+            'request_id' => (string) Str::uuid(), 'args' => [$id, ['overrides' => [], 'noReturns' => true,
+                'returns' => [], 'signatures' => ['waspang' => ['name' => 'Waspang BARM', 'title' => 'Waspang QA']]]]];
+        $this->postJson('/api/prototype/commands', $payload)->assertOk()
+            ->assertJsonPath('state.terms.0.barm.signatures.waspang.name', 'Waspang BARM');
+        $payload['command'] = 'saveBappm';
+        $payload['revision'] = PrototypeWorkspace::firstOrFail()->revision;
+        $payload['request_id'] = (string) Str::uuid();
+        $payload['args'][1]['signatures'] = [
+            'inventory' => ['name' => ' Petugas Material ', 'title' => 'PIC Inventory'],
+            'head' => ['name' => 'Head BAPPM', 'nik' => '00730202'],
+        ];
+        $this->asRole('Finance');
+        $this->postJson('/api/prototype/commands', $payload)->assertForbidden();
+        $this->asRole('Admin Konstruksi');
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->postJson('/api/prototype/commands', $payload)->assertOk()
+            ->assertJsonPath('state.terms.0.bappm.signatures.inventory.name', 'Petugas Material')
+            ->assertJsonPath('state.terms.0.bappm.signatures.head.nik', '00730202')
+            ->assertJsonPath('state.terms.0.barm.signatures.waspang.name', 'Waspang BARM');
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+        foreach ($queries as $query) {
+            $this->assertStringNotContainsString('volume_balances', $query['query']);
+            $this->assertStringNotContainsString('volume_movements', $query['query']);
+        }
+        fwrite(STDERR, "\nBAPPM draft: ".count($queries)." HTTP queries, no volume balance or movement queries.\n");
+        $this->postJson('/api/prototype/commands', $payload)->assertOk()->assertJsonPath('replayed', true);
+        $this->get('/bappm/'.$id)->assertOk();
+        $this->getJson('/api/prototype/state')->assertOk()
+            ->assertJsonPath('state.terms.0.bappm.signatures.inventory.title', 'PIC Inventory')
+            ->assertJsonMissingPath('state.terms.0.barm.signatures.inventory');
+        $this->assertDatabaseCount('volume_movements', 0);
+    }
+
 }

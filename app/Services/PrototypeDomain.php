@@ -64,7 +64,7 @@ class PrototypeDomain
             '_submitSettlementKasbon' => $this->submitSettlementKasbon($args[0] ?? '', $this->object($args[1] ?? null)),
             'createSettlementTerm' => $this->createSettlementTerm($args[0] ?? '', $resultId),
             'createTerm' => $this->createTerm($args[0] ?? '', $resultId),
-            'saveBarm' => $this->saveBarm($args[0] ?? '', $this->object($args[1] ?? null)),
+            'saveBarm', 'saveBappm' => $this->saveMaterialDocument($args[0] ?? '', $this->object($args[1] ?? null), $command === 'saveBappm' ? 'bappm' : 'barm'),
             'saveTerm' => $this->saveTerm($this->object($args[0] ?? null), (bool) ($args[1] ?? false)),
             'decide' => $this->decide($args[0] ?? '', $args[1] ?? '', $args[2] ?? ''),
             'requestPartialPayment' => $this->requestPartialPayment($args[0] ?? ''),
@@ -873,14 +873,14 @@ class PrototypeDomain
         return $id;
     }
 
-    private function saveBarm(string $id, array $form): null
+    private function saveMaterialDocument(string $id, array $form, string $kind): null
     {
         $this->admin();
         $term = $this->record('terms', $id);
         $spk = $this->record('spks', $term['spkId']);
         $deal = $this->record('deals', $spk['dealId']);
         $project = $this->record('projects', $deal['projectId']);
-        abort_unless($project['status'] === 'Sah' && $deal['status'] === 'Sah' && $spk['status'] === 'Sah', 422, 'BARM memerlukan PP, BA KH dan SPK Sah.');
+        abort_unless($project['status'] === 'Sah' && $deal['status'] === 'Sah' && $spk['status'] === 'Sah', 422, 'Dokumen material memerlukan PP, BA KH dan SPK Sah.');
         $root = $project['rootId'] === $project['id'] ? $project : $this->record('projects', $project['rootId']);
         $boq = array_column($root['boq'], null, 'id');
         $materialIds = [];
@@ -916,12 +916,21 @@ class PrototypeDomain
                 $adjustments[] = ['rowId' => $row['rowId']] + $correction;
             }
         }
-        $term['barm'] = ['overrides' => $overrides, 'noReturns' => $noReturns, 'returns' => $returns];
+        $draft = ['overrides' => $overrides, 'noReturns' => $noReturns, 'returns' => $returns];
         if ($adjustments) {
-            $term['barm']['adjustments'] = $adjustments;
+            $draft['adjustments'] = $adjustments;
         }
+        foreach ($kind === 'bappm' ? ['waspang', 'mandor', 'inventory', 'head'] : ['waspang', 'mandor', 'head'] as $slot) {
+            foreach (['name' => 150, 'title' => 150, 'nik' => 40] as $field => $max) {
+                $value = $this->text($form['signatures'][$slot][$field] ?? '', $max);
+                if ($value !== '') {
+                    $draft['signatures'][$slot][$field] = $value;
+                }
+            }
+        }
+        $term[$kind] = $draft;
         $this->put('terms', $term);
-        $this->log('Draf BARM disimpan', $project['no'].' · '.$spk['no'], '/barm/'.$id);
+        $this->log('Draf '.strtoupper($kind).' disimpan', $project['no'].' · '.$spk['no'], '/'.$kind.'/'.$id);
 
         return null;
     }

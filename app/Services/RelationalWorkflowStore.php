@@ -279,10 +279,10 @@ class RelationalWorkflowStore
                 continue;
             }
             $oldTerm = $previousTerms[$t['id']] ?? null;
-            if ($oldTerm && Arr::except($oldTerm, ['barm']) === Arr::except($t, ['barm'])) {
+            if ($oldTerm && Arr::except($oldTerm, ['barm', 'bappm']) === Arr::except($t, ['barm', 'bappm'])) {
                 DB::table('payment_terms')->where('id_payment_term', $key('terms', $t['id']))
                     ->update(['document_data' => $this->json($t), 'revision' => $workspace->revision]);
-                unset($changed['terms'][$t['id']]); // Only the BARM draft changed, so the balance projection is unchanged.
+                unset($changed['terms'][$t['id']]); // Only material document drafts changed, so the balance projection is unchanged.
 
                 continue;
             }

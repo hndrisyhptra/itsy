@@ -23,7 +23,11 @@ export type BarmResultField = keyof typeof barmResultFields;
 export const barmResultKeys = Object.keys(barmResultFields) as BarmResultField[];
 export type BarmAdjustment = {rowId:string; remarks?:string} & Partial<Record<BarmResultField,number>>;
 
+export type MaterialDocumentKind='barm'|'bappm';
+export interface MaterialSigner {name:string; title:string; nik:string}
+export type MaterialSignerSlot='waspang'|'mandor'|'inventory'|'head';
 export interface BarmDraft {
+  signatures?: Partial<Record<MaterialSignerSlot,Partial<MaterialSigner>>>;
   adjustments?: BarmAdjustment[];
   overrides: Partial<Record<BarmField, string>>;
   noReturns: boolean;
@@ -52,18 +56,57 @@ export function barmSource(s:State,p:Project,d:Deal,v:Spk,t:Term) {
     return [{rowId:row.rowId,code:item?.code??'Referensi tidak tersedia',unit:item?.unit??'',
       mandor:mandor>0?mandor:null,withdrawn:volume,used:volume,remarks:'Gudang TA'}];
   });
-  const ppHead=p.signatureUsers?.['Head of PMO'];
-  const head=(!isOperation(t)?barp.headName:'')||paymentSigner(s,p,t,'Head of PMO').name
-    ||(ppHead?.userId===p.approverUserIds?.['Head of PMO']?ppHead?.name:'')||'';
+  const ppHeadId=p.approverUserIds?.['Head of PMO'], ppHead=p.signatureUsers?.['Head of PMO'];
+  const ppDecision=ppHeadId?p.approvals?.find(a=>a.role==='Head of PMO'&&a.userId===ppHeadId&&a.decision==='Setujui'):undefined;
+  const ppSnapshot=ppHeadId&&ppHead?.userId===ppHeadId?ppHead:undefined;
+  const termHead=paymentSigner(s,p,t,'Head of PMO');
+  const signers=[
+    ...(!isOperation(t)?[{userId:barp.headUserId,name:barp.headName,nik:barp.headNik}]:[]),
+    termHead,
+    {userId:ppHeadId,name:ppDecision?.actorName||ppSnapshot?.name,nik:ppDecision?.actorNik||ppSnapshot?.nik},
+  ];
+  const signer=signers.find(candidate=>candidate.name?.trim());
+  const head=signer?.name?.trim()??'';
+  // Complete an older snapshot only from an explicitly matching account identity.
+  const headNik=signer?.nik?.trim()||(signer?.userId?signers.find(candidate=>candidate.userId===signer.userId&&candidate.nik?.trim())?.nik?.trim():'')||'';
   const defaults:Record<BarmField,string>={project,jobType:'SWAKELOLA MANDORAN',mandor:barp.mandor,
     work:project,location:barp.location?.trim()||d.location?.trim()||projectSigningPlace(p),remarks:''};
   const single=isSingleFinalBarp(t);
   return {defaults,materials, stage:single?'Rekon':`Rekon Tahap-${t.number}`,number:single?null:t.number,
     date:bakhDocumentDate(barp.date),place:barp.place?.trim()||projectSigningPlace(p),
-    waspang:barp.waspang,head};
+    waspang:barp.waspang,head,headNik,
+    signers:{
+      waspang:{name:barp.waspang,title:barmSigners[0],nik:''},
+      mandor:{name:barp.mandor,title:barmSigners[1],nik:''},
+      head:{name:head,title:barmSigners[2],nik:headNik},
+      inventory:{name:'',title:'OFF 3 INVENTORY & ASSET MANAGEMENT',nik:''},
+    }};
+
 }
 
 export type BarmSource = ReturnType<typeof barmSource>;
+
+export function materialSigners(source:BarmSource,draft:BarmDraft):Record<MaterialSignerSlot,MaterialSigner> {
+  const resolved={...source.signers,mandor:{...source.signers.mandor,name:draft.overrides.mandor??source.signers.mandor.name}};
+  for(const slot of ['waspang','mandor','inventory','head'] as const){
+    const correction=draft.signatures?.[slot],base=resolved[slot];
+    if(!correction)continue;
+    const name=correction.name?.trim()||base.name;
+    resolved[slot]={name,title:correction.title?.trim()||base.title,
+      nik:correction.nik?.trim()||(name===base.name?base.nik:'')};
+  }
+  return resolved;
+}
+
+export function bappmSource(source:BarmSource,s:State,p:Project,barm?:BarmDraft):BarmSource {
+  const inventory=s.users.filter(u=>u.active&&u.branches?.includes(p.branch)&&(!u.workUnits||u.workUnits.includes(p.unit))
+    &&/\binventory\b/i.test(u.jabatan??'')&&/\basset management\b/i.test(u.jabatan??''));
+  const inventorySigner=inventory.length===1?{...source.signers.inventory,name:inventory[0].name,title:inventory[0].jabatan!.trim()}:source.signers.inventory;
+  const adjustments=new Map(barm?.adjustments?.map(row=>[row.rowId,row]));
+  return {...source,defaults:barm?barmValues(source,barm):source.defaults,
+    materials:source.materials.map(row=>barmResultRow(row,adjustments.get(row.rowId))),
+    signers:{...(barm?materialSigners(source,barm):source.signers),inventory:inventorySigner}};
+}
 
 export function barmValues(source:BarmSource,draft:BarmDraft):Record<BarmField,string> {
   return {...source.defaults,...draft.overrides,work:draft.overrides.work??draft.overrides.project??source.defaults.work};

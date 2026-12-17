@@ -86,11 +86,11 @@ class PrototypeController extends Controller
         abort_if(strlen($request->getContent()) > 2 * 1024 * 1024, 413, 'Data transaksi terlalu besar.');
         $input = $request->validate([
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
-            'command' => ['required', 'string', 'in:saveBarm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
+            'command' => ['required', 'string', 'in:saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
             'args' => ['present', 'array', 'max:5'], 'result_id' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
         ]);
         $types = [
-            'saveBarm' => ['string', 'array'],
+            'saveBarm' => ['string', 'array'], 'saveBappm' => ['string', 'array'],
             'cancelProject' => ['string', 'array', 'string'], 'cancelPayment' => ['string', 'array', 'string'], 'resetProjectApproval' => ['string', 'array', 'string'], 'resetPaymentApproval' => ['string', 'array', 'string'],
             'createSettlementTerm' => ['string'], 'saveProjectBundle' => ['array', 'boolean', 'boolean'], 'submitProjectBundle' => ['string', 'array'], 'adoptFinancePayment' => ['string'], 'submitFinanceTerm' => ['array'], 'decideFinancePayment' => ['string', 'string', 'string', 'string'], 'saveSpkFinance' => ['array', 'string'],
             'routeLegacyFinance' => ['array', 'string'], 'decideLegacySettlementReview' => ['string', 'string', 'string', 'string'], 'setKasbonPrintSigner' => ['string', 'string', 'string'], 'settleFinancePayment' => ['string', 'string'], 'updatePaymentApm' => ['string', 'string'],
@@ -110,10 +110,10 @@ class PrototypeController extends Controller
             $rules['args.'.$i] = ['sometimes', $type];
         }
         $nested = match ($input['command']) {
-            'saveBarm' => [
+            'saveBarm', 'saveBappm' => [
                 'args' => 'required|array|size:2',
                 'args.0' => 'required|string|max:100',
-                'args.1' => 'required|array:overrides,noReturns,returns,adjustments',
+                'args.1' => 'required|array:overrides,noReturns,returns,adjustments,signatures',
                 'args.1.overrides' => 'present|array:project,jobType,mandor,work,location,remarks',
                 'args.1.overrides.*' => 'nullable|string|max:300',
                 'args.1.adjustments' => 'sometimes|array|list|max:500',
@@ -123,6 +123,11 @@ class PrototypeController extends Controller
                 'args.1.adjustments.*.mandor' => 'sometimes|required|numeric|decimal:0,3|min:0|max:1000000000',
                 'args.1.adjustments.*.used' => 'sometimes|required|numeric|decimal:0,3|min:0|max:1000000000',
                 'args.1.adjustments.*.remarks' => 'sometimes|nullable|string|max:300',
+                'args.1.signatures' => ['sometimes', $input['command'] === 'saveBappm' ? 'array:waspang,mandor,inventory,head' : 'array:waspang,mandor,head'],
+                'args.1.signatures.*' => 'array:name,title,nik',
+                'args.1.signatures.*.name' => 'sometimes|nullable|string|max:150',
+                'args.1.signatures.*.title' => 'sometimes|nullable|string|max:150',
+                'args.1.signatures.*.nik' => 'sometimes|nullable|string|max:40',
                 'args.1.noReturns' => 'required|boolean',
                 'args.1.returns' => 'present|array|list|max:500',
                 'args.1.returns.*' => 'required|array:rowId,withdrawn,used,remaining,rfc',

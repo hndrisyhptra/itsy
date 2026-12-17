@@ -27,3 +27,15 @@
   .barm-document tr,.barm-letter-signatures section{break-inside:avoid}
   .barm-document p,.barm-document h3{orphans:2;widows:2}
 }
+
+.bappm-document h2{text-decoration:none;margin-bottom:30px}
+.bappm-document .barm-letter-heading{grid-template-columns:minmax(115px,27%) 1fr;margin-bottom:17px}
+.bappm-material-table{margin:16px 0 0}
+.bappm-document .barm-data-table td{text-align:center;font-weight:700}
+.bappm-document .barm-letter-signatures{grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 10px;margin-top:29px}
+.bappm-document .barm-letter-signatures section{display:flex;flex-direction:column;align-items:center;overflow-wrap:anywhere}
+.bappm-document .barm-letter-signatures strong{text-decoration:none}
+.bappm-document .barm-letter-signatures section:not(.barm-head-signature)>b{min-height:2.5em}
+.bappm-document .barm-wet-signature{height:52px;flex:none}
+.barm-signer-fields{min-width:0;border:1px solid var(--border);border-radius:6px;padding:10px 12px}
+.barm-signer-fields legend{padding:0 4px;font-weight:600}

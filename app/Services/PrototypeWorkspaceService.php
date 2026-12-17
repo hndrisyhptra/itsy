@@ -344,7 +344,7 @@ class PrototypeWorkspaceService
                 ->join('boq_lines as b', 'b.id_boq', '=', 'c.boq_line_id')->join('project_plans as p', 'p.id_pp', '=', 'b.root_pp_id')
                 ->where('p.workspace_id', $row->id)->select('volume_balances.*');
             // New roots and BARM metadata edits cannot move existing stock.
-            $trackVolume = ! $newRootDraft && $domainCommand !== 'saveBarm';
+            $trackVolume = ! $newRootDraft && ! in_array($domainCommand, ['saveBarm', 'saveBappm'], true);
             $balances = ! $trackVolume ? collect() : $balanceQuery()->get()->keyBy('boq_component_id');
             $row->revision++;
             app(RelationalWorkflowStore::class)->write($row, $state, $before);

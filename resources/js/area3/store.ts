@@ -98,7 +98,7 @@ async function commit(command: Command, resultId?: string, scan?: { termId: stri
     persistenceError = `${message} Perubahan belum dikonfirmasi; data terakhir yang berhasil dimuat ditampilkan kembali. Draft formulir tetap tersedia.`;
     // Keep PP editor input mounted on a failed save; its explicit save handler shows the error.
     // Package/SPK forms and decision cards show their own errors; retain inputs and exact target.
-    const localApprovalError=['submitProjectBundle','saveSpk','saveSpkFinance','cancelProject','cancelPayment','saveBarm','decideProject','decide','decideFinancePayment','decideLegacySettlementReview','resetProjectApproval','resetPaymentApproval'].includes(command.command);
+    const localApprovalError=['submitProjectBundle','saveSpk','saveSpkFinance','cancelProject','cancelPayment','saveBarm','saveBappm','decideProject','decide','decideFinancePayment','decideLegacySettlementReview','resetProjectApproval','resetPaymentApproval'].includes(command.command);
     if(scan?.kind!=='work-evidence'&&!projectSave&&!localApprovalError)window.dispatchEvent(new CustomEvent('area3:server-error',{detail:persistenceError}));
     throw new Error(persistenceError);
   } finally { clearTimeout(timeout); persistencePending=false; persistenceChecking=false; emit(); }
