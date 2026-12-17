@@ -49,8 +49,8 @@ export function barmSource(s:State,p:Project,d:Deal,v:Spk,t:Term) {
   const materialContracts=new Set(d.rows.filter(row=>row.m).map(row=>row.rowId));
   // Lampiran BA RP uses this same ledger. When both components exist, zero material is a real value.
   const materials=termVolumeData(s,p,d,v,t).rows
-    .filter(row=>row.component==='m'||(!materialContracts.has(row.rowId)&&materialBoq.has(row.rowId)))
-    .map(row=>({rowId:row.rowId,code:row.code,unit:row.unit,
+    .filter(row=>row.component==='m'||!materialContracts.has(row.rowId))
+    .map(row=>({rowId:row.rowId,code:row.code,unit:row.unit,hasMaterial:row.component==='m'||materialBoq.has(row.rowId),
       mandor:row.component==='m'&&row.current>0?row.current:null,withdrawn:row.current,used:row.current,remarks:'Gudang TA'}));
   const ppHeadId=p.approverUserIds?.['Head of PMO'], ppHead=p.signatureUsers?.['Head of PMO'];
   const ppDecision=ppHeadId?p.approvals?.find(a=>a.role==='Head of PMO'&&a.userId===ppHeadId&&a.decision==='Setujui'):undefined;
@@ -101,7 +101,7 @@ export function bappmSource(source:BarmSource,s:State,p:Project,barm?:BarmDraft)
   const inventorySigner=inventory.length===1?{...source.signers.inventory,name:inventory[0].name,title:inventory[0].jabatan!.trim()}:source.signers.inventory;
   const adjustments=new Map(barm?.adjustments?.map(row=>[row.rowId,row]));
   return {...source,defaults:barm?{...barmValues(source,barm),place:source.defaults.place,date:source.defaults.date}:source.defaults,
-    materials:source.materials.map(row=>barmResultRow(row,adjustments.get(row.rowId))),
+    materials:source.materials.filter(row=>row.hasMaterial).map(row=>barmResultRow(row,adjustments.get(row.rowId))),
     signers:{...(barm?materialSigners(source,barm):source.signers),inventory:inventorySigner}};
 }
 

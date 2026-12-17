@@ -84,7 +84,7 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
   const materialIndex=useMemo(()=>new Map(source.materials.map(row=>[row.rowId,row])),[source]);
   const chosen=new Set(draft.returns.map(row=>row.rowId));
   const editable=operational(s);
-  const staleReturns=!draft.noReturns&&draft.returns.some(row=>!materialIndex.has(row.rowId));
+  const staleReturns=!draft.noReturns&&draft.returns.some(row=>!materialIndex.get(row.rowId)?.hasMaterial);
   const adjustments=useMemo(()=>new Map(draft.adjustments?.map(row=>[row.rowId,row])),[draft.adjustments]);
   const staleResults=[...adjustments.keys()].some(id=>!materialIndex.has(id));
   const invalidResults=[...adjustments.values()].some(row=>barmResultKeys.some(key=>row[key]!==undefined&&!validQuantity(row[key])));
@@ -111,7 +111,7 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
     setDraft(old=>({...old,returns:old.returns.map(row=>row.rowId===rowId?{...row,...values}:row)}));
   }
   function addReturn() {
-    if(!materialIndex.has(selected)||chosen.has(selected))return;
+    if(!materialIndex.get(selected)?.hasMaterial||chosen.has(selected))return;
     setDraft(old=>({...old,returns:[...old.returns,{...blankReturn(),rowId:selected}]}));
     setReturnPage(Math.ceil((draft.returns.length+1)/PAGE_SIZE));
     setSelected('');
@@ -142,7 +142,7 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
       setDraft(syncBarmVolumes);
       setEmptyVolume(undefined);
       setMaterialPage(1);
-      toast('Volume mengikuti BA RP terbaru. Klik Simpan Draf untuk menyimpan perubahan.');
+      toast('Designator dan volume aktual mengikuti Lampiran BARP termin ini. Klik Simpan Draf untuk menyimpan perubahan.');
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
@@ -199,9 +199,9 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
     {error&&<Notice tone="error">{error}</Notice>}
     <Card title={`Header ${label}`}>{fields(['project','jobType','mandor'])}</Card>
     {!bappm&&<Card title="1. Obyek Rekonsiliasi">{fields(['work','location','remarks'])}</Card>}
-    <Card title={bappm?'Pemakaian Material':'2. Hasil Rekonsiliasi'} subtitle={editable?(bappm?'Nilai awal mengikuti BARM yang tersimpan atau Lampiran BA RP. Kosongkan isian untuk memakai nilai awal.':'Volume awal mengikuti Lampiran BA RP dan keterangan awal adalah Gudang TA. Kosongkan isian untuk memakai nilai awal.'):'Volume rekonsiliasi untuk tahap yang dipilih.'}>
+    <Card title={bappm?'Pemakaian Material':'2. Hasil Rekonsiliasi'} subtitle={editable?(bappm?'Nilai awal mengikuti BARM yang tersimpan atau Lampiran BA RP. Kosongkan isian untuk memakai nilai awal.':'Designator dan volume awal mengikuti kolom VOL termin ini pada Lampiran BARP. Kosongkan isian untuk memakai nilai aktual.'):'Volume rekonsiliasi untuk tahap yang dipilih.'}>
       {!bappm&&editable&&<div className="actions"><Button disabled={busy||persistencePending||draftChangedOnServer} confirm="Ganti koreksi volume poin 2 dengan nilai dari BA RP terbaru?" onClick={()=>void syncFromBarp()}><RefreshCw size={15}/> Sinkronkan dari BA RP</Button></div>}
-      {!source.materials.length&&<Notice tone="warning">Belum ada designator material pada Lampiran BA RP untuk pembayaran ini.</Notice>}
+      {!source.materials.length&&<Notice tone="warning">Belum ada designator pada Lampiran BARP untuk pembayaran ini.</Notice>}
       {invalidResults&&<Notice tone="error">Volume hasil rekonsiliasi harus nonnegatif dengan maksimal tiga angka desimal.</Notice>}
       {staleResults&&<Notice tone="warning">Ada koreksi untuk designator yang sudah tidak tersedia. {editable&&<Button disabled={busy} confirm="Hapus koreksi untuk designator yang sudah tidak tersedia?" onClick={()=>setDraft(old=>({...old,adjustments:old.adjustments?.filter(row=>materialIndex.has(row.rowId))}))}>Hapus koreksi tersebut</Button>}</Notice>}
       <div className="table-scroll"><table className="barm-form-table"><BarmStageHeader stage={source.stage}/>
@@ -230,7 +230,7 @@ function BarmEditor({s,p,d,v,t,kind}:{s:State;p:Project;d:Deal;v:Spk;t:Term;kind
       <label className="barm-return-check"><input type="checkbox" checked={draft.noReturns} disabled={!editable||busy} onChange={e=>setDraft(old=>({...old,noReturns:e.target.checked}))}/> Tidak ada pengembalian material</label>
       {!draft.noReturns&&editable&&<div className="barm-add-return">
         <Field label="Designator Material"><select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}>
-          <option value="">{bappm?'Pilih designator dari Pemakaian Material':'Pilih designator dari poin 2'}</option>{source.materials.map(row=><option value={row.rowId} key={row.rowId} disabled={chosen.has(row.rowId)}>{row.code} · {row.unit}</option>)}
+          <option value="">{bappm?'Pilih designator dari Pemakaian Material':'Pilih designator dari poin 2'}</option>{source.materials.filter(row=>row.hasMaterial).map(row=><option value={row.rowId} key={row.rowId} disabled={chosen.has(row.rowId)}>{row.code} · {row.unit}</option>)}
         </select></Field><Button disabled={!selected||busy||chosen.has(selected)} onClick={addReturn}>Tambah Material</Button>
       </div>}
       {staleReturns&&<Notice tone="error">Hapus designator pengembalian yang sudah tidak ada pada Lampiran BA RP.</Notice>}

@@ -31,7 +31,9 @@ test('BARM uses the exact BA RP stage, its header and material component quantit
   assert.deepEqual(source.materials.slice(0,2).map(row=>[row.rowId,row.withdrawn,row.mandor,row.remarks]),[
     [first.rowId,23,23,'Gudang TA'],[second.rowId,7,null,'Gudang TA'],
   ]);
-  assert.ok(!source.materials.some(row=>row.rowId===serviceOnly.rowId));
+  const service=source.materials.find(row=>row.rowId===serviceOnly.rowId)!;
+  assert.deepEqual([service.withdrawn,service.used,service.mandor,service.hasMaterial],[99,99,null,false]);
+  assert.ok(!bappmSource(source,s,p).materials.some(row=>row.rowId===serviceOnly.rowId));
   assert.equal(barmSource(s,p,d,v,{...t,number:1,type:'Final'}).stage,'Rekon');
   assert.equal(barmSource(s,p,d,v,{...t,type:'Final'}).stage,'Rekon Tahap-2');
   assert.equal(JSON.stringify(s),before);

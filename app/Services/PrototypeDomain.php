@@ -885,7 +885,11 @@ class PrototypeDomain
         $root = $project['rootId'] === $project['id'] ? $project : $this->record('projects', $project['rootId']);
         $boq = array_column($root['boq'], null, 'id');
         $materialIds = [];
+        $actualIds = [];
         foreach ($deal['rows'] as $row) {
+            if ($row['m'] || $row['s']) {
+                $actualIds[$row['rowId']] = true;
+            }
             if ($row['m'] || ($row['s'] && isset($boq[$row['rowId']]['m']))) {
                 $materialIds[$row['rowId']] = true;
             }
@@ -905,8 +909,9 @@ class PrototypeDomain
             $overrides[$field] = $this->text($value ?? '', 300);
         }
         $adjustments = [];
+        $adjustableIds = $kind === 'barm' ? $actualIds : $materialIds;
         foreach ($form['adjustments'] ?? [] as $row) {
-            abort_unless(isset($materialIds[$row['rowId']]), 422, 'Designator koreksi volume harus berasal dari daftar material BA RP yang dipilih.');
+            abort_unless(isset($adjustableIds[$row['rowId']]), 422, 'Designator koreksi volume harus berasal dari Lampiran BA RP yang dipilih.');
             $volumes = array_intersect_key($row, array_flip(['withdrawn', 'mandor', 'used']));
             $remarks = $this->text($row['remarks'] ?? '', 300);
             $correction = array_map(fn ($value) => $this->number((float) $value, true), $volumes);
