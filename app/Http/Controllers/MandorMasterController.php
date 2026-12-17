@@ -60,6 +60,16 @@ class MandorMasterController extends Controller
         return response()->json($master->detail($workspaces->workspace($request), $mandor))->header('Cache-Control', 'private, no-store');
     }
 
+    public function receiptEvidence(Request $request, string $term, MandorMaster $master, PrototypeWorkspaceService $workspaces, UploadQueue $queue)
+    {
+        $master->account();
+        $workspace = $workspaces->workspace($request);
+        $payment = $queue->term($workspace, $term);
+        abort_if(($payment['status'] ?? '') === 'Cancel' || empty($payment['receipt']['mandor']), 422, 'Simpan kuitansi sebelum membuka eviden Mandor.');
+
+        return response()->json(['matches' => $master->receiptEvidence($workspace, $payment['receipt']['mandor'])])->header('Cache-Control', 'private, no-store');
+    }
+
     public function store(Request $request, MandorMaster $master, PrototypeWorkspaceService $workspaces)
     {
         $master->account();

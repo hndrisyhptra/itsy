@@ -86,11 +86,11 @@ class PrototypeController extends Controller
         abort_if(strlen($request->getContent()) > 2 * 1024 * 1024, 413, 'Data transaksi terlalu besar.');
         $input = $request->validate([
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
-            'command' => ['required', 'string', 'in:saveBaEvidence,removeBaEvidenceFile,saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
+            'command' => ['required', 'string', 'in:saveReceipt,saveBaEvidence,removeBaEvidenceFile,saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
             'args' => ['present', 'array', 'max:5'], 'result_id' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
         ]);
         $types = [
-            'saveBaEvidence' => ['string', 'array'], 'removeBaEvidenceFile' => ['string', 'string'],
+            'saveReceipt' => ['string', 'array'], 'saveBaEvidence' => ['string', 'array'], 'removeBaEvidenceFile' => ['string', 'string'],
             'saveBarm' => ['string', 'array'], 'saveBappm' => ['string', 'array'],
             'cancelProject' => ['string', 'array', 'string'], 'cancelPayment' => ['string', 'array', 'string'], 'resetProjectApproval' => ['string', 'array', 'string'], 'resetPaymentApproval' => ['string', 'array', 'string'],
             'createSettlementTerm' => ['string'], 'saveProjectBundle' => ['array', 'boolean', 'boolean'], 'submitProjectBundle' => ['string', 'array'], 'adoptFinancePayment' => ['string'], 'submitFinanceTerm' => ['array'], 'decideFinancePayment' => ['string', 'string', 'string', 'string'], 'saveSpkFinance' => ['array', 'string'],
@@ -111,6 +111,16 @@ class PrototypeController extends Controller
             $rules['args.'.$i] = ['sometimes', $type];
         }
         $nested = match ($input['command']) {
+            'saveReceipt' => [
+                'args' => 'required|array|size:2', 'args.0' => 'required|string|max:100',
+                'args.1' => 'required|array:number,payer,amount,words,purpose,place,date,mandor,approver,approverTitle',
+                'args.1.number' => 'nullable|string|max:100', 'args.1.payer' => 'required|string|max:150',
+                'args.1.amount' => 'required|numeric|decimal:0,2|min:0.01|max:1000000000000',
+                'args.1.words' => 'nullable|string|max:350', 'args.1.purpose' => 'required|string|max:400',
+                'args.1.place' => 'required|string|max:150', 'args.1.date' => 'required|date_format:Y-m-d',
+                'args.1.mandor' => 'required|string|max:150', 'args.1.approver' => 'nullable|string|max:150',
+                'args.1.approverTitle' => 'nullable|string|max:150',
+            ],
             'saveBaEvidence' => [
                 'args' => 'required|array|size:2', 'args.0' => 'required|string|max:100',
                 'args.1' => 'required|array:project,place,date,decision,signatures',

@@ -29,6 +29,7 @@ const WorkDocumentEditor=lazy(()=>import('./work-documents').then(m=>({default:m
 const NewWorkDocument=lazy(()=>import('./work-documents').then(m=>({default:m.NewWorkDocument})));
 const MaterialReconciliation=lazy(()=>import('./barm').then(m=>({default:m.MaterialReconciliation})));
 const BaEvidence=lazy(()=>import('./ba-evidence').then(m=>({default:m.BaEvidence})));
+const Receipt=lazy(()=>import('./receipt').then(m=>({default:m.Receipt})));
 const BappDetail=lazy(()=>import('./payments').then(m=>({default:m.BappDetail})));
 import { selectActor } from './domain';
 const MasterKhs=lazy(()=>import('./management').then(m=>({default:m.MasterKhs})));
@@ -44,13 +45,14 @@ const NAV = [
   { path: '/spk', label: 'SPK', icon: FileSignature }, { path: '/ba-pp', label: 'BA RP & BA PP', icon: ClipboardCheck },
   { path: '/barm', label: 'BARM & BAPPM', icon: ClipboardCheck },
   { path: '/ba-eviden', label: 'BA Eviden', icon: ClipboardCheck },
+  { path: '/kuitansi', label: 'Kuitansi & Eviden Mandor', icon: ReceiptText },
   { path: '/termin', label: 'Pembayaran', icon: ReceiptText }, { path: '/inbox', label: 'Inbox Approval', icon: Inbox },
   { path: '/master-designator', label: 'Master Designator', icon: Database }, { path: '/master-mandor', label: 'Master Mandor', icon: Users }, { path: '/budgeting-pid', label: 'Master Budgeting PID', icon: Database }, { path: '/laporan', label: 'Laporan', icon: ChartNoAxesCombined },
   { path: '/pengaturan', label: 'Pengaturan', icon: Settings },
 ];
 export default function App() {
   const s = useStore(), path = usePath(), clean = path.split('?')[0], parts = clean.split('/').filter(Boolean), module = parts[0] ?? 'dashboard', id = parts[1];
-  const navModule = module === 'ba-rp' ? 'ba-pp' : module==='bappm' ? 'barm' : module === 'boq' ? 'project-plan' : module === 'ba-kh' ? 'spk' : module === 'master-khs' ? 'master-designator' : module;
+  const navModule = module === 'ba-rp' ? 'ba-pp' : module==='bappm' ? 'barm' : module==='eviden-mandor'?'kuitansi':module === 'boq' ? 'project-plan' : module === 'ba-kh' ? 'spk' : module === 'master-khs' ? 'master-designator' : module;
   const [collapsed, collapse] = useState(false), [mobile, setMobile] = useState(false), [query, setQuery] = useState(''), [panel, setPanel] = useState(''), [theme, setTheme] = useState<Theme>(readTheme);
   const [scenario, setScenario] = useState(''), [mastersOpen,setMastersOpen]=useState(navModule==='master-designator'),[workOpen,setWorkOpen]=useState(navModule==='ba-pp'),[materialOpen,setMaterialOpen]=useState(navModule==='barm');
   const [inboxSyncStatus,setInboxSyncStatus]=useState('Inbox diperbarui otomatis setiap 15 detik.');
@@ -81,6 +83,7 @@ export default function App() {
     content = <MaterialReconciliation key={clean} s={s} kind={kind} id={legacyBappm?parts[2]:id}/>;
   }
   else if (module === 'ba-eviden') content = <BaEvidence key={id??'evidence-list'} s={s} id={id} attachment={parts[2]==='lampiran'}/>;
+  else if (module === 'kuitansi' || module === 'eviden-mandor') content = <Receipt key={clean} s={s} id={id} evidence={module==='eviden-mandor'}/>;
   else if (module === 'termin') content = id==='list-payment'?<FinancePaymentList s={s}/>:id==='new'?<NewWorkDocument s={s}/>:!id?<Terms s={s}/> : <TermEditor key={`${s.scenario}-${id}`} s={s} id={id}/>;
   else if (module === 'inbox') content = <ApprovalInbox s={s}/>;
   else if (module === 'ba-pp') content = id ? <BappDetail key={`${s.scenario}-${id}`} s={s} id={id}/> : <WorkDocuments s={s} tab="bapp"/>;

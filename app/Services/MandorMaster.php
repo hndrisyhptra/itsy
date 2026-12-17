@@ -74,6 +74,23 @@ class MandorMaster
         return ['id' => $r->id_mandor, 'name' => $r->name, 'version' => (int) $r->version, 'ready' => (bool) ($r->ktp_file_id && $r->bank_file_id), 'profile' => $this->unpack($r), 'ktpFileId' => $r->ktp_file_id, 'bankFileId' => $r->bank_file_id];
     }
 
+    public function receiptEvidence(PrototypeWorkspace $w, string $name): array
+    {
+        $this->account();
+        $normalized = mb_strtolower(trim($name));
+        $available = function (?string $id, ?string $key) use ($w): ?string {
+            return $key && str_starts_with($key, 'mandor-private/'.$w->id.'/') && Storage::disk('local')->exists($key) ? $id : null;
+        };
+
+        return $this->query($w)->whereRaw('LOWER(m.name) = ?', [$normalized])
+            ->leftJoin('mandor_files as k', fn ($join) => $join->on('k.id_mandor_file', '=', 'm.ktp_file_id')->on('k.mandor_id', '=', 'm.id_mandor')->where('k.kind', 'master-ktp'))
+            ->leftJoin('mandor_files as b', fn ($join) => $join->on('b.id_mandor_file', '=', 'm.bank_file_id')->on('b.mandor_id', '=', 'm.id_mandor')->where('b.kind', 'master-bank'))
+            ->orderBy('m.id_mandor')->get(['m.id_mandor', 'm.name', 'm.ktp_file_id', 'm.bank_file_id', 'k.storage_key as ktp_key', 'b.storage_key as bank_key'])
+            ->filter(fn ($r) => mb_strtolower(trim($r->name)) === $normalized)
+            ->map(fn ($r) => ['id' => $r->id_mandor, 'name' => $r->name, 'ktpFileId' => $available($r->ktp_file_id, $r->ktp_key), 'bankFileId' => $available($r->bank_file_id, $r->bank_key)])
+            ->values()->all();
+    }
+
     private function replay(string $uuid, string $hash, ?string $legacyHash = null): bool
     {
         $r = DB::table('mandor_changes')->where('id_mandor_change', $uuid)->first(['actor_user_id', 'payload_hash']);

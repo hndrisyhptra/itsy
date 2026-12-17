@@ -45,6 +45,7 @@ class PrototypeDomain
             'selectActor' => $this->selectActor($args[0] ?? ''),
             '_attachTermScan' => $this->attachTermScan($args[0] ?? '', $this->object($args[1] ?? null)),
             'saveBaEvidence' => $this->saveBaEvidence($args[0] ?? '', $this->object($args[1] ?? null)),
+            'saveReceipt' => $this->saveReceipt($args[0] ?? '', $this->object($args[1] ?? null)),
             '_attachBaEvidenceFile' => $this->attachTermWorkEvidence($args[0] ?? '', $this->object($args[1] ?? null), true),
             'removeBaEvidenceFile' => $this->removeTermWorkEvidence($args[0] ?? '', $args[1] ?? '', true),
             '_attachTermWorkEvidence' => $this->attachTermWorkEvidence($args[0] ?? '', $this->object($args[1] ?? null)),

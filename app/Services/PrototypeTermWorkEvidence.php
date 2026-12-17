@@ -40,6 +40,24 @@ trait PrototypeTermWorkEvidence
         return null;
     }
 
+    private function saveReceipt(string $id, array $input): null
+    {
+        $this->admin();
+        [$term, , , $project] = $this->supportDocumentContext($id);
+        $this->required($input, ['payer', 'purpose', 'place', 'mandor']);
+        $amount = $this->number($input['amount'] ?? null);
+        abort_if($amount <= 0 || round($amount, 2) !== $amount, 422, 'Nominal kuitansi harus positif dan maksimal dua desimal.');
+        $receipt = ['amount' => $amount, 'date' => $this->date($input['date'] ?? '')];
+        foreach (['number' => 100, 'payer' => 150, 'words' => 350, 'purpose' => 400, 'place' => 150, 'mandor' => 150, 'approver' => 150, 'approverTitle' => 150] as $field => $limit) {
+            $receipt[$field] = $this->text($input[$field] ?? '', $limit);
+        }
+        $term['receipt'] = $receipt;
+        $this->put('terms', $term);
+        $this->log('Kuitansi disimpan', $project['no'].' · Termin '.$term['number'], '/kuitansi/'.$id);
+
+        return null;
+    }
+
     private function attachTermWorkEvidence(string $id, array $input, bool $baEvidence = false): null
     {
         $this->admin();

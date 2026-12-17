@@ -32,7 +32,7 @@ export function confirmsProjectSave(data:unknown,command:Command,requestId:strin
 }
 
 /** Exact target of commands that have a bounded, server-owned proof plus durable receipt. */
-const COMMAND_COLLECTIONS:Record<string,'projects'|'deals'|'spks'|'terms'|'bapps'>={saveProject:'projects',saveProjectBundle:'projects',submitProjectBundle:'projects',decideProject:'projects',saveDeal:'deals',saveSpk:'spks',saveSpkFinance:'spks',saveBaEvidence:'terms',removeBaEvidenceFile:'terms',saveBarm:'terms',saveBappm:'terms',cancelPayment:'terms',saveTerm:'terms',submitFinanceTerm:'terms',decide:'terms',decideFinancePayment:'terms',attestBarp:'terms',prepareBapp:'terms',settleFinancePayment:'terms',recordApm:'terms',recordPayment:'terms',updatePaymentApm:'terms',attestBapp:'bapps'};
+const COMMAND_COLLECTIONS:Record<string,'projects'|'deals'|'spks'|'terms'|'bapps'>={saveProject:'projects',saveProjectBundle:'projects',submitProjectBundle:'projects',decideProject:'projects',saveDeal:'deals',saveSpk:'spks',saveSpkFinance:'spks',saveReceipt:'terms',saveBaEvidence:'terms',removeBaEvidenceFile:'terms',saveBarm:'terms',saveBappm:'terms',cancelPayment:'terms',saveTerm:'terms',submitFinanceTerm:'terms',decide:'terms',decideFinancePayment:'terms',attestBarp:'terms',prepareBapp:'terms',settleFinancePayment:'terms',recordApm:'terms',recordPayment:'terms',updatePaymentApm:'terms',attestBapp:'bapps'};
 export function commandTarget(command:Command):{collection:'projects'|'deals'|'spks'|'terms'|'bapps';documentId:string}|null{
 
  const collection=Object.hasOwn(COMMAND_COLLECTIONS,command.command)?COMMAND_COLLECTIONS[command.command]:undefined,arg=command.args[0],id=arg&&typeof arg==='object'?(arg as {id?:unknown}).id:arg;

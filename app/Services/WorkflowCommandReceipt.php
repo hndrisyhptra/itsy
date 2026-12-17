@@ -37,7 +37,7 @@ final class WorkflowCommandReceipt
             'saveProject', 'saveProjectBundle', 'submitProjectBundle', 'decideProject' => 'projects',
             'saveDeal' => 'deals',
             'saveSpk', 'saveSpkFinance' => 'spks',
-            'saveBarm', 'saveBappm', 'saveBaEvidence', 'removeBaEvidenceFile', 'cancelPayment', 'saveTerm', 'submitFinanceTerm', 'decide', 'decideFinancePayment', 'attestBarp', 'prepareBapp', 'settleFinancePayment', 'recordApm', 'recordPayment', 'updatePaymentApm' => 'terms',
+            'saveBarm', 'saveBappm', 'saveReceipt', 'saveBaEvidence', 'removeBaEvidenceFile', 'cancelPayment', 'saveTerm', 'submitFinanceTerm', 'decide', 'decideFinancePayment', 'attestBarp', 'prepareBapp', 'settleFinancePayment', 'recordApm', 'recordPayment', 'updatePaymentApm' => 'terms',
             'attestBapp' => 'bapps',
             default => null,
         };

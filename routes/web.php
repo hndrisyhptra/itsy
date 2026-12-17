@@ -91,10 +91,12 @@ Route::middleware(PrivatePrototype::class)->group(function () {
             ->where('term', '[a-zA-Z0-9-]{3,100}')->middleware('throttle:prototype-scans')->name('prototype.ba-evidence.store');
         Route::get('/api/prototype/payments/{term}/ba-evidence/{evidence}', [TermWorkEvidenceController::class, 'show'])
             ->where('term', '[a-zA-Z0-9-]{3,100}')->whereUuid('evidence')->name('prototype.ba-evidence.show');
+        Route::get('/api/prototype/payments/{term}/receipt-evidence', [MandorMasterController::class, 'receiptEvidence'])
+            ->where('term', '[a-zA-Z0-9-]{3,100}');
         Route::get('/', fn () => redirect()->route('prototype.dashboard'));
         Route::get('/dashboard', [PrototypeController::class, 'show'])->name('prototype.dashboard');
         Route::get('/{module}/{path?}', [PrototypeController::class, 'show'])
-            ->where('module', 'project-plan|boq|ba-kh|spk|ba-rp|termin|inbox|ba-pp|barm|bappm|ba-eviden|master-designator|master-khs|master-mandor|budgeting-pid|laporan|pengaturan')
+            ->where('module', 'project-plan|boq|ba-kh|spk|ba-rp|termin|inbox|ba-pp|barm|bappm|ba-eviden|kuitansi|eviden-mandor|master-designator|master-khs|master-mandor|budgeting-pid|laporan|pengaturan')
             ->where('path', '[a-zA-Z0-9/-]+');
     });
 });

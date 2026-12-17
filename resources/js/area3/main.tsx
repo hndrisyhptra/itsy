@@ -4,6 +4,7 @@ import App from './App';
 import { appUrl, boot } from './laravel';
 import './styles.css';
 import './barm.css';
+import './receipt.css';
 import './confirmation.css';
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: '' };
