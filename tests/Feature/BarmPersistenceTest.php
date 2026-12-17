@@ -44,6 +44,7 @@ class BarmPersistenceTest extends TestCase
         $payload['revision'] = PrototypeWorkspace::firstOrFail()->revision;
         $rowId = $state['deals'][0]['rows'][0]['rowId'];
         $payload['args'][1] = ['overrides' => [], 'noReturns' => false,
+            'excludedRowIds' => [$rowId],
             'adjustments' => [['rowId' => $rowId, 'withdrawn' => 8, 'mandor' => 0, 'used' => 7.25, 'remarks' => 'Gudang Cabang']], 'returns' => [[
             'rowId' => $rowId, 'withdrawn' => 8,
             'used' => 7.5, 'remaining' => 0.5, 'rfc' => 'RFC-QA',
@@ -53,7 +54,8 @@ class BarmPersistenceTest extends TestCase
             ->assertJsonPath('state.terms.0.barm.adjustments.0.mandor', 0)
             ->assertJsonPath('state.terms.0.actuals', $state['terms'][0]['actuals']);
         $this->getJson('/api/prototype/state')->assertOk()->assertJsonPath('state.terms.0.barm.adjustments.0.withdrawn', 8)
-            ->assertJsonPath('state.terms.0.barm.adjustments.0.remarks', 'Gudang Cabang');
+            ->assertJsonPath('state.terms.0.barm.adjustments.0.remarks', 'Gudang Cabang')
+            ->assertJsonPath('state.terms.0.barm.excludedRowIds.0', $rowId);
         $payload['request_id'] = (string) Str::uuid();
         $payload['revision'] = PrototypeWorkspace::firstOrFail()->revision;
         $payload['args'][1]['adjustments'][0]['rowId'] = 'outside-barp';
@@ -65,6 +67,10 @@ class BarmPersistenceTest extends TestCase
         $this->postJson('/api/prototype/commands', $payload)->assertUnprocessable()->assertJsonValidationErrors('args.1.returns.0.remaining');
         $payload['args'][1]['returns'] = [];
         $this->postJson('/api/prototype/commands', $payload)->assertOk()->assertJsonMissingPath('state.terms.0.barm.adjustments');
+        $payload['request_id'] = (string) Str::uuid();
+        $payload['revision'] = PrototypeWorkspace::firstOrFail()->revision;
+        $payload['args'][1]['excludedRowIds'] = ['outside-barp'];
+        $this->postJson('/api/prototype/commands', $payload)->assertUnprocessable();
         $this->assertDatabaseCount('volume_movements', 0);
     }
     public function test_bappm_and_barm_keep_separate_signature_drafts(): void

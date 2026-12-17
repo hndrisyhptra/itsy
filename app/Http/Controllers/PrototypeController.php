@@ -140,7 +140,9 @@ class PrototypeController extends Controller
             'saveBarm', 'saveBappm' => [
                 'args' => 'required|array|size:2',
                 'args.0' => 'required|string|max:100',
-                'args.1' => 'required|array:overrides,noReturns,returns,adjustments,signatures',
+                'args.1' => ['required', $input['command'] === 'saveBarm' ? 'array:overrides,noReturns,returns,adjustments,signatures,excludedRowIds' : 'array:overrides,noReturns,returns,adjustments,signatures'],
+                'args.1.excludedRowIds' => 'sometimes|array|list|max:500',
+                'args.1.excludedRowIds.*' => 'required|string|max:100|distinct:strict',
                 'args.1.overrides' => 'present|array:project,jobType,mandor,work,location,remarks,place,date',
                 'args.1.overrides.*' => 'nullable|string|max:300',
                 'args.1.overrides.place' => 'sometimes|nullable|string|max:150',

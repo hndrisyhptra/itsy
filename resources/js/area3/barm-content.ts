@@ -28,6 +28,7 @@ export type MaterialDocumentKind='barm'|'bappm';
 export interface MaterialSigner {name:string; title:string; nik:string}
 export type MaterialSignerSlot='waspang'|'mandor'|'inventory'|'head';
 export interface BarmDraft {
+  excludedRowIds?: string[];
   signatures?: Partial<Record<MaterialSignerSlot,Partial<MaterialSigner>>>;
   adjustments?: BarmAdjustment[];
   overrides: Partial<Record<BarmField, string>>;
@@ -50,7 +51,7 @@ export function barmSource(s:State,p:Project,d:Deal,v:Spk,t:Term) {
   // Lampiran BA RP uses this same ledger. When both components exist, zero material is a real value.
   const materials=termVolumeData(s,p,d,v,t).rows
     .filter(row=>row.component==='m'||!materialContracts.has(row.rowId))
-    .map(row=>({rowId:row.rowId,code:row.code,unit:row.unit,hasMaterial:row.component==='m'||materialBoq.has(row.rowId),
+    .map(row=>({rowId:row.rowId,code:row.code.replace(/^[JM]-/i,''),unit:row.unit,hasMaterial:row.component==='m'||materialBoq.has(row.rowId),
       mandor:row.component==='m'&&row.current>0?row.current:null,withdrawn:row.current,used:row.current,remarks:'Gudang TA'}));
   const ppHeadId=p.approverUserIds?.['Head of PMO'], ppHead=p.signatureUsers?.['Head of PMO'];
   const ppDecision=ppHeadId?p.approvals?.find(a=>a.role==='Head of PMO'&&a.userId===ppHeadId&&a.decision==='Setujui'):undefined;
@@ -99,9 +100,8 @@ export function bappmSource(source:BarmSource,s:State,p:Project,barm?:BarmDraft)
   const inventory=s.users.filter(u=>u.active&&u.branches?.includes(p.branch)&&(!u.workUnits||u.workUnits.includes(p.unit))
     &&/\binventory\b/i.test(u.jabatan??'')&&/\basset management\b/i.test(u.jabatan??''));
   const inventorySigner=inventory.length===1?{...source.signers.inventory,name:inventory[0].name,title:inventory[0].jabatan!.trim()}:source.signers.inventory;
-  const adjustments=new Map(barm?.adjustments?.map(row=>[row.rowId,row]));
   return {...source,defaults:barm?{...barmValues(source,barm),place:source.defaults.place,date:source.defaults.date}:source.defaults,
-    materials:source.materials.filter(row=>row.hasMaterial).map(row=>barmResultRow(row,adjustments.get(row.rowId))),
+    materials:barm?barmResults(source,barm):source.materials.filter(row=>row.hasMaterial),
     signers:{...(barm?materialSigners(source,barm):source.signers),inventory:inventorySigner}};
 }
 
@@ -131,11 +131,19 @@ export function syncBarmVolumes(draft:BarmDraft):BarmDraft {
   return {...draft,adjustments:draft.adjustments?.flatMap(({rowId,remarks})=>remarks?.trim()?[{rowId,remarks}]:[])};
 }
 
+export function visibleBarmRows(source:BarmSource,draft:BarmDraft) {
+  const excluded=new Set(draft.excludedRowIds);
+  return source.materials.filter(row=>!excluded.has(row.rowId));
+}
+
+function barmResults(source:BarmSource,draft:BarmDraft) {
+  const corrections=new Map(draft.adjustments?.map(row=>[row.rowId,row]));
+  return visibleBarmRows(source,draft).map(row=>barmResultRow(row,corrections.get(row.rowId)));
+}
+
 export function barmDocumentData(source:BarmSource,draft:BarmDraft) {
   const values=barmValues(source,draft);
-  const items=new Map(source.materials.map(row=>[row.rowId,row]));
-  const adjustments=new Map(draft.adjustments?.map(row=>[row.rowId,row]));
-  const results=source.materials.map(row=>barmResultRow(row,adjustments.get(row.rowId)));
+  const results=barmResults(source,draft),items=new Map(results.map(row=>[row.rowId,row]));
   const returns=draft.noReturns?[]:draft.returns.flatMap(row=>{
     const item=items.get(row.rowId);
     return item?[{...row,code:item.code,unit:item.unit}]:[];

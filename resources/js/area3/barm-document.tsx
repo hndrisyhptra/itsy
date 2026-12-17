@@ -1,7 +1,7 @@
 import {barmClosing,barmDocumentData,barmGridHeaders,barmGridWidths,barmObjectHeaders,barmObjectWidths,barmResultKeys,barmResultFields,barmResultValues,barmReturnHeaders,barmReturnNote,barmSections,barmTitle,materialSigners,barmVolumeText,type BarmDraft,type BarmSource,type MaterialSignerSlot} from './barm-content';
 
-export function BarmStageHeader({stage,returns=false}:{stage:string;returns?:boolean}) {
-  return <thead><tr>{barmGridHeaders.map(label=><th key={label} rowSpan={2} scope="col">{label}</th>)}<th colSpan={4} scope="colgroup" className="barm-stage">{stage}</th></tr>
+export function BarmStageHeader({stage,returns=false,actions=false}:{stage:string;returns?:boolean;actions?:boolean}) {
+  return <thead><tr>{barmGridHeaders.map(label=><th key={label} rowSpan={2} scope="col">{label}</th>)}<th colSpan={4} scope="colgroup" className="barm-stage">{stage}</th>{actions&&<th rowSpan={2} scope="col">Aksi</th>}</tr>
     <tr>{(returns?barmReturnHeaders:barmResultKeys.map(key=>barmResultFields[key]).concat('Keterangan')).map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>;
 }
 

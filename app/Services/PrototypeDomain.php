@@ -910,6 +910,9 @@ class PrototypeDomain
         }
         $adjustments = [];
         $adjustableIds = $kind === 'barm' ? $actualIds : $materialIds;
+        if ($kind === 'bappm' && isset($term['barm'])) {
+            $adjustableIds = array_diff_key($actualIds, array_fill_keys($term['barm']['excludedRowIds'] ?? [], true));
+        }
         foreach ($form['adjustments'] ?? [] as $row) {
             abort_unless(isset($adjustableIds[$row['rowId']]), 422, 'Designator koreksi volume harus berasal dari Lampiran BA RP yang dipilih.');
             $volumes = array_intersect_key($row, array_flip(['withdrawn', 'mandor', 'used']));
@@ -929,6 +932,12 @@ class PrototypeDomain
             $overrides['date'] = $this->date($form['overrides']['date']);
         }
         $draft = ['overrides' => $overrides, 'noReturns' => $noReturns, 'returns' => $returns];
+        if ($kind === 'barm' && ! empty($form['excludedRowIds'])) {
+            foreach ($form['excludedRowIds'] as $rowId) {
+                abort_unless(isset($actualIds[$rowId]), 422, 'Designator yang disembunyikan harus berasal dari Lampiran BA RP yang dipilih.');
+            }
+            $draft['excludedRowIds'] = $form['excludedRowIds'];
+        }
         if ($adjustments) {
             $draft['adjustments'] = $adjustments;
         }

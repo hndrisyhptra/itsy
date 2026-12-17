@@ -62,6 +62,35 @@ test('BARM shows saved BA RP volume as an input value and sync restores actuals 
   }
 });
 
+test('BA RM exclusions travel to print, Word and the saved BAPPM source without editing BA RP',()=>{
+  const {s,p,d,v,t}=paidPackageFixture();
+  s.role='Admin Konstruksi';
+  const [removed,kept]=d.rows;
+  const catalog=(id:string)=>s.khs.find(item=>item.id===p.boq.find(row=>row.id===id)!.khsId)!;
+  catalog(removed.rowId).code='J-HIDDEN-QA';
+  catalog(kept.rowId).code='M-KEPT-QA';
+  const source=barmSource(s,p,d,v,t);
+  const before=JSON.stringify(t.actuals);
+  const draft={...emptyBarm(),excludedRowIds:[removed.rowId],adjustments:[{rowId:kept.rowId,used:7.25,remarks:'Gudang QA'}]};
+  t.barm=draft;
+  const baRm=renderToStaticMarkup(createElement(BarmDocument,{source,draft}));
+  const editor=renderToStaticMarkup(createElement(MaterialReconciliation,{s,id:t.id}));
+  assert.match(editor,/scope="col">Aksi/);
+  assert.match(editor,/Hapus designator KEPT-QA/);
+  assert.match(editor,/Pulihkan/);
+  const bappm=bappmSource(source,s,p,draft),bappmDraft=emptyBarm();
+  const preview=renderToStaticMarkup(createElement(BappmDocument,{source:bappm,draft:bappmDraft}));
+  const bappmEditor=renderToStaticMarkup(createElement(MaterialReconciliation,{s,id:t.id,kind:'bappm'}));
+  assert.match(bappmEditor,/Sinkronkan dari BA RM/);
+  for(const output of [baRm,preview,docxParts(createBarmDocx(source,draft))['word/document.xml'],docxParts(createBarmDocx(bappm,bappmDraft,'bappm'))['word/document.xml']]){
+    assert.match(output,/KEPT-QA/);
+    assert.doesNotMatch(output,/HIDDEN-QA|M-KEPT-QA/);
+    assert.match(output,/7,25/);
+    assert.match(output,/Gudang QA/);
+  }
+  assert.equal(JSON.stringify(t.actuals),before);
+});
+
 test('BARM preview keeps the three sections, editable text and blank return table with three wet signature spaces',()=>{
   const {s,p,d,v,t}=paidPackageFixture();
   const source=barmSource(s,p,d,v,t),draft=emptyBarm();
