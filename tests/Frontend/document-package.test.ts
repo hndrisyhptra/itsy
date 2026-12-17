@@ -15,6 +15,9 @@ import {approvalRoles,type Term} from '../../resources/js/area3/domain';
 import {BappDetail} from '../../resources/js/area3/payments';
 import {historicalBarp} from '../../resources/js/area3/barp-content';
 import type {KasbonData} from '../../resources/js/area3/kasbon-content';
+import {baEvidenceDefaults} from '../../resources/js/area3/ba-evidence-content';
+import {emptyBarm} from '../../resources/js/area3/barm-content';
+import {receiptDefaults} from '../../resources/js/area3/receipt-content';
 
 const logo=readFileSync(new URL('../../resources/js/area3/assets/spk-telkom-akses.png',import.meta.url));
 const setup=()=>{const s=seed('E'),b=s.bapps[0];b.status='Sah';return {s,c:documentPackage(s,b.id)};};
@@ -53,6 +56,34 @@ test('native combined Word preserves independent sections/styles/numbering/media
  assert(Object.keys(parts).some(p=>p==='word/part3/media/image1.png'));
  assert.doesNotMatch(xml,/APPROVED|Persetujuan otomatis|<w:altChunk|<html|BAPP_[A-Z]+|\{\{[A-Z_]+\}\}/);
  assert.equal(JSON.stringify(s),before);
+});
+
+test('saved BAPP supports are included in the preview and merged Word with authorized pinned Mandor images',()=>{
+ const {s,c}=setup(),t=c.current,{project,deal,spk}=c;
+ s.role='Admin Konstruksi';
+ t.barm=emptyBarm();t.bappm=emptyBarm();
+ const evidence=baEvidenceDefaults(s,project,deal,spk,t);
+ evidence.decision='DITERIMA';
+ for(const signer of Object.values(evidence.signatures))signer.name='Petugas QA';
+ t.baEvidence=evidence;
+ t.baEvidenceFiles=[{id:'qa-eviden',name:'Lampiran QA',mime:'image/png',extension:'png',size:1,sha256:'',uploadedBy:'qa',uploadedAt:'2026-12-17'}];
+ t.receipt={...receiptDefaults(project,deal,spk,t),amount:1234567};
+ const render=()=>renderToStaticMarkup(createElement(DocumentPackageContents,{s,c}));
+ assert.doesNotMatch(render(),/aria-label="Eviden Mandor/);
+ t.receiptEvidence={mandorId:'mandor-qa',bankFileId:'bank-qa',ktpFileId:'ktp-qa'};
+ const html=render();
+ for(const label of ['BARM','BAPPM','BA Eviden','Lampiran BA Eviden','Kuitansi','Eviden Mandor'])assert.ok(html.includes('aria-label="'+label+' '),label);
+ assert.match(html,/Halaman Depan Buku Tabungan.*?bank-qa.*?KTP Mandor.*?ktp-qa/);
+ const pic={bytes:new Uint8Array([7]),extension:'png' as const,width:100,height:50};
+ const pp=[{kind:'paragraph' as const,runs:[{text:'Project Plan QA'}]}];
+ const assets=new Map([[t.id,{receipt:pic,baFiles:[pic],mandor:[pic,pic] as [typeof pic,typeof pic]}]]);
+ const parts=docxParts(createDocumentPackageDocx(s,c,pp,logo,new Map(),assets)),xml=parts['word/document.xml'];
+ assert.match(xml,/REKONSILIASI MATERIAL.*PEMAKAIAN DAN PENGEMBALIAN.*KELENGKAPAN EVIDEN MANDOR.*Lampiran BA Kelengkapan Eviden.*Kuitansi pembayaran.*Halaman Depan Buku Tabungan.*KTP Mandor/);
+ assert.equal((xml.match(/<w:sectPr\b/g)??[]).length,17);
+ assert.equal(Object.keys(parts).filter(name=>name.includes('/media/eviden-')).length,4);
+ s.role='Finance';
+ assert.doesNotMatch(render(),/bank-qa|ktp-qa|Halaman Depan Buku Tabungan/);
+ assert.doesNotMatch(docxParts(createDocumentPackageDocx(s,c,pp,logo,new Map(),assets))['word/document.xml'],/KTP Mandor/);
 });
 
 test('merge rejects malformed/unbounded/external packages and filenames cannot escape download path',()=>{

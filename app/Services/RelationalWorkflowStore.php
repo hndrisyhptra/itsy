@@ -279,7 +279,7 @@ class RelationalWorkflowStore
                 continue;
             }
             $oldTerm = $previousTerms[$t['id']] ?? null;
-            $supportFields = ['barm', 'bappm', 'receipt', 'baEvidence', 'baEvidenceFiles'];
+            $supportFields = ['barm', 'bappm', 'receipt', 'receiptEvidence', 'baEvidence', 'baEvidenceFiles'];
             $baEvidenceChanged = ($oldTerm['baEvidenceFiles'] ?? []) !== ($t['baEvidenceFiles'] ?? []);
             if ($oldTerm && Arr::except($oldTerm, $supportFields) === Arr::except($t, $supportFields)) {
                 DB::table('payment_terms')->where('id_payment_term', $key('terms', $t['id']))

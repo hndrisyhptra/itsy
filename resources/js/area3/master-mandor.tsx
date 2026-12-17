@@ -8,10 +8,10 @@ import {appUrl,boot} from './laravel';
 import {savePrivateDocument,persistencePending} from './store';
 import {MandorImport} from './mandor-import';
 import {PrivateUpload} from './finance-private-ui';
+import {canManageMandor} from './mandor-access';
 import {Button,Card,PageTitle,Field,Notice,Modal,Table,Empty,toast,ActionLink,Link} from './ui';
 
-export const MANDOR_ROLES=['Admin Konstruksi','Admin Operation','Admin Area','Officer 1 Operation','Superadmin'];
-export const canManageMandor=(s:Pick<State,'role'>)=>MANDOR_ROLES.includes(s.role);
+export {MANDOR_ROLES,canManageMandor} from './mandor-access';
 export type MandorProfile={address:string;nik:string;accountNumber:string;accountName:string;bank:string};
 export type MandorRow={id:string;name:string;version:number;ready:boolean};
 export type MandorDetail=MandorRow&{profile:MandorProfile;ktpFileId:string|null;bankFileId:string|null};

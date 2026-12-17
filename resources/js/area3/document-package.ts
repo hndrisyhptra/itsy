@@ -3,6 +3,19 @@ import {type State,type Term,type Deal,type Spk,type Project,type Bapp} from './
 import {canPrintBarp} from './barp-content';
 import {approvalRoles} from './workflow';
 import {currentFlowApproval} from './workflow-overview';
+import {completeBaEvidence} from './ba-evidence-content';
+import {canManageMandor} from './mandor-access';
+import {validReceipt} from './receipt-content';
+
+export function packageSupport(s:Pick<State,'role'>,t:Term) {
+  const baEvidence=completeBaEvidence(t.baEvidence)?t.baEvidence:undefined;
+  const receipt=t.receipt&&validReceipt(t.receipt)?t.receipt:undefined;
+  return {
+    barm:t.barm,bappm:t.bappm,baEvidence,receipt,
+    baFiles:baEvidence?(t.baEvidenceFiles??[]).filter(file=>!file.removedAt):[],
+    mandor:receipt&&canManageMandor(s)?t.receiptEvidence:undefined,
+  };
+}
 
 export interface PackageLineage {current:Term;spk:Spk;deal:Deal;project:Project}
 export function documentPackageLineage(s:State,bapp:Bapp):PackageLineage|undefined{

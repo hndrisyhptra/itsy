@@ -98,6 +98,12 @@ class AuthenticatedWorkspace
         $state['spks'] = array_values(array_filter($state['spks'], fn ($s) => isset($ids[$s['dealId']])));
         $ids = array_fill_keys(array_column($state['spks'], 'id'), true);
         $state['terms'] = array_values(array_filter($state['terms'], fn ($t) => isset($ids[$t['spkId']])));
+        if (! in_array($account['role'], MandorMaster::ROLES, true)) {
+            foreach ($state['terms'] as &$term) {
+                unset($term['receiptEvidence']);
+            }
+            unset($term);
+        }
         $ids = array_fill_keys(array_column($state['terms'], 'id'), true);
         $state['bapps'] = array_values(array_filter($state['bapps'], fn ($b) => isset($ids[$b['termId']])));
         $routes = ['/project-plan' => 'projects', '/boq' => 'projects', '/ba-kh' => 'deals', '/spk' => 'spks', '/termin' => 'terms', '/ba-rp' => 'terms', '/barm' => 'terms', '/bappm' => 'terms', '/ba-eviden' => 'terms', '/kuitansi' => 'terms', '/eviden-mandor' => 'terms', '/ba-pp' => 'bapps'];
@@ -170,7 +176,7 @@ class AuthenticatedWorkspace
             'createTerm', 'createSettlementTerm' => $spk($input),
             'submitFinanceTerm', 'saveTerm' => $spk($input['spkId'] ?? ''),
             'attestBarp' => $term($input['id'] ?? ''),
-            'saveBarm', 'saveBappm', 'saveReceipt', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile', 'cancelPayment', 'resetPaymentApproval', 'prepareBapp', 'adoptFinancePayment', '_issueKasbon', '_submitSettlementKasbon', '_attachTransferProof', 'decideFinancePayment', 'requestPartialPayment', 'verifyPartialPayment', 'payPartialPayment', 'decide', 'recordApm', 'settleFinancePayment', 'updatePaymentApm', 'setKasbonPrintSigner', 'decideLegacySettlementReview', 'recordPayment', 'verifyTermScan', '_attachTermScan', '_attachTermWorkEvidence', 'removeTermWorkEvidence' => $term($input),
+            'saveBarm', 'saveBappm', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile', 'cancelPayment', 'resetPaymentApproval', 'prepareBapp', 'adoptFinancePayment', '_issueKasbon', '_submitSettlementKasbon', '_attachTransferProof', 'decideFinancePayment', 'requestPartialPayment', 'verifyPartialPayment', 'payPartialPayment', 'decide', 'recordApm', 'settleFinancePayment', 'updatePaymentApm', 'setKasbonPrintSigner', 'decideLegacySettlementReview', 'recordPayment', 'verifyTermScan', '_attachTermScan', '_attachTermWorkEvidence', 'removeTermWorkEvidence' => $term($input),
             'attestBapp', 'releaseVolume', 'createContinuation' => $bapp($input),
             default => null,
         };

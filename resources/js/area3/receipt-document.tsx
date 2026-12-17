@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,type RefObject} from 'react';
+import {useId,useLayoutEffect,useRef,type RefObject} from 'react';
 import {receiptAmount,receiptApprovalLabel,receiptPlaceDate,receiptWrittenAmount,type ReceiptForm} from './receipt-content';
 
 export const receiptArtworkWidth=1620,receiptArtworkHeight=764;
@@ -18,6 +18,8 @@ function receiptLines(value:string,limit:number) {
 
 export function ReceiptDocument({form,artworkRef}:{form:ReceiptForm;artworkRef?:RefObject<SVGSVGElement|null>}) {
   const localRef=useRef<SVGSVGElement>(null),ref=artworkRef??localRef;
+  const id=useId();
+  const framePattern=`${id}-receipt-frame-pattern`,sidePattern=`${id}-receipt-side-pattern`,wordsPattern=`${id}-receipt-words-pattern`;
   useLayoutEffect(()=>{
     for(const text of ref.current?.querySelectorAll<SVGTextElement>('text[data-fit]')??[]){
       text.removeAttribute('textLength');
@@ -34,18 +36,18 @@ export function ReceiptDocument({form,artworkRef}:{form:ReceiptForm;artworkRef?:
     <svg ref={ref} className="receipt-artwork" xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${receiptArtworkWidth} ${receiptArtworkHeight}`}
       width={receiptArtworkWidth} height={receiptArtworkHeight} role="img" aria-label="Kuitansi pembayaran">
       <defs>
-        <pattern id="receipt-frame-pattern" width="8" height="8" patternUnits="userSpaceOnUse">
+        <pattern id={framePattern} width="8" height="8" patternUnits="userSpaceOnUse">
           <rect width="8" height="8" fill="#e4e4e4"/><path d="M0 0l8 8m-8 0l8-8" stroke="#555" strokeWidth="1.5"/>
         </pattern>
-        <pattern id="receipt-side-pattern" width="8" height="8" patternUnits="userSpaceOnUse">
+        <pattern id={sidePattern} width="8" height="8" patternUnits="userSpaceOnUse">
           <circle cx="2" cy="2" r="1.4" fill="#777"/><circle cx="6" cy="6" r="1.4" fill="#777"/>
         </pattern>
-        <pattern id="receipt-words-pattern" width="6" height="6" patternUnits="userSpaceOnUse">
+        <pattern id={wordsPattern} width="6" height="6" patternUnits="userSpaceOnUse">
           <circle cx="1.5" cy="1.5" r="1" fill="#777"/><circle cx="4.5" cy="4.5" r="1" fill="#777"/>
         </pattern>
       </defs>
       <rect width="1620" height="764" fill="#fff"/>
-      <rect x="4" y="4" width="1612" height="754" fill="url(#receipt-frame-pattern)" stroke="#111" strokeWidth="3"/>
+      <rect x="4" y="4" width="1612" height="754" fill={`url(#${framePattern})`} stroke="#111" strokeWidth="3"/>
       <rect x="11" y="11" width="1598" height="740" fill="none" stroke="#111" strokeWidth="2"/>
       <rect x="24" y="21" width="1572" height="722" fill="#fff" stroke="#111" strokeWidth="4"/>
       <g stroke="#111" fill="none">
@@ -58,7 +60,7 @@ export function ReceiptDocument({form,artworkRef}:{form:ReceiptForm;artworkRef?:
         <path d="M250 643H972M250 722H972" strokeWidth="4"/>
         <path d="M641 662H936L897 709H600Z" strokeWidth="2"/>
       </g>
-      <rect x="65" y="37" width="130" height="696" fill="url(#receipt-side-pattern)"/>
+      <rect x="65" y="37" width="130" height="696" fill={`url(#${sidePattern})`}/>
       <rect x="34" y="199" width="182" height="310" fill="#fff" stroke="#db6c24" strokeWidth="1.5"/>
       <g fill="#111" fontFamily="Tahoma, Arial, sans-serif">
         <g textAnchor="middle">
@@ -81,7 +83,7 @@ export function ReceiptDocument({form,artworkRef}:{form:ReceiptForm;artworkRef?:
           <text x="373" y="184" data-fit="393" lengthAdjust="spacingAndGlyphs">{form.number}</text>
           <text x="644" y="237" data-fit="880" lengthAdjust="spacingAndGlyphs">{form.payer.toUpperCase()}</text>
         </g>
-        <rect x="640" y="262" width="885" height={wordsHeight} fill="url(#receipt-words-pattern)" stroke="#111" strokeWidth="2"/>
+        <rect x="640" y="262" width="885" height={wordsHeight} fill={`url(#${wordsPattern})`} stroke="#111" strokeWidth="2"/>
         {words.map((line,i)=><text key={i} x="647" y={262+wordsStep*(i+1)-3} fontSize={Math.min(24,wordsStep-3)} fontStyle="italic" fontWeight="700" data-fit="867" lengthAdjust="spacingAndGlyphs">{line}</text>)}
         {purpose.map((line,i)=><text key={i} x="644" y={jobY+jobStep*i} fontSize={Math.min(23,jobStep-2)} fontWeight="700" data-fit="880" lengthAdjust="spacingAndGlyphs">{line}</text>)}
         <text x="768" y="694" fontSize="27" fontWeight="700" textAnchor="middle" data-fit="273" lengthAdjust="spacingAndGlyphs">{receiptAmount(form.amount)}</text>

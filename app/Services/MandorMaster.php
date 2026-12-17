@@ -91,6 +91,15 @@ class MandorMaster
             ->values()->all();
     }
 
+    public function assertReceiptEvidence(PrototypeWorkspace $w, string $name, array $selection): void
+    {
+        abort_if($name === '', 422, 'Simpan kuitansi sebelum menyimpan eviden Mandor.');
+        $matches = $this->receiptEvidence($w, $name);
+        $match = collect($matches)->firstWhere('id', $selection['mandorId']);
+        abort_unless($match && $match['ktpFileId'] === $selection['ktpFileId'] && $match['bankFileId'] === $selection['bankFileId'], 422,
+            'Foto Mandor belum lengkap atau berubah. Muat ulang eviden dan simpan kembali.');
+    }
+
     private function replay(string $uuid, string $hash, ?string $legacyHash = null): bool
     {
         $r = DB::table('mandor_changes')->where('id_mandor_change', $uuid)->first(['actor_user_id', 'payload_hash']);

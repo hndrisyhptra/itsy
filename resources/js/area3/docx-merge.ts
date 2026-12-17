@@ -38,7 +38,8 @@ function explicitDefaults(body:string,style:string,rDefaults:string,pDefaults:st
 
 /** Isolated styles/numbering/media plus real next-page sections preserve each native template. */
 export function mergeDocx(documents:Uint8Array[]){
-  if(!documents.length||documents.length>20||documents.reduce((n,d)=>n+d.length,0)>48*1024*1024)throw new Error('Paket terlalu besar. Unduh dokumen secara terpisah.');
+  // Three payments can each add six supporting documents, including the BA Eviden attachment.
+  if(!documents.length||documents.length>40||documents.reduce((n,d)=>n+d.length,0)>48*1024*1024)throw new Error('Paket terlalu besar. Unduh dokumen secara terpisah.');
   const output:Record<string,string|Uint8Array>={},styles:string[]=[],numbering:string[]=[],relationships:string[]=[],contentTypes:string[]=[],bodies:string[]=[],namespaces=new Map<string,string>([['w',wns],['r',officeRel]]);
   let finalSection='';
   documents.forEach((bytes,index)=>{

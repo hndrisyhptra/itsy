@@ -39,7 +39,7 @@ export function wordImageParagraph(image:WordImage,id:number,width:number,maxHei
   return `<w:p><w:pPr><w:keepLines/><w:spacing w:after="180"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="${name}"/><a:graphic xmlns:a="${drawingRel}/main"><a:graphicData uri="${drawingRel}/picture"><pic:pic xmlns:pic="${drawingRel}/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdEvidence${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 }
 
-export async function loadWordImages(sources:{url:string;name:string}[]) {
+export async function loadWordImages(sources:{url:string;name:string}[],{maxSide=2400,maxBytes=4*1024*1024}={}) {
   const images:WordImage[]=[];
   for(const source of sources){
     try{
@@ -49,9 +49,9 @@ export async function loadWordImages(sources:{url:string;name:string}[]) {
       if(!['image/png','image/jpeg','image/webp'].includes(blob.type))throw new Error();
       const bitmap=await createImageBitmap(blob);
       try{
-        const scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
+        const scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
         // Keep screenshots lossless where possible and cap the total size of the Word package.
-        if(blob.type==='image/png'&&scale===1&&blob.size<=4*1024*1024){
+        if(blob.type==='image/png'&&scale===1&&blob.size<=maxBytes){
           images.push({bytes:new Uint8Array(await blob.arrayBuffer()),extension:'png',width:bitmap.width,height:bitmap.height});
           continue;
         }
@@ -63,10 +63,11 @@ export async function loadWordImages(sources:{url:string;name:string}[]) {
         context.fillStyle='#fff';
         context.fillRect(0,0,canvas.width,canvas.height);
         context.drawImage(bitmap,0,0,canvas.width,canvas.height);
-        const encode=(type:string)=>new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,type,0.9));
+        const encode=(type:string,quality=0.9)=>new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,type,quality));
         const png=blob.type==='image/jpeg'?null:await encode('image/png');
-        const image=png&&png.size<=4*1024*1024?png:await encode('image/jpeg');
-        if(!image)throw new Error();
+        let image=png&&png.size<=maxBytes?png:await encode('image/jpeg');
+        if(image&&image.size>maxBytes)image=await encode('image/jpeg',0.68);
+        if(!image||image.size>maxBytes)throw new Error();
         images.push({bytes:new Uint8Array(await image.arrayBuffer()),extension:image.type==='image/png'?'png':'jpeg',width:canvas.width,height:canvas.height});
       }finally{bitmap.close();}
     }catch{

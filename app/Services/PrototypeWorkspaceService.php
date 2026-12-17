@@ -310,6 +310,10 @@ class PrototypeWorkspaceService
                 $domainCommand = 'createSettlementTerm';
             }
             $dealChoice = $input['command'] === 'saveDeal' ? app(MandorMaster::class)->selectForDeal($row, $before, $input) : null;
+            if ($domainCommand === 'saveReceiptEvidence') {
+                $term = collect($before['terms'])->firstWhere('id', $input['args'][0]);
+                app(MandorMaster::class)->assertReceiptEvidence($row, $term['receipt']['mandor'] ?? '', $input['args'][1]);
+            }
             $this->timing->mark('validation');
             $state = app(PrototypeDomain::class)->execute($before, $domainCommand, $input['args'], $input['result_id'] ?? null)['state'];
             $this->timing->mark('domain');
@@ -344,7 +348,7 @@ class PrototypeWorkspaceService
                 ->join('boq_lines as b', 'b.id_boq', '=', 'c.boq_line_id')->join('project_plans as p', 'p.id_pp', '=', 'b.root_pp_id')
                 ->where('p.workspace_id', $row->id)->select('volume_balances.*');
             // New roots and BARM metadata edits cannot move existing stock.
-            $trackVolume = ! $newRootDraft && ! in_array($domainCommand, ['saveBarm', 'saveBappm', 'saveReceipt', 'saveBaEvidence', '_attachBaEvidenceFile', 'removeBaEvidenceFile'], true);
+            $trackVolume = ! $newRootDraft && ! in_array($domainCommand, ['saveBarm', 'saveBappm', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', '_attachBaEvidenceFile', 'removeBaEvidenceFile'], true);
             $balances = ! $trackVolume ? collect() : $balanceQuery()->get()->keyBy('boq_component_id');
             $row->revision++;
             app(RelationalWorkflowStore::class)->write($row, $state, $before);

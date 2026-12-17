@@ -3,6 +3,7 @@ import {historicalBarp} from './barp-content';
 import {projectSigningPlace} from './document-place';
 import {termTotalForDeal,today,type Deal,type Project,type Spk,type Term} from './domain';
 import {kasbonTerbilang} from './kasbon-content';
+import {appUrl} from './laravel';
 
 export interface ReceiptForm {
   number:string;
@@ -15,6 +16,12 @@ export interface ReceiptForm {
   mandor:string;
   approver:string;
   approverTitle:string;
+}
+
+export interface ReceiptEvidenceSelection {
+  mandorId:string;
+  bankFileId:string;
+  ktpFileId:string;
 }
 
 export function receiptDefaults(p:Project,d:Deal,v:Spk,t:Term):ReceiptForm {
@@ -33,6 +40,11 @@ export const receiptWords=(amount:number)=>Number.isFinite(amount)&&amount>=0&&a
 export const receiptWrittenAmount=(form:ReceiptForm)=>form.words.trim()||receiptWords(form.amount);
 export const receiptApprovalLabel='Mengetahui / Menyetujui';
 export const receiptEvidenceTitles=['Halaman Depan Buku Tabungan','KTP Mandor'] as const;
+export const receiptEvidencePages=[
+  {key:'bankFileId',kind:'master-bank',title:receiptEvidenceTitles[0],upload:'Foto Buku Tabungan'},
+  {key:'ktpFileId',kind:'master-ktp',title:receiptEvidenceTitles[1],upload:'Foto KTP Mandor'},
+] as const;
+export const receiptEvidenceImageUrl=(id:string)=>appUrl('/api/mandors/files/'+encodeURIComponent(id));
 export const receiptPlaceDate=(form:ReceiptForm)=>[form.place,bakhDocumentDate(form.date)?.full].filter(Boolean).join(', ');
 
 export function validReceipt(form:ReceiptForm) {

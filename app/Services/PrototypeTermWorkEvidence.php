@@ -51,9 +51,24 @@ trait PrototypeTermWorkEvidence
         foreach (['number' => 100, 'payer' => 150, 'words' => 350, 'purpose' => 400, 'place' => 150, 'mandor' => 150, 'approver' => 150, 'approverTitle' => 150] as $field => $limit) {
             $receipt[$field] = $this->text($input[$field] ?? '', $limit);
         }
+        if (mb_strtolower($term['receipt']['mandor'] ?? '') !== mb_strtolower($receipt['mandor'])) {
+            unset($term['receiptEvidence']);
+        }
         $term['receipt'] = $receipt;
         $this->put('terms', $term);
         $this->log('Kuitansi disimpan', $project['no'].' · Termin '.$term['number'], '/kuitansi/'.$id);
+
+        return null;
+    }
+
+    private function saveReceiptEvidence(string $id, array $selection): null
+    {
+        abort_unless(in_array($this->state['role'], MandorMaster::ROLES, true), 403);
+        [$term, , , $project] = $this->supportDocumentContext($id);
+        abort_unless(! empty($term['receipt']['mandor']), 422, 'Simpan kuitansi sebelum menyimpan eviden Mandor.');
+        $term['receiptEvidence'] = array_intersect_key($selection, array_flip(['mandorId', 'bankFileId', 'ktpFileId']));
+        $this->put('terms', $term);
+        $this->log('Eviden Mandor disimpan', $project['no'].' · Termin '.$term['number'], '/eviden-mandor/'.$id);
 
         return null;
     }
