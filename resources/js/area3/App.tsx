@@ -2,7 +2,7 @@ import {workspaceInboxCount,workspaceSearch} from './shell-read-model';
 import { ChangePasswordForm } from './change-password';
 import { ThemeToggle, readTheme, saveTheme, type Theme } from './theme-toggle';
 import { useMemo, useState, useEffect, lazy, Suspense } from 'react';
-import { Users, LayoutDashboard, FolderKanban, FileSignature, ReceiptText, ClipboardCheck, Inbox, Database, ChartNoAxesCombined, Settings, PanelLeftClose, PanelLeftOpen, Search, Bell, ChevronDown, ChevronRight, ArrowUpRight, FlaskConical, Menu, KeyRound } from 'lucide-react';
+import { Users, LayoutDashboard, FolderKanban, FileSignature, ReceiptText, ClipboardCheck, Download, Inbox, Database, ChartNoAxesCombined, Settings, PanelLeftClose, PanelLeftOpen, Search, Bell, ChevronDown, ChevronRight, ArrowUpRight, FlaskConical, Menu, KeyRound } from 'lucide-react';
 import { useStore, mutate, reset, clearAllDrafts, persistenceError, persistencePending, persistenceChecking, waitForPersistence, confirmedRevision, inboxRevision, refreshInboxState } from './store';
 import { type State, ROLES, dateLabel, operational } from './domain';
 import { SCENARIOS } from './seed';
@@ -30,6 +30,8 @@ const NewWorkDocument=lazy(()=>import('./work-documents').then(m=>({default:m.Ne
 const MaterialReconciliation=lazy(()=>import('./barm').then(m=>({default:m.MaterialReconciliation})));
 const BaEvidence=lazy(()=>import('./ba-evidence').then(m=>({default:m.BaEvidence})));
 const Receipt=lazy(()=>import('./receipt').then(m=>({default:m.Receipt})));
+const IfProject=lazy(()=>import('./if-project').then(m=>({default:m.IfProject})));
+const LopDocumentDownload=lazy(()=>import('./lop-document-download').then(m=>({default:m.LopDocumentDownload})));
 const BappDetail=lazy(()=>import('./payments').then(m=>({default:m.BappDetail})));
 import { selectActor } from './domain';
 const MasterKhs=lazy(()=>import('./management').then(m=>({default:m.MasterKhs})));
@@ -46,6 +48,8 @@ const NAV = [
   { path: '/barm', label: 'BARM & BAPPM', icon: ClipboardCheck },
   { path: '/ba-eviden', label: 'BA Eviden', icon: ClipboardCheck },
   { path: '/kuitansi', label: 'Kuitansi & Eviden Mandor', icon: ReceiptText },
+  { path: '/if-project', label: 'IF Project', icon: ClipboardCheck },
+  { path: '/unduh-berkas', label: 'Unduh Berkas', icon: Download },
   { path: '/termin', label: 'Pembayaran', icon: ReceiptText }, { path: '/inbox', label: 'Inbox Approval', icon: Inbox },
   { path: '/master-designator', label: 'Master Designator', icon: Database }, { path: '/master-mandor', label: 'Master Mandor', icon: Users }, { path: '/budgeting-pid', label: 'Master Budgeting PID', icon: Database }, { path: '/laporan', label: 'Laporan', icon: ChartNoAxesCombined },
   { path: '/pengaturan', label: 'Pengaturan', icon: Settings },
@@ -84,6 +88,8 @@ export default function App() {
   }
   else if (module === 'ba-eviden') content = <BaEvidence key={id??'evidence-list'} s={s} id={id} attachment={parts[2]==='lampiran'}/>;
   else if (module === 'kuitansi' || module === 'eviden-mandor') content = <Receipt key={clean} s={s} id={id} evidence={module==='eviden-mandor'}/>;
+  else if (module === 'if-project') content = <IfProject key={clean} s={s} id={id} kind={parts[2]==='pertanggungan'||parts[2]==='perincian-nota'?parts[2]:undefined}/>;
+  else if (module === 'unduh-berkas') content = <LopDocumentDownload s={s}/>;
   else if (module === 'termin') content = id==='list-payment'?<FinancePaymentList s={s}/>:id==='new'?<NewWorkDocument s={s}/>:!id?<Terms s={s}/> : <TermEditor key={`${s.scenario}-${id}`} s={s} id={id}/>;
   else if (module === 'inbox') content = <ApprovalInbox s={s}/>;
   else if (module === 'ba-pp') content = id ? <BappDetail key={`${s.scenario}-${id}`} s={s} id={id}/> : <WorkDocuments s={s} tab="bapp"/>;

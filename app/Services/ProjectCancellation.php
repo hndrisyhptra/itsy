@@ -69,7 +69,7 @@ final class ProjectCancellation
             'saveDeal' => $deal($input['id'] ?? '') ?: ($input['projectId'] ?? ''),
             'saveSpk', 'saveSpkFinance' => $spk($input['id'] ?? '') ?: $deal($input['dealId'] ?? ''),
             '_recordPayeeFile', '_setPayeeVersion', '_selectMasterMandor', 'createTerm', 'createSettlementTerm' => $spk($input),
-            'saveBarm', 'saveBappm', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile' => $term($input),
+            'saveBarm', 'saveBappm', 'saveIfProject', 'saveIfProjectDetail', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile' => $term($input),
             'saveTerm', 'submitFinanceTerm', 'attestBarp' => $term($input['id'] ?? ''),
             'attestBapp', 'releaseVolume', 'createContinuation' => $term($find('bapps', $input)['termId'] ?? ''),
             default => '',

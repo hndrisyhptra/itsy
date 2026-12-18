@@ -46,6 +46,8 @@ class PrototypeDomain
             '_attachTermScan' => $this->attachTermScan($args[0] ?? '', $this->object($args[1] ?? null)),
             'saveBaEvidence' => $this->saveBaEvidence($args[0] ?? '', $this->object($args[1] ?? null)),
             'saveReceipt' => $this->saveReceipt($args[0] ?? '', $this->object($args[1] ?? null)),
+            'saveIfProject' => $this->saveIfProject($args[0] ?? '', $this->object($args[1] ?? null)),
+            'saveIfProjectDetail' => $this->saveIfProjectDetail($args[0] ?? '', $this->object($args[1] ?? null)),
             'saveReceiptEvidence' => $this->saveReceiptEvidence($args[0] ?? '', $this->object($args[1] ?? null)),
             '_attachBaEvidenceFile' => $this->attachTermWorkEvidence($args[0] ?? '', $this->object($args[1] ?? null), true),
             'removeBaEvidenceFile' => $this->removeTermWorkEvidence($args[0] ?? '', $args[1] ?? '', true),

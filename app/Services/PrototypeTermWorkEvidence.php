@@ -61,6 +61,64 @@ trait PrototypeTermWorkEvidence
         return null;
     }
 
+    private function ifProjectContext(string $id, string $kasbonId): array
+    {
+        if ($this->state['role'] !== 'Finance') {
+            $this->admin();
+        }
+        [$term, , , $project] = $this->supportDocumentContext($id);
+        abort_unless(! empty($term['kasbon']['id']) && $term['kasbon']['id'] === $kasbonId, 409,
+            'Kasbon aktif berubah atau belum tersimpan. Buka kembali IF Project.');
+
+        return [$term, $project];
+    }
+
+    private function saveIfProject(string $id, array $input): null
+    {
+        [$term, $project] = $this->ifProjectContext($id, $input['kasbonId'] ?? '');
+        $this->required($input, ['unit', 'costCenter', 'project', 'place']);
+        $form = ['kasbonId' => $term['kasbon']['id'], 'date' => $this->date($input['date'] ?? '')];
+        foreach (['unit' => 150, 'costCenter' => 150, 'project' => 300, 'place' => 150, 'number' => 100, 'docId' => 100] as $field => $limit) {
+            $form[$field] = $this->text($input[$field] ?? '', $limit);
+        }
+        foreach (['received', 'completed'] as $field) {
+            $form[$field] = empty($input[$field]) ? '' : $this->date($input[$field]);
+        }
+        foreach (['support', 'pm', 'maker', 'evp', 'head', 'finance'] as $slot) {
+            $signer = $input['signers'][$slot] ?? [];
+            $form['signers'][$slot] = ['name' => $this->text($signer['name'] ?? '', 150), 'title' => $this->text($signer['title'] ?? '', 150)];
+        }
+        $term['ifProject'] = $form;
+        $this->put('terms', $term);
+        $this->log('IF Project disimpan', $project['no'].' · Termin '.$term['number'], '/if-project/'.$id);
+
+        return null;
+    }
+
+    private function saveIfProjectDetail(string $id, array $input): null
+    {
+        [$term, $project] = $this->ifProjectContext($id, $input['kasbonId'] ?? '');
+        abort_unless(($term['ifProject']['kasbonId'] ?? '') === $input['kasbonId'], 422, 'Simpan Rekap Pertanggungan terlebih dahulu.');
+        $kind = $this->enum($input['kind'], ['pertanggungan', 'perincian-nota']);
+        $fields = [];
+        foreach ($input['fields'] as $key => $value) {
+            $fields[$key] = $key === 'date' && ! empty($value) ? $this->date($value) : $this->text($value ?? '', 300);
+        }
+        $rows = [];
+        foreach ($input['rows'] as $row) {
+            $clean = ['index' => (int) $row['index']];
+            foreach (array_intersect_key($row, array_flip(['description', 'category', 'date'])) as $key => $value) {
+                $clean[$key] = $key === 'date' && ! empty($value) ? $this->date($value) : $this->text($value ?? '', 450);
+            }
+            $rows[] = $clean;
+        }
+        $term['ifProjectDetails'][$kind] = ['kasbonId' => $input['kasbonId'], 'kind' => $kind, 'fields' => (object) $fields, 'rows' => $rows];
+        $this->put('terms', $term);
+        $this->log($kind === 'pertanggungan' ? 'Pertanggungan IF Project disimpan' : 'Perincian Nota disimpan', $project['no'].' · Termin '.$term['number'], '/if-project/'.$id);
+
+        return null;
+    }
+
     private function saveReceiptEvidence(string $id, array $selection): null
     {
         abort_unless(in_array($this->state['role'], MandorMaster::ROLES, true), 403);

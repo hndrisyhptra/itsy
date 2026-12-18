@@ -39,11 +39,12 @@ export function wordImageParagraph(image:WordImage,id:number,width:number,maxHei
   return `<w:p><w:pPr><w:keepLines/><w:spacing w:after="180"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="${name}"/><a:graphic xmlns:a="${drawingRel}/main"><a:graphicData uri="${drawingRel}/picture"><pic:pic xmlns:pic="${drawingRel}/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdEvidence${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 }
 
-export async function loadWordImages(sources:{url:string;name:string}[],{maxSide=2400,maxBytes=4*1024*1024}={}) {
+export async function loadWordImages(sources:{url:string;name:string}[],{maxSide=2400,maxBytes=4*1024*1024}={},signal?:AbortSignal) {
   const images:WordImage[]=[];
   for(const source of sources){
     try{
-      const response=await fetch(source.url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000)});
+      const timeout=AbortSignal.timeout(20000);
+      const response=await fetch(source.url,{credentials:'same-origin',cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout});
       if(!response.ok)throw new Error();
       const blob=await response.blob();
       if(!['image/png','image/jpeg','image/webp'].includes(blob.type))throw new Error();

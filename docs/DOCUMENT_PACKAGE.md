@@ -1,5 +1,19 @@
 # Paket dokumen PP sampai Lampiran BA PP — 16 November 2026
 
+## 18 Desember 2026 — Unduh Berkas per LOP
+
+Menu **Unduh Berkas** menampilkan LOP yang ada di workspace akun. Satu baris memakai PP induk dan mencakup PP lanjutan yang terlihat dalam rantai yang sama. PID yang sama pada LOP terpisah tidak menggabungkan berkas. Daftar 20 per halaman dan pencarian memakai data workspace yang sudah dimuat.
+
+Urutan paket mengikuti jenis dokumen: Form Kasbon → Rekap Pertanggungan → Pertanggungan IF Project → Perincian Nota → Kuitansi → eviden rekening dan KTP Mandor → BA Eviden Pekerjaan dan lampiran → BAPP dan lampiran → BARP dan lampiran → BAPPM → BARM → SPK dan lampiran → BAKH dan lampiran → PP. Tiap jenis memuat termin yang tersedia dalam urutan pembayaran pada SPK masing-masing.
+
+Dokumen yang belum selesai mengikuti syarat cetak dan versi aktifnya. Lampiran yang gagal dibaca dilewati dan dicatat pada hasil unduh. Paket dapat terbentuk sejak PP tersedia. Format utama satu Word gabungan. Jika penggabung Word melewati batas atau format bagian tidak kompatibel, paket memakai ZIP berisi Word individual bernomor sesuai urutan, mengikuti batas ukuran ZIP browser yang sudah ada.
+
+Sumber privat baru dimuat saat tombol dikonfirmasi. Satu GET kasbon aktif per termin dipakai bersama oleh Form Kasbon dan ketiga dokumen IF Project. Eviden Mandor memakai file tersimpan dan hak akses Master Mandor. Tidak ada endpoint API, migrasi, atau perubahan data. Tombol unduh gabungan di BA PP memakai alur sebelumnya.
+
+Uji browser dengan data sintetis menghasilkan Word 19 bagian saat satu gambar lampiran tidak tersedia dan Word satu bagian untuk LOP yang hanya berisi PP. Uji frontend juga memeriksa urutan ZIP, versi IF Project, dan pemisahan dua LOP dengan PID sama.
+
+Tombol **Preview Semua Dokumen** pada baris LOP memakai daftar dan urutan paket yang sama. Form Kasbon dan tiga dokumen IF Project berbagi satu pembacaan kasbon aktif per termin setelah preview dibuka. Dokumen lain dapat ditampilkan sambil menunggu kasbon. Gambar lampiran yang gagal dimuat dilewati dan preview tetap dapat dibaca.
+
 ## 14 December 2026 — Unduh Semua sejak BA PP Sah
 
 Permintaan terbaru menghapus syarat approval Finance dan pelunasan dari paket gabungan, termasuk Parsial. Tombol shared pada daftar/detail/timeline tersedia setelah BA PP Sah, PP/BA KH/SPK Sah, dan BA RP serta sumber BA PP masih sesuai. Berlaku Konstruksi/Operation. Current pengajuan boleh Draft/Diajukan/Disetujui; pengajuan dikembalikan/ditolak harus diperbaiki dahulu. Legacy BARP tanpa marker pengesahan tetap mengikuti gate cetak existing; tidak mengarang pengesahan historis.

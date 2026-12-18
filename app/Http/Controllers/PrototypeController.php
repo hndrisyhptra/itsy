@@ -86,11 +86,11 @@ class PrototypeController extends Controller
         abort_if(strlen($request->getContent()) > 2 * 1024 * 1024, 413, 'Data transaksi terlalu besar.');
         $input = $request->validate([
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
-            'command' => ['required', 'string', 'in:saveReceipt,saveReceiptEvidence,saveBaEvidence,removeBaEvidenceFile,saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
+            'command' => ['required', 'string', 'in:saveIfProject,saveIfProjectDetail,saveReceipt,saveReceiptEvidence,saveBaEvidence,removeBaEvidenceFile,saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
             'args' => ['present', 'array', 'max:5'], 'result_id' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
         ]);
         $types = [
-            'saveReceipt' => ['string', 'array'], 'saveReceiptEvidence' => ['string', 'array'], 'saveBaEvidence' => ['string', 'array'], 'removeBaEvidenceFile' => ['string', 'string'],
+            'saveIfProject' => ['string', 'array'], 'saveIfProjectDetail' => ['string', 'array'], 'saveReceipt' => ['string', 'array'], 'saveReceiptEvidence' => ['string', 'array'], 'saveBaEvidence' => ['string', 'array'], 'removeBaEvidenceFile' => ['string', 'string'],
             'saveBarm' => ['string', 'array'], 'saveBappm' => ['string', 'array'],
             'cancelProject' => ['string', 'array', 'string'], 'cancelPayment' => ['string', 'array', 'string'], 'resetProjectApproval' => ['string', 'array', 'string'], 'resetPaymentApproval' => ['string', 'array', 'string'],
             'createSettlementTerm' => ['string'], 'saveProjectBundle' => ['array', 'boolean', 'boolean'], 'submitProjectBundle' => ['string', 'array'], 'adoptFinancePayment' => ['string'], 'submitFinanceTerm' => ['array'], 'decideFinancePayment' => ['string', 'string', 'string', 'string'], 'saveSpkFinance' => ['array', 'string'],
@@ -111,6 +111,29 @@ class PrototypeController extends Controller
             $rules['args.'.$i] = ['sometimes', $type];
         }
         $nested = match ($input['command']) {
+            'saveIfProjectDetail' => [
+                'args' => 'required|array|size:2', 'args.0' => 'required|string|max:100',
+                'args.1' => 'required|array:kasbonId,kind,fields,rows',
+                'args.1.kasbonId' => 'required|uuid', 'args.1.kind' => 'required|in:pertanggungan,perincian-nota',
+                'args.1.fields' => 'present|array:project,area,projectId,place,date,approverName,approverTitle,makerName,makerTitle',
+                'args.1.fields.*' => 'nullable|string|max:300', 'args.1.fields.date' => 'nullable|date_format:Y-m-d',
+                'args.1.rows' => 'present|array|list|max:20', 'args.1.rows.*' => 'required|array:index,description,category,date',
+                'args.1.rows.*.index' => 'required|integer|min:0|max:19|distinct:strict',
+                'args.1.rows.*.description' => 'nullable|string|max:450', 'args.1.rows.*.category' => 'nullable|string|max:150',
+                'args.1.rows.*.date' => 'nullable|date_format:Y-m-d',
+            ],
+            'saveIfProject' => [
+                'args' => 'required|array|size:2', 'args.0' => 'required|string|max:100',
+                'args.1' => 'required|array:kasbonId,unit,costCenter,project,place,date,number,received,completed,docId,signers',
+                'args.1.kasbonId' => 'required|uuid',
+                'args.1.unit' => 'required|string|max:150', 'args.1.costCenter' => 'required|string|max:150', 'args.1.project' => 'required|string|max:300',
+                'args.1.place' => 'required|string|max:150', 'args.1.date' => 'required|date_format:Y-m-d',
+                'args.1.number' => 'nullable|string|max:100', 'args.1.docId' => 'nullable|string|max:100',
+                'args.1.received' => 'nullable|date_format:Y-m-d', 'args.1.completed' => 'nullable|date_format:Y-m-d',
+                'args.1.signers' => 'required|array:support,pm,maker,evp,head,finance|size:6',
+                'args.1.signers.*' => 'required|array:name,title',
+                'args.1.signers.*.*' => 'nullable|string|max:150',
+            ],
             'saveReceiptEvidence' => [
                 'args' => 'required|array|size:2', 'args.0' => 'required|string|max:100',
                 'args.1' => 'required|array:mandorId,bankFileId,ktpFileId',

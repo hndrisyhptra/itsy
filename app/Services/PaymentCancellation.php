@@ -59,7 +59,7 @@ final class PaymentCancellation
             'adoptApprovalOrder' => ($args[0] ?? '') === 'terms' ? ($args[1] ?? '') : '',
             'attestBapp', 'releaseVolume', 'createContinuation' => collect($state['bapps'])->firstWhere('id', $args[0] ?? '')['termId'] ?? '',
             'routeLegacyFinance' => null,
-            'saveBarm', 'saveBappm', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile', 'resetPaymentApproval', 'prepareBapp', 'adoptFinancePayment', '_issueKasbon', '_submitSettlementKasbon', '_attachTransferProof',
+            'saveBarm', 'saveBappm', 'saveIfProject', 'saveIfProjectDetail', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile', 'resetPaymentApproval', 'prepareBapp', 'adoptFinancePayment', '_issueKasbon', '_submitSettlementKasbon', '_attachTransferProof',
             'decideFinancePayment', 'requestPartialPayment', 'verifyPartialPayment', 'payPartialPayment', 'decide', 'recordApm', 'settleFinancePayment',
             'updatePaymentApm', 'setKasbonPrintSigner', 'decideLegacySettlementReview', 'recordPayment', 'verifyTermScan', '_attachTermScan',
             '_attachTermWorkEvidence', 'removeTermWorkEvidence' => $args[0] ?? '',

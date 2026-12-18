@@ -183,6 +183,78 @@ class FinanceKasbonTest extends TestCase
         $this->assertSame($savedRevision, PrototypeWorkspace::first()->revision);
     }
 
+    public function test_if_project_uses_scoped_current_kasbon_and_saves_only_the_document_draft(): void
+    {
+        $this->withoutVite();
+        $term = $this->setupTerm();
+        $this->payee($term['spkId']);
+        $term = $this->issue($term);
+        $id = $term['id'];
+        $original = DB::table('finance_kasbons')->first();
+        $path = '/api/finance/terms/'.$id.'/kasbon?if_project=1';
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->getJson($path)->assertOk()->assertJsonCount(1, 'documents')->assertJsonPath('documents.0.id', $term['kasbon']['id'])
+            ->assertJsonMissingPath('documents.0.data.payee')->assertJsonPath('files', [])->assertJsonPath('documents.0.data.costCenter', 'QA-COST');
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        $this->assertLessThan(15, $queries);
+        fwrite(STDERR, "\nIF Project current kasbon projection: {$queries} HTTP queries.\n");
+
+        $signers = array_fill_keys(['support', 'pm', 'maker', 'evp', 'head', 'finance'], ['name' => '', 'title' => '']);
+        $signers['pm'] = ['name' => 'PM QA', 'title' => 'Project Manager QA'];
+        $form = ['kasbonId' => $term['kasbon']['id'], 'unit' => 'Unit QA', 'costCenter' => 'Manual CC', 'project' => 'Nama proyek manual',
+            'place' => 'Kupang', 'date' => '2026-12-18', 'number' => '', 'docId' => 'DOC-QA', 'received' => '', 'completed' => '', 'signers' => $signers];
+        $save = fn (array $data) => $this->postJson('/api/prototype/commands', ['command' => 'saveIfProject', 'args' => [$id, $data],
+            'revision' => PrototypeWorkspace::first()->revision, 'request_id' => (string) Str::uuid()]);
+        $saveDetail = fn (array $data) => $this->postJson('/api/prototype/commands', ['command' => 'saveIfProjectDetail', 'args' => [$id, $data],
+            'revision' => PrototypeWorkspace::first()->revision, 'request_id' => (string) Str::uuid()]);
+        $detail = ['kasbonId' => $term['kasbon']['id'], 'kind' => 'pertanggungan', 'fields' => ['makerName' => 'Pembuat QA'], 'rows' => []];
+        $saveDetail($detail)->assertUnprocessable();
+        $save(array_replace($form, ['kasbonId' => (string) Str::uuid()]))->assertConflict();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $save($form)->assertOk();
+        $writes = DB::getQueryLog();
+        DB::disableQueryLog();
+        foreach ($writes as $query) {
+            $this->assertStringNotContainsString('volume_balances', $query['query']);
+            $this->assertStringNotContainsString('volume_movements', $query['query']);
+        }
+        fwrite(STDERR, "\nIF Project draft save: ".count($writes)." HTTP queries.\n");
+        $saved = $this->term($id);
+        $this->assertSame('Manual CC', $saved['ifProject']['costCenter']);
+        $this->assertSame('PM QA', $saved['ifProject']['signers']['pm']['name']);
+        $saveDetail(array_replace($detail, ['kasbonId' => (string) Str::uuid()]))->assertConflict();
+        $saveDetail(array_replace($detail, ['rows' => [['index' => 0, 'net' => 1]]]))->assertUnprocessable();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $saveDetail($detail)->assertOk();
+        $detailWrites = DB::getQueryLog();
+        DB::disableQueryLog();
+        foreach ($detailWrites as $query) {
+            $this->assertStringNotContainsString('volume_balances', $query['query']);
+            $this->assertStringNotContainsString('volume_movements', $query['query']);
+        }
+        fwrite(STDERR, "\nIF Project derivative draft save: ".count($detailWrites)." HTTP queries.\n");
+        $saveDetail(array_replace($detail, ['kind' => 'perincian-nota', 'fields' => [], 'rows' => [['index' => 0, 'description' => 'Manual QA']]]))->assertOk();
+        $saved = $this->term($id);
+        $this->assertSame('Pembuat QA', $saved['ifProjectDetails']['pertanggungan']['fields']['makerName']);
+        $this->assertSame('Manual QA', $saved['ifProjectDetails']['perincian-nota']['rows'][0]['description']);
+        $this->assertSame('Manual CC', $saved['ifProject']['costCenter']);
+        $this->assertEquals($term['kasbon'], $saved['kasbon']);
+        $this->assertSame($term['status'], $saved['status']);
+        $this->assertEquals($original, DB::table('finance_kasbons')->first());
+        $this->get('/if-project/'.$id)->assertOk();
+        $this->get('/if-project/'.$id.'/pertanggungan')->assertOk();
+        $this->get('/if-project/'.$id.'/perincian-nota')->assertOk();
+        $this->get('/unduh-berkas')->assertOk();
+        $this->asRole('PM Konstruksi');
+        $save($form)->assertForbidden();
+        $saveDetail($detail)->assertForbidden();
+    }
+
     public function test_legacy_paid_kasbon_physical_signer_is_audited_without_reissuing_or_changing_payment(): void
     {
         $t = $this->setupTerm();

@@ -153,9 +153,10 @@ class FinanceDocuments
         });
     }
 
-    public function kasbon(PrototypeWorkspace $w, string $id, bool $includeFiles = true, bool $currentOnly = false): array
+    public function kasbon(PrototypeWorkspace $w, string $id, bool $includeFiles = true, bool $currentOnly = false, bool $ifProject = false): array
     {
         $r = $this->authorize($w, $id, true, false, false, null, true);
+        $currentOnly = $currentOnly || $ifProject;
         $includeFiles = ! $currentOnly && $includeFiles && in_array(app(AuthenticatedWorkspace::class)->account()['role'], ['Admin Konstruksi', 'Admin Operation', 'Superadmin', 'Finance', 'Mgr Finance & Settlement'], true);
         $t = json_decode($r->term_data, true, 512, JSON_THROW_ON_ERROR);
         $rows = DB::table('finance_kasbons')->where('term_id', $r->id_payment_term)
@@ -163,7 +164,14 @@ class FinanceDocuments
             ->orderByDesc('version')->limit($currentOnly ? 1 : 10)->get(['id_kasbon', 'version', 'private_data']);
         $files = $includeFiles ? DB::table('finance_private_files')->where('workspace_id', $w->id)->where('term_id', $r->id_payment_term)->orderByDesc('created_at')->limit(10)->get(['id_finance_file as id', 'kind', 'created_at as uploadedAt']) : collect();
 
-        return ['documents' => $rows->map(fn ($v) => ['id' => $v->id_kasbon, 'version' => $v->version, 'data' => $this->kasbonView($v, $t)])->all(), 'files' => $files, 'flow' => PrototypeDomain::usesFinancePayment($t)];
+        return ['documents' => $rows->map(function ($v) use ($t, $ifProject) {
+            $data = $this->kasbonView($v, $t);
+            if ($ifProject) {
+                $data = array_intersect_key($data, array_flip(['unit', 'costCenter', 'project', 'projectCode', 'wbs', 'place', 'date', 'amount', 'settlement', 'rows', 'signers', 'issuer', 'issuerJob', 'printSigner']));
+            }
+
+            return ['id' => $v->id_kasbon, 'version' => $v->version, 'data' => $data];
+        })->all(), 'files' => $files, 'flow' => PrototypeDomain::usesFinancePayment($t)];
     }
 
     private function kasbonView(object $row, array $term): array

@@ -75,7 +75,7 @@ final class ProjectHeadReopen
             'saveSpk', 'saveSpkFinance' => $deal($input['dealId'] ?? ''),
             '_recordPayeeFile', '_setPayeeVersion', '_selectMasterMandor', 'createTerm', 'createSettlementTerm' => $spk($input),
             'attestBarp', 'saveTerm', 'submitFinanceTerm' => $term($input['id'] ?? ''),
-            'saveBarm', 'saveBappm', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile', 'resetPaymentApproval', 'prepareBapp', 'decide', 'adoptFinancePayment', '_submitSettlementKasbon', '_issueKasbon', '_attachTransferProof', 'decideFinancePayment', 'requestPartialPayment', 'verifyPartialPayment', 'payPartialPayment', 'recordApm', 'settleFinancePayment', 'updatePaymentApm', 'setKasbonPrintSigner', 'decideLegacySettlementReview', 'recordPayment', 'verifyTermScan', '_attachTermScan', '_attachTermWorkEvidence', 'removeTermWorkEvidence' => $term($input),
+            'saveBarm', 'saveBappm', 'saveIfProject', 'saveIfProjectDetail', 'saveReceipt', 'saveReceiptEvidence', 'saveBaEvidence', 'removeBaEvidenceFile', '_attachBaEvidenceFile', 'resetPaymentApproval', 'prepareBapp', 'decide', 'adoptFinancePayment', '_submitSettlementKasbon', '_issueKasbon', '_attachTransferProof', 'decideFinancePayment', 'requestPartialPayment', 'verifyPartialPayment', 'payPartialPayment', 'recordApm', 'settleFinancePayment', 'updatePaymentApm', 'setKasbonPrintSigner', 'decideLegacySettlementReview', 'recordPayment', 'verifyTermScan', '_attachTermScan', '_attachTermWorkEvidence', 'removeTermWorkEvidence' => $term($input),
             'attestBapp', 'releaseVolume', 'createContinuation' => $term($lookup('bapps', $input)['termId'] ?? ''),
             default => '',
         };

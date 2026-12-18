@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {baEvidenceDefaults} from '../../resources/js/area3/ba-evidence-content';
+import {emptyBarm} from '../../resources/js/area3/barm-content';
+import {ifProjectDefaults} from '../../resources/js/area3/if-project-content';
+import {emptyIfDetail} from '../../resources/js/area3/if-project-detail-content';
+import {lopDocumentParts,lopRows} from '../../resources/js/area3/lop-document-package';
+import {packLopDocuments} from '../../resources/js/area3/lop-document-package-export';
+import {LopDocumentPreviewContents} from '../../resources/js/area3/lop-document-package-preview';
+import {createProjectPlanDocx} from '../../resources/js/area3/pp-docx';
+import {receiptDefaults} from '../../resources/js/area3/receipt-content';
+import {docxParts} from './helpers/docx-parts';
+import {paidPackageFixture} from './helpers/paid-package-fixture';
+
+test('LOP package has the requested order, checks saved versions and restricts Mandor files',()=>{
+  const {s,p,d,v,t,kasbons}=paidPackageFixture();
+  const kasbon=t.kasbon!;
+  s.role='Admin Konstruksi';
+  s.terms=s.terms.filter(term=>term===t);
+  t.ifProject=ifProjectDefaults(s,p,t,kasbon.id,kasbons.get(t.id)!);
+  t.ifProjectDetails={pertanggungan:emptyIfDetail('pertanggungan',kasbon.id),'perincian-nota':emptyIfDetail('perincian-nota',kasbon.id)};
+  t.receipt={...receiptDefaults(p,d,v,t),amount:1000};
+  t.receiptEvidence={mandorId:'qa',bankFileId:'bank-qa',ktpFileId:'ktp-qa'};
+  t.baEvidence=baEvidenceDefaults(s,p,d,v,t);
+  t.baEvidence.decision='DITERIMA';
+  for(const signer of Object.values(t.baEvidence.signatures))signer.name='Petugas QA';
+  t.baEvidenceFiles=[{id:'qa',name:'Lampiran QA',mime:'image/png',extension:'png',size:1,sha256:'',uploadedBy:'qa',uploadedAt:'2026-12-17'}];
+  t.barm=emptyBarm();
+  t.bappm=emptyBarm();
+  const kinds=()=>lopDocumentParts(s,[p]).map(part=>part.kind);
+  assert.deepEqual(kinds(),[
+    'kasbon','rekap','pertanggungan','nota','kuitansi','mandor','eviden','eviden-lampiran',
+    'bapp','bapp-lampiran','barp','barp-lampiran','bappm','barm','spk','spk-lampiran','bakh','bakh-lampiran','pp',
+  ]);
+  const preview=()=>renderToStaticMarkup(createElement(LopDocumentPreviewContents,{s,parts:lopDocumentParts(s,[p]),kasbons}));
+  const html=preview();
+  assert.match(html,/aria-label="Form Kasbon.*aria-label="Rekap Pertanggungan.*aria-label="Pertanggungan IF Project.*aria-label="Perincian Nota.*aria-label="Kuitansi.*aria-label="Eviden KTP dan Rekening Mandor.*aria-label="BA Eviden Pekerjaan.*aria-label="BAPP.*aria-label="BARP.*aria-label="BAPPM.*aria-label="BARM.*aria-label="SPK.*aria-label="BAKH.*aria-label="PP /s);
+  assert.match(html,/Halaman Depan Buku Tabungan.*KTP Mandor/s);
+  const partial=renderToStaticMarkup(createElement(LopDocumentPreviewContents,{s,parts:lopDocumentParts(s,[p]),kasbons:new Map()}));
+  assert.match(partial,/Sebagian berkas.*dilewati/);
+  assert.doesNotMatch(partial,/aria-label="Form Kasbon/);
+  assert.match(partial,/aria-label="PP /);
+  s.role='Finance';
+  assert.doesNotMatch(preview(),/Halaman Depan Buku Tabungan|KTP Mandor/);
+  t.ifProjectDetails.pertanggungan!.kasbonId='kasbon-lama';
+  assert.ok(!kinds().includes('mandor'));
+  assert.ok(!kinds().includes('pertanggungan'));
+  assert.ok(kinds().includes('nota'));
+  const b=s.bapps.find(doc=>doc.termId===t.id)!;
+  b.status='Draft';
+  t.kasbon=undefined;
+  assert.ok(!kinds().includes('rekap'));
+  assert.ok(!kinds().includes('bapp'));
+  assert.ok(kinds().includes('barp'));
+  t.status='Cancel';
+  assert.deepEqual(kinds(),['spk','spk-lampiran','bakh','bakh-lampiran','pp']);
+});
+
+test('LOP joins only its exact PP lineage and a PP-only LOP can still produce a Word package',async()=>{
+  const {s,p}=paidPackageFixture();
+  const child={...p,id:'pp-child',no:'PP/Child',rootId:p.id,parentId:p.id};
+  const sibling={...p,id:'pp-other',rootId:'pp-other',no:'PP/Other'};
+  const rows=lopRows([child,p,sibling]);
+  assert.deepEqual(rows.map(row=>row.plans.map(plan=>plan.id)),[[p.id,child.id],[sibling.id]]);
+  assert.deepEqual(lopDocumentParts(s,rows[1].plans).map(part=>[part.kind,part.p.id]),[['pp',sibling.id]]);
+  assert.deepEqual(lopRows([child,{...p,status:'Cancel'}]),[]);
+  const content=(text:string)=>createProjectPlanDocx([{kind:'paragraph',runs:[{text}]}]);
+  const single=packLopDocuments(sibling.no,[{label:'PP',bytes:content('PP saja')}]);
+  assert.equal(single.filename,'Berkas-LOP_PP-Other.docx');
+  assert.match(docxParts(new Uint8Array(await single.blob.arrayBuffer()))['word/document.xml'],/PP saja/);
+  const merged=packLopDocuments(p.no,[{label:'Form Kasbon',bytes:content('Kasbon QA')},{label:'PP',bytes:content('PP QA')}]);
+  assert.match(docxParts(new Uint8Array(await merged.blob.arrayBuffer()))['word/document.xml'],/Kasbon QA.*PP QA/s);
+  const large=packLopDocuments(p.no,Array.from({length:41},(_,index)=>({label:'Berkas '+index,bytes:content('Berkas QA')})));
+  assert.match(large.filename,/\.zip$/);
+  const entries=Object.keys(docxParts(new Uint8Array(await large.blob.arrayBuffer())));
+  assert.equal(entries.length,41);
+  assert.equal(entries[0],'01_Berkas 0.docx');
+  assert.equal(entries.at(-1),'41_Berkas 40.docx');
+});

@@ -24,9 +24,9 @@ export function BaEvidenceDocument({form}:{form:BaEvidenceForm}) {
   </article>;
 }
 
-export function BaEvidenceAttachment({project,termId,files}:{project:string;termId:string;files:WorkEvidence[]}) {
+export function BaEvidenceAttachment({project,termId,files,onImageError}:{project:string;termId:string;files:WorkEvidence[];onImageError?:(file:WorkEvidence)=>void}) {
   return <article className="document barm-document ba-evidence-attachment">
     <h2>{evidenceAttachmentTitle(project)}</h2>
-    {files.filter(file=>!file.removedAt).map(file=><figure key={file.id}><img src={baEvidenceFileUrl(termId,file.id)} alt={file.name}/></figure>)}
+    {files.filter(file=>!file.removedAt).map(file=><figure key={file.id}><img src={baEvidenceFileUrl(termId,file.id)} alt={file.name} onError={onImageError&&(()=>onImageError(file))}/></figure>)}
   </article>;
 }

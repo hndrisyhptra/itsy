@@ -16,17 +16,19 @@ function receiptLines(value:string,limit:number) {
   return lines;
 }
 
+export function fitReceiptArtwork(svg:SVGSVGElement|null) {
+  for(const text of svg?.querySelectorAll<SVGTextElement>('text[data-fit]')??[]){
+    text.removeAttribute('textLength');
+    const width=Number(text.dataset.fit);
+    if(text.getComputedTextLength()>width)text.setAttribute('textLength',String(width));
+  }
+}
+
 export function ReceiptDocument({form,artworkRef}:{form:ReceiptForm;artworkRef?:RefObject<SVGSVGElement|null>}) {
   const localRef=useRef<SVGSVGElement>(null),ref=artworkRef??localRef;
   const id=useId();
   const framePattern=`${id}-receipt-frame-pattern`,sidePattern=`${id}-receipt-side-pattern`,wordsPattern=`${id}-receipt-words-pattern`;
-  useLayoutEffect(()=>{
-    for(const text of ref.current?.querySelectorAll<SVGTextElement>('text[data-fit]')??[]){
-      text.removeAttribute('textLength');
-      const width=Number(text.dataset.fit);
-      if(text.getComputedTextLength()>width)text.setAttribute('textLength',String(width));
-    }
-  },[form,ref]);
+  useLayoutEffect(()=>fitReceiptArtwork(ref.current),[form,ref]);
   const words=receiptLines(receiptWrittenAmount(form),72),purpose=receiptLines(form.purpose,form.purpose.length>200?115:83);
   const wordsStep=Math.min(29,110/Math.max(1,words.length));
   const wordsHeight=Math.max(56,words.length*wordsStep+8);

@@ -169,3 +169,16 @@ Verifikasi:300PHP/6581assertions,304frontend,TypeScript/Vite,assets36references/
 ## 16 November 2026 — Paket dokumen dan ringkasan alur terbaru
 
 Lihat [DOCUMENT_PACKAGE](DOCUMENT_PACKAGE.md): BA PP Sah menyediakan satu Word/PDF PP–Lampiran BA PP termasuk kasbon aktif setiap pembayaran. Timeline/detail menampilkan alur aktual5/7approval, scan terpisah dan APM opsional; riwayat/otorisasi/pembayaran tetap. List Payment memakai banner putih solid tanpa gradient. Shared Lampiran SPK Word memperlebar TotalVol6%→8% (Uraian23%→21%) agar digit total tidak turun sendiri. Current-only kasbon tetap lazy/UUID-bound/3query tanpa file catalog atau dekripsi arsip; tidak ada migration/data live rewrite. Bukti dan batas pengujian dicatat pada [QA](qa/document-package-20261116.json).
+## Rekap IF Project
+
+Menu IF Project memakai Form Kasbon aktif untuk termin yang dipilih. PPh tersimpan ditambahkan kembali pada baris jasa untuk menampilkan nilai bruto. Jasa bersih, material, dan biaya tambahan mengikuti baris kasbon tersimpan. PPN kosong karena Form Kasbon belum memuat PPN. Kasbon historis tanpa metadata PPh menampilkan keterangan di editor.
+
+Header, metadata dokumen, dan penandatangan disimpan di draf IF Project pada termin terkait. Draf terikat ke ID kasbon aktif. Pemilik anggaran menggunakan identitas PM yang ditetapkan pada kasbon atau penugasan yang cocok dan bisa dikoreksi manual. Simpan draf menggunakan transaksi dan bukti perintah yang sudah ada.
+
+Pembacaan IF Project memakai proyeksi kasbon aktif pada endpoint yang sama dan membatasi respons ke data yang diperlukan rekap. Pada fixture SQLite terisolasi, setiap permintaan membaca kasbon aktif dengan 6 kueri dan menyimpan draf dengan 33 kueri, tanpa kueri saldo atau mutasi volume. Pratinjau A4 lanskap diperiksa dengan data sintetis melalui browser.
+
+Setelah rekap tersimpan, tombol Pertanggungan IF Project dan Perincian Nota tersedia untuk kasbon aktif. Kedua dokumen memakai data rekap dan menyimpan koreksi teks, tanggal, dan penandatangan pada draf masing-masing. DPP, PPh, dan jumlah mengikuti baris rekap. Kedua pratinjau dapat dicetak atau disimpan sebagai PDF A4 lanskap.
+
+Penyimpanan draf turunan memakai 33 kueri HTTP pada fixture SQLite, tanpa kueri saldo atau mutasi volume.
+
+Pratinjau ketiga berkas IF Project menyediakan **Unduh Word (.docx)**. Browser membentuk tabel dan teks Word yang dapat diedit dari data yang sedang dipratinjau, termasuk koreksi draf yang belum disimpan. Berkas memakai A4 lanskap, Calibri, dan ruang tanda tangan basah. Ekspor menggunakan data yang sudah dimuat dan tidak mengirim permintaan tambahan ke API.
