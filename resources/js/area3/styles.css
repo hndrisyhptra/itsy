@@ -472,5 +472,5 @@ body{color:var(--text);background:var(--bg)}[data-theme=dark] .metric-label,[dat
 /* Apply the document font in preview and print while preserving the template's own styles. */
 @layer document-typography{.document,.document *{font-family:Calibri,Carlito,'Segoe UI',sans-serif!important}}
 
-.app-footer .app-developer-credit{font-size:9px;color:var(--muted)}
+.app-footer .app-developer-credit{font-size:12px;font-weight:600;color:var(--muted)}
 @media(min-width:768px){.app-footer{flex-wrap:wrap}}
