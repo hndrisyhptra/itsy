@@ -14,7 +14,6 @@
                 <div class="workflow-card"><span class="workflow-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4M15 15h2"/></svg></span><div><small>03 / SELESAIKAN</small><strong>Pembayaran</strong><p>Approval, verifikasi & APM</p></div><span class="workflow-arrow">↗</span></div>
             </div>
         </div>
-        <div class="story-footer"><span>it's Area 3</span><span>Administrasi Proyek</span></div>
     </section>
     <section class="login-form-panel">
         <div class="mobile-brand">@include('auth.brand')</div>
@@ -48,7 +47,7 @@
             <div class="login-help"><span class="help-icon">?</span><div><strong>Butuh bantuan akses?</strong><p>Hubungi administrator untuk akun, penugasan Branch, atau pengaturan ulang kata sandi.</p></div></div>
             @if($setup)<p class="setup-note">Penyiapan ini hanya tersedia dari komputer lokal saat belum ada pengguna. Anda dapat menambahkan akun lain setelah masuk.</p>@endif
         </div>
-        <footer class="login-footer"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6"/></svg>Akses sesuai akun dan Branch penugasan</footer>
+        <footer class="login-footer"><span class="login-access-note"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6"/></svg>Akses sesuai akun dan Branch penugasan</span><small class="login-developer-credit">{{ config('app.developer_credit') }}</small></footer>
     </section>
 </main>
 @endsection

@@ -1,3 +1,4 @@
+import {evpSignatory} from './evp-signatory';
 import {renderToStaticMarkup} from 'react-dom/server';
 import type {ReactNode} from 'react';
 import {baEvidenceFileUrl} from './ba-evidence-document';
@@ -73,7 +74,7 @@ export async function exportLopDocuments(s:State,no:string,parts:LopDocumentPart
     if(!('t' in part))throw new Error('Pembayaran tidak tersedia.');
     const {d,v,t,b,saved}=part;
     switch(kind){
-      case 'kasbon':return createKasbonDocx(await kasbon(t),await logo(),t,t.kasbon?.id);
+      case 'kasbon':return createKasbonDocx(await kasbon(t),await logo(),t,t.kasbon?.id,evpSignatory(s));
       case 'rekap':
       case 'pertanggungan':
       case 'nota':{

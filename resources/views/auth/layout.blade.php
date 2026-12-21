@@ -10,5 +10,8 @@
 </head>
 <body class="access-page @yield('body-class')">
 @yield('content')
+@if (request()->routeIs('accounts.*'))
+    <footer class="account-developer-footer"><small class="login-developer-credit">{{ config('app.developer_credit') }}</small></footer>
+@endif
 </body>
 </html>

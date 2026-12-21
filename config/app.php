@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'developer_credit' => "© 2026 IT'S - Hendri Syahputra & Aufar Danu Pratama",
 
     /*
     |--------------------------------------------------------------------------

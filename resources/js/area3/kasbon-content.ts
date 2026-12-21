@@ -3,7 +3,7 @@ import type { KasbonPrintSigner } from './finance-payment';
 import type { KasbonSettlement } from './kasbon-settlement';
 import type { Role, Term, Approval } from './domain';
 import { bakhDocumentDate } from './bakh-content';
-import { EVP_SIGNATORY } from './evp-signatory';
+import { EVP_SIGNATORY, type EvpSignatory } from './evp-signatory';
 export type KasbonComponent='service'|'material'|'additional';
 export interface KasbonRow {component?:KasbonComponent;componentName?:string;accountCode:string;accountName:string;text:string;amount:string}
 export const kasbonComponentLabel=(component:KasbonComponent,name?:string)=>component==='additional'?(name?.trim()||'Biaya Tambahan'):component==='service'?'Jasa':'Material';
@@ -38,7 +38,7 @@ function automaticKasbonMarks(d:KasbonData,t?:Term,kasbonId?:string):{issuer?:'i
   const legacy=d.templateVersion!==3&&t.paymentFlow==='kasbon-v1'&&review?.kasbonId===kasbonId&&!!review.userId&&d.printSigner?.userId===review.userId&&review.decision?.role===role&&review.decision.userId===review.userId&&review.decision.kasbonId===kasbonId&&review.decision.decision==='Setujui';
   return {issuer,evp:manager||legacy?'evp':undefined};
 }
-export function kasbonSignatures(d:KasbonData,t?:Term,kasbonId?:string):KasbonSignature[][]{
+export function kasbonSignatures(d:KasbonData,t?:Term,kasbonId?:string,signatory:EvpSignatory=EVP_SIGNATORY):KasbonSignature[][]{
   const automatic=automaticKasbonMarks(d,t,kasbonId);
   const row=(role:Role,job:string,action='Memeriksa'):KasbonSignature=>{
     const selected=d.signers[role],source=kasbonId===t?.kasbon?.id?t?.approvals:t?.history,decision=source?.find(a=>a.role===role&&a.decision==='Setujui'&&(d.templateVersion===3?a.kasbonId===kasbonId:kasbonId===t?.kasbon?.id)&&(!selected?.userId||a.userId===selected.userId));
@@ -47,7 +47,7 @@ export function kasbonSignatures(d:KasbonData,t?:Term,kasbonId?:string):KasbonSi
   const printDecision=d.printSignerApproval,activeReview=t?.legacySettlementReview?.decision;
   const printApproved=printDecision&&printDecision.kasbonId===kasbonId&&printDecision.userId===d.printSigner?.userId&&printDecision.role==='Mgr Finance & Settlement'&&printDecision.decision==='Setujui'&&(kasbonId!==t?.kasbon?.id||activeReview?.decision==='Setujui'&&activeReview.userId===printDecision.userId&&activeReview.kasbonId===kasbonId&&activeReview.at===printDecision.at)?printDecision:undefined;
   const maker={action:'Membuat',name:d.issuer,job:d.issuerJob?.trim()||(d.templateVersion===2||d.templateVersion===3?(d.issuerRole??'Admin Konstruksi')+' · Pengaju Kasbon':'Finance · Penerbit Kasbon'),automatic:automatic.issuer};
-  const evp={action:'Menyetujui / Mengetahui',...EVP_SIGNATORY,automatic:automatic.evp};
+  const evp={action:'Menyetujui / Mengetahui',...signatory,automatic:automatic.evp};
   if(d.templateVersion===3)return [
     [row(isOperation(d)?'Officer 1 Operation':'PM Konstruksi',isOperation(d)?'Officer 1 Operation':'Project Manager'),maker],
     [row(isOperation(d)?'Officer 1 SS':'Mgr Project Support',isOperation(d)?'Officer 1 SS':'Mgr Project Support Area Jawa Bali'),row(isOperation(d)?'Manager SS':'Mgr Deployment',isOperation(d)?'Manager SS':'Mgr Project Deployment Area Jawa Bali'),row(isOperation(d)?'General Manager Operation':'Head of PMO',isOperation(d)?'General Manager Operation':'Head of PMO Area Jawa Bali','Menyetujui')],

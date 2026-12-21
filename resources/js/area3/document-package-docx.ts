@@ -1,3 +1,4 @@
+import {evpSignatory} from './evp-signatory';
 import type { State } from './domain';
 import type { DocumentPackage } from './document-package';
 import type { PpWordBlock } from './pp-docx';
@@ -58,7 +59,7 @@ export function createDocumentPackageDocx(s:State,c:DocumentPackage,pp:PpWordBlo
     docs.push(createBarpDocx(p,d,v,t),createBarpAppendixDocx(s,p,d,v,t));
     const b=c.completions.get(t.id),data=kasbons.get(t.id);
     if(t.id!==current.id&&b)docs.push(createBappDocx(p,d,v,t,b),createBappAppendixDocx(s,p,d,v,t,b));
-    if(data)docs.push(createKasbonDocx(data,logo,t,t.kasbon?.id));
+    if(data)docs.push(createKasbonDocx(data,logo,t,t.kasbon?.id,evpSignatory(s)));
     const saved=packageSupport(s,t),images=assets.get(t.id);
     if(saved.barm||saved.bappm){
       const source=barmSource(s,p,d,v,t);

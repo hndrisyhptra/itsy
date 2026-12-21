@@ -1,7 +1,7 @@
 import {bakhDocumentDate} from './bakh-content';
 import {paymentSigner} from './barp-signers';
 import {type Project,type Role,type State,type Term} from './domain';
-import {EVP_SIGNATORY} from './evp-signatory';
+import {evpSignatory} from './evp-signatory';
 import type {KasbonData,KasbonRow} from './kasbon-content';
 
 export const ifSignerSlots=['support','pm','maker','evp','head','finance'] as const;
@@ -30,6 +30,7 @@ export function ifProjectDefaults(s:State,p:Project,t:Term,kasbonId:string,k:IfK
     const saved=k.signers?.[role],fallback=paymentSigner(s,p,t,role,true);
     return {name:text(saved?.name)||fallback.name,title:text(saved?.job)||fallback.job||title};
   };
+  const evp=evpSignatory(s);
   const pm=person('PM Konstruksi','PROJECT MANAGER');
   const pmId=t.approverUserIds?.['PM Konstruksi']||p.approverUserIds?.['PM Konstruksi']||t.pmUserId||p.pmUserId;
   const pmUser=s.users.find(u=>u.id===pmId&&u.role==='PM Konstruksi');
@@ -39,7 +40,7 @@ export function ifProjectDefaults(s:State,p:Project,t:Term,kasbonId:string,k:IfK
     signers:{
       support:person('Mgr Project Support','MGR PROJECT SUPPORT AREA JAWA BALI'),
       pm,maker:{name:k.issuer,title:text(k.issuerJob)||'PENGAJU KASBON'},
-      evp:{name:EVP_SIGNATORY.name,title:EVP_SIGNATORY.job},
+      evp:{name:evp.name,title:evp.job},
       head:person('Head of PMO','HEAD OF PMO AREA JAWA BALI'),
       finance:k.printSigner?{name:k.printSigner.name,title:k.printSigner.job}:person('Mgr Finance & Settlement','MGR FINANCE & SETTLEMENT AREA JAWA BALI'),
     }};

@@ -220,7 +220,9 @@ class FinanceDocuments
             $p = json_decode($r->pp_data, true, 512, JSON_THROW_ON_ERROR);
             // Canonical current signatory on new issuance only, after original-input replay checks.
             // The old pre-hash fallback above is retained for historical request compatibility.
-            $data['evp'] = 'JOKO WIYONO';
+            $evp = EvpSignatory::current($row);
+            $data['evp'] = $evp['name'];
+            $data['evpSignatory'] = $evp;
             $data['wbs'] = trim($p['projectCode'] ?? '');
             abort_if($data['wbs'] === '' || mb_strlen($data['wbs']) > 100, 422, 'ID Project pada PP belum valid untuk WBS kasbon.');
             $d = json_decode($r->deal_data, true, 512, JSON_THROW_ON_ERROR);

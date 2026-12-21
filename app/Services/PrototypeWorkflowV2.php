@@ -342,6 +342,15 @@ trait PrototypeWorkflowV2
         return null;
     }
 
+    private function saveEvpSignatory(array $values): null
+    {
+        abort_unless($this->state['role'] === 'Superadmin', 403);
+        $this->state['settings']['evpSignatory'] = EvpSignatory::validate($values);
+        $this->log('Penandatangan EVP diperbarui', $values['name'], '/pengaturan');
+
+        return null;
+    }
+
     private function selectActor(string $id): null
     {
         $u = $this->record('users', $id);

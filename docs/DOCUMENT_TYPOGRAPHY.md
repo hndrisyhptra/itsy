@@ -1,5 +1,13 @@
 # EVP dan tipografi dokumen — 14 Desember 2026
 
+## Pengaturan penandatangan dan kredit pengembang — 21 Desember 2026
+
+Superadmin dapat menyimpan nama, jabatan, dan NIK di **Pengaturan → Penandatangan EVP**. Identitas workspace dipakai pada pratinjau, cetak, Word, dan paket PP serta Form Kasbon, termasuk saat dokumen lama dibuka. Draf IF Project baru memakai identitas yang sama sebagai nilai awal. Draf IF Project yang sudah disimpan memakai penandatangan yang tercatat di draf tersebut.
+
+Kasbon baru menyimpan identitas EVP di snapshot penerbitan setelah pemeriksaan replay. Identitas aktif dibaca dari metadata workspace dengan satu kueri saat penerbitan. Pengaturan memakai alur perintah dengan revisi workspace dan audit yang sudah ada, tanpa migrasi baru.
+
+Footer login dan workspace memakai teks kredit yang sama dari `config/app.php`. Konfigurasi tersebut hanya dibaca oleh tampilan dan berada di luar pengaturan yang dapat disimpan pengguna.
+
 ## Perilaku
 
 EVP Area Jawa Bali pada PP dan kasbon adalah **JOKO WIYONO**, NIK **730335**. Sumber presentasi tunggal berada di `resources/js/area3/evp-signatory.ts`. Berlaku pada dokumen yang dibuka ulang, preview, Word, cetak/Save PDF browser dan Unduh Semua; file yang sudah diunduh sebelumnya tidak diubah.

@@ -20,6 +20,7 @@ class PrototypeController extends Controller
 
         return view('prototype', ['boot' => $service->payload($workspace) + [
             'basePath' => $request->getBaseUrl(), 'scenarios' => [],
+            'developerCredit' => config('app.developer_credit'),
             'account' => $request->attributes->get('area3.account'),
             'accountUrls' => ['logout' => $path('logout'), 'manage' => $path('accounts.index'), 'login' => $path('login')],
             'urls' => ['state' => $path('prototype.state'), 'commands' => $path('prototype.commands'), 'csv' => $path('prototype.csv'), 'backup' => $path('prototype.backup')],
@@ -86,7 +87,7 @@ class PrototypeController extends Controller
         abort_if(strlen($request->getContent()) > 2 * 1024 * 1024, 413, 'Data transaksi terlalu besar.');
         $input = $request->validate([
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
-            'command' => ['required', 'string', 'in:saveIfProject,saveIfProjectDetail,saveReceipt,saveReceiptEvidence,saveBaEvidence,removeBaEvidenceFile,saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
+            'command' => ['required', 'string', 'in:saveEvpSignatory,saveIfProject,saveIfProjectDetail,saveReceipt,saveReceiptEvidence,saveBaEvidence,removeBaEvidenceFile,saveBarm,saveBappm,cancelProject,cancelPayment,resetProjectApproval,resetPaymentApproval,routeLegacyFinance,decideLegacySettlementReview,setKasbonPrintSigner,settleFinancePayment,updatePaymentApm,createSettlementTerm,saveProjectBundle,submitProjectBundle,adoptFinancePayment,submitFinanceTerm,decideFinancePayment,saveSpkFinance,requestPartialPayment,verifyPartialPayment,payPartialPayment,adoptApprovalOrder,removeTermWorkEvidence,saveProject,decideProject,assignProjectApprovers,assignPaymentApprovers,setNumberFormat,selectActor,verifyTermScan,importDemo,reviewBoq,finalizeBoq,saveDeal,saveSpk,createTerm,saveTerm,decide,recordApm,recordPayment,attestBarp,prepareBapp,attestBapp,releaseVolume,createContinuation,updateKhs,saveUser,saveProfile,role,reset'],
             'args' => ['present', 'array', 'max:5'], 'result_id' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9-]{3,100}$/D'],
         ]);
         $types = [
@@ -97,7 +98,7 @@ class PrototypeController extends Controller
             'routeLegacyFinance' => ['array', 'string'], 'decideLegacySettlementReview' => ['string', 'string', 'string', 'string'], 'setKasbonPrintSigner' => ['string', 'string', 'string'], 'settleFinancePayment' => ['string', 'string'], 'updatePaymentApm' => ['string', 'string'],
             'requestPartialPayment' => ['string'], 'verifyPartialPayment' => ['string', 'string', 'string'], 'payPartialPayment' => ['string', 'string'],
             'decideProject' => ['string', 'string', 'string'], 'assignProjectApprovers' => ['string', 'string', 'string'],
-            'setNumberFormat' => ['string'], 'selectActor' => ['string'], 'verifyTermScan' => ['string', 'string', 'string'],
+            'setNumberFormat' => ['string'], 'saveEvpSignatory' => ['array'], 'selectActor' => ['string'], 'verifyTermScan' => ['string', 'string', 'string'],
             'assignPaymentApprovers' => ['string', 'array'],
             'adoptApprovalOrder' => ['string', 'string', 'string'],
             'removeTermWorkEvidence' => ['string', 'string'], 'saveProject' => ['array', 'boolean'], 'importDemo' => ['string'], 'reviewBoq' => ['string', 'string', 'string'], 'finalizeBoq' => ['string'],
@@ -111,6 +112,7 @@ class PrototypeController extends Controller
             $rules['args.'.$i] = ['sometimes', $type];
         }
         $nested = match ($input['command']) {
+            'saveEvpSignatory' => ['args' => 'required|array|size:1', 'args.0' => 'required|array:name,job,nik'],
             'saveIfProjectDetail' => [
                 'args' => 'required|array|size:2', 'args.0' => 'required|string|max:100',
                 'args.1' => 'required|array:kasbonId,kind,fields,rows',

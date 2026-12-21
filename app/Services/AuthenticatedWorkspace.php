@@ -128,7 +128,7 @@ class AuthenticatedWorkspace
     {
         $account = $this->account();
         abort_if(in_array($command, ['role', 'selectActor', 'reset', 'saveUser', 'saveProfile', 'updateKhs', 'importDemo'], true), 403, 'Tindakan simulasi tidak tersedia untuk akun login.');
-        if ($command === 'setNumberFormat') {
+        if (in_array($command, ['setNumberFormat', 'saveEvpSignatory'], true)) {
             abort_unless($account['code'] === 'SUPERADMIN', 403);
 
             return;

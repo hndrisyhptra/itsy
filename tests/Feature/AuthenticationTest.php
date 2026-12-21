@@ -57,7 +57,7 @@ class AuthenticationTest extends TestCase
         $context = app(AccountAccess::class)->context($user);
         $this->assertSame('Superadmin', $context['role']);
         $this->assertCount(16, $context['branches']);
-        $this->get('/akun')->assertOk()->assertSee('Kelola akun pengguna');
+        $this->get('/akun')->assertOk()->assertSee('Kelola akun pengguna')->assertSee(config('app.developer_credit'));
         $this->post('/logout')->assertRedirect('/login');
         $this->get('/login')->assertOk()->assertDontSee('Siapkan akses pertama');
         $this->post('/setup', [])->assertForbidden();
@@ -88,6 +88,8 @@ class AuthenticationTest extends TestCase
     {
         $user = $this->asRole('PM Konstruksi');
         Auth::logout();
+        $credit = "© 2026 IT'S - Hendri Syahputra & Aufar Danu Pratama";
+        $this->get('/login')->assertOk()->assertSee($credit);
         $this->withSession(['before' => 'login']);
         $oldId = session()->getId();
         $this->post('/login', ['username' => $user->username, 'password' => 'password'])->assertRedirect('/dashboard');
@@ -95,6 +97,7 @@ class AuthenticationTest extends TestCase
         $this->assertNotSame($oldId, session()->getId());
         $this->getJson('/api/prototype/state')->assertOk()->assertJsonPath('state.role', 'PM Konstruksi')->assertJsonPath('state.actorUserId', 'db-user-'.$user->getKey())->assertJsonCount(0, 'state.projects')->assertJsonCount(1030, 'state.khs');
         $this->get('/dashboard')->assertOk()->assertViewHas('boot', fn ($boot) => $boot['scenarios'] === [] && $boot['account']['id'] === 'db-user-'.$user->getKey());
+        $this->get('/dashboard')->assertOk()->assertViewHas('boot.developerCredit', $credit);
         $this->get('/logout')->assertStatus(405);
         $this->post('/logout')->assertRedirect('/login');
         $this->assertGuest();

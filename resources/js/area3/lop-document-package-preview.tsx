@@ -1,3 +1,4 @@
+import {evpSignatory} from './evp-signatory';
 import {useEffect,useState,type ReactNode} from 'react';
 import {BaEvidenceAttachment,BaEvidenceDocument} from './ba-evidence-document';
 import {BakhAppendix} from './bakh-appendix';
@@ -63,7 +64,7 @@ export function LopDocumentPreviewContents({s,parts,kasbons,loading=false}:{s:St
     switch(kind){
       case 'kasbon':{
         const data=kasbons.get(t.id);
-        return data?<KasbonDocument data={data} term={t} kasbonId={t.kasbon?.id}/>:null;
+        return data?<KasbonDocument evp={evpSignatory(s)} data={data} term={t} kasbonId={t.kasbon?.id}/>:null;
       }
       case 'rekap':
       case 'pertanggungan':

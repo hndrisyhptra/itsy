@@ -1,3 +1,4 @@
+import type {EvpSignatory} from './evp-signatory';
 import { isSinglePayment } from './payment-labels';
 import type { Term } from './domain';
 import { money } from './currency';
@@ -7,7 +8,7 @@ import { ooxmlZip } from './ooxml-zip';
 
 export function kasbonWordFilename(d:KasbonData){return `Kasbon_${d.ppNo}${isSinglePayment({number:d.termNumber,type:d.termType??''})?'_Final':`_Termin-${d.termNumber}`}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,150)+'.docx';}
 /** Same saved fields as preview; approval marks and all signature images are intentionally absent. */
-export function createKasbonDocx(d:KasbonData,logo:Uint8Array,term?:Term,kasbonId?:string){
+export function createKasbonDocx(d:KasbonData,logo:Uint8Array,term?:Term,kasbonId?:string,evp?:EvpSignatory){
   if(logo.length<8||[137,80,78,71,13,10,26,10].some((b,i)=>logo[i]!==b))throw new Error('Logo kasbon belum dapat dimuat.');
   const widths=[2200,1300,1900,3000,1800],meta=[1900,8300];
   let body=paragraph('Pengajuan Kasbon Project',{style:'Title',align:'center',size:26,after:220});
@@ -22,7 +23,7 @@ export function createKasbonDocx(d:KasbonData,logo:Uint8Array,term?:Term,kasbonI
   body+=paragraph(kasbonDate(d),{size:18,align:'right',after:120});
   body+=paragraph('Tujuan Transfer',{size:18,keep:true,after:60});
   body+=table([['Nama Penerima',d.payee.accountName],['No Rekening',d.payee.accountNumber],['Nama Bank',d.payee.bank]].map(([label,value])=>tableRow([{text:label,align:'left'},{text:value,align:'left'}],meta,false,18)),meta,false);
-  const groups=kasbonSignatures(d,term,kasbonId),signatureWidths=Array(kasbonSignatureColumns(d)).fill(10200/kasbonSignatureColumns(d));
+  const groups=kasbonSignatures(d,term,kasbonId,evp),signatureWidths=Array(kasbonSignatureColumns(d)).fill(10200/kasbonSignatureColumns(d));
   for(let i=0;i<groups.length;i++){
     const cells=groups[i].map(r=>({span:r.span??1,paragraphs:paragraph(r.action,{align:'center',size:16,keep:true,before:100,after:0})+paragraph('',{blankHeight:800,keep:true,after:0})+paragraph([{text:kasbonSignerLabel(r),bold:true}],{align:'center',size:16,keep:true,after:0})+paragraph(r.job,{align:'center',size:16,after:80})}));
     body+=table([tableRow(cells,signatureWidths,false,16)],signatureWidths,false);

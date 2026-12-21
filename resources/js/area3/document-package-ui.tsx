@@ -1,3 +1,4 @@
+import {evpSignatory} from './evp-signatory';
 import { useRef,useState,useEffect } from 'react';
 import { Files,Download,Printer } from 'lucide-react';
 import type { State,Bapp } from './domain';
@@ -47,7 +48,7 @@ export function DocumentPackageContents({s,c,kasbons=new Map()}:{s:State;c:Docum
       {section('barp','BA Rekonsiliasi Pekerjaan '+barpStageLabel(t),<BarpDocument project={p} deal={d} spk={v} term={t}/>)}
       {section('barp-appendix','Lampiran Rekonsiliasi '+barpStageLabel(t),<BarpAppendix state={s} project={p} deal={d} spk={v} term={t}/>)}
       {t.id!==current.id&&c.completions.has(t.id)&&<>{section('bapp-stage','BA PP '+barpStageLabel(t),<BappDocument project={p} deal={d} spk={v} term={t} bapp={c.completions.get(t.id)}/>)}{section('bapp-stage-appendix','Lampiran BA PP '+barpStageLabel(t),<BappAppendix state={s} project={p} deal={d} spk={v} term={t} bapp={c.completions.get(t.id)}/>)}</>}
-      {kasbons.has(t.id)&&section('kasbon','Form Kasbon '+barpStageLabel(t),<KasbonDocument data={kasbons.get(t.id)!} term={t} kasbonId={t.kasbon?.id}/>)}
+      {kasbons.has(t.id)&&section('kasbon','Form Kasbon '+barpStageLabel(t),<KasbonDocument evp={evpSignatory(s)} data={kasbons.get(t.id)!} term={t} kasbonId={t.kasbon?.id}/>)}
       {source&&saved.barm&&section('barm','BARM '+stage,<BarmDocument source={source} draft={saved.barm}/>)}
       {source&&saved.bappm&&section('bappm','BAPPM '+stage,<BappmDocument source={bappmSource(source,s,p,saved.barm)} draft={saved.bappm}/>)}
       {saved.baEvidence&&section('ba-eviden','BA Eviden '+stage,<BaEvidenceDocument form={saved.baEvidence}/>)}

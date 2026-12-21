@@ -22,7 +22,22 @@ import {BudgetPlanSection} from '../../resources/js/area3/plan-budget-ui';
 import {KasbonDocument} from '../../resources/js/area3/kasbon-document';
 import {kasbonSignatures} from '../../resources/js/area3/kasbon-content';
 import {kasbonInput} from '../../resources/js/area3/kasbon-form';
+import {evpSignatory} from '../../resources/js/area3/evp-signatory';
+import {ppEvpSignatory} from '../../resources/js/area3/pp-evp-signatory';
 const logo=readFileSync(new URL('../../resources/js/area3/assets/spk-telkom-akses.png',import.meta.url));
+
+test('configured EVP appears on PP, Kasbon preview and both standalone and packaged Word',()=>{
+ const {s,p,t,b,kasbons}=paidPackageFixture();
+ const evp={name:'Nama EVP QA',job:'Jabatan EVP QA',nik:'001234'};
+ s.settings={ppNumberFormat:'{SEQ}',nextPpSequence:1,evpSignatory:evp};
+ assert.equal(ppEvpSignatory(s,p).name,evp.name);
+ const data=kasbons.get(t.id)!,kasbonId=t.kasbon?.id;
+ const html=renderToStaticMarkup(createElement(KasbonDocument,{data,term:t,kasbonId,evp:evpSignatory(s)}));
+ assert.match(html,/Nama EVP QA · NIK: 001234.*Jabatan EVP QA/);
+ const standalone=createKasbonDocx(data,logo,t,kasbonId,evp);
+ const bundle=createDocumentPackageDocx(s,documentPackage(s,b.id),[{kind:'paragraph',runs:[{text:'PP QA'}]}],logo,kasbons);
+ for(const bytes of [standalone,bundle])assert.match(docxParts(bytes)['word/document.xml'],/Nama EVP QA · NIK: 001234.*Jabatan EVP QA/s);
+});
 
 test('Word typography is idempotent, retains text/bold/borders/signature space and does not touch XLSX or media',()=>{
  const xml='<w:styles xmlns:w="urn:w"><w:style><w:rPr><w:rFonts w:asciiTheme="majorHAnsi" w:hAnsi="Arial"/><w:b/><w:sz w:val="12"/><w:szCs w:val="40"/></w:rPr><w:pPr><w:spacing w:line="120" w:lineRule="exact"/></w:pPr></w:style></w:styles>';

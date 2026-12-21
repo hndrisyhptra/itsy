@@ -42,6 +42,7 @@ class PrototypeDomain
             'assignPaymentApprovers' => $this->assignPaymentApprovers($args[0] ?? '', $this->object($args[1] ?? null)),
             'adoptApprovalOrder' => $this->adoptApprovalOrder($args[0] ?? '', $args[1] ?? '', $args[2] ?? ''),
             'setNumberFormat' => $this->setNumberFormat($args[0] ?? ''),
+            'saveEvpSignatory' => $this->saveEvpSignatory($this->object($args[0] ?? null)),
             'selectActor' => $this->selectActor($args[0] ?? ''),
             '_attachTermScan' => $this->attachTermScan($args[0] ?? '', $this->object($args[1] ?? null)),
             'saveBaEvidence' => $this->saveBaEvidence($args[0] ?? '', $this->object($args[1] ?? null)),

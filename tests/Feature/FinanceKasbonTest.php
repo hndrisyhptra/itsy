@@ -183,6 +183,32 @@ class FinanceKasbonTest extends TestCase
         $this->assertSame($savedRevision, PrototypeWorkspace::first()->revision);
     }
 
+    public function test_only_superadmin_can_manage_evp_and_new_kasbon_uses_the_saved_identity(): void
+    {
+        $t = $this->setupTerm();
+        $this->payee($t['spkId']);
+        $evp = ['name' => 'Pejabat EVP QA', 'job' => 'EVP Regional QA', 'nik' => '001234'];
+        $this->asRole('Admin Konstruksi');
+        $this->api('saveEvpSignatory', [$evp])->assertForbidden();
+        $this->asRole('Superadmin');
+        $this->api('saveEvpSignatory', [array_replace($evp, ['nik' => '12x'])])->assertUnprocessable();
+        $this->api('saveEvpSignatory', [$evp + ['developerCredit' => 'Tidak sah']])->assertUnprocessable();
+        $this->api('saveEvpSignatory', [$evp])->assertOk()
+            ->assertJsonPath('state.settings.evpSignatory.name', $evp['name'])
+            ->assertJsonPath('state.settings.evpSignatory.nik', $evp['nik']);
+        $this->asRole('Admin Konstruksi');
+        $this->getJson('/api/prototype/state')->assertOk()->assertJsonPath('state.settings.evpSignatory.job', $evp['job']);
+        $path = '/api/finance/terms/'.$t['id'].'/kasbon';
+        $this->write($path, $this->form($t))->assertOk();
+        $ciphertext = DB::table('finance_kasbons')->value('private_data');
+        $this->getJson($path.'?documents_only=1&current_only=1')->assertOk()
+            ->assertJsonPath('documents.0.data.evp', $evp['name'])
+            ->assertJsonPath('documents.0.data.evpSignatory.nik', $evp['nik']);
+        $this->asRole('Superadmin');
+        $this->api('saveEvpSignatory', [array_replace($evp, ['name' => 'Pengganti QA'])])->assertOk();
+        $this->assertSame($ciphertext, DB::table('finance_kasbons')->value('private_data'));
+    }
+
     public function test_if_project_uses_scoped_current_kasbon_and_saves_only_the_document_draft(): void
     {
         $this->withoutVite();
