@@ -79,6 +79,8 @@ class TelegramController extends Controller
                 'actor_id' => (int) $r->user()->getKey(),
                 'bot_configured' => TelegramOtpPolicy::botConfigured(),
                 'bot_username' => config('telegram.username'),
+                'code_valid_minutes' => TelegramLoginVerification::CODE_VALID_MINUTES,
+                'message_safety_notice' => TelegramLoginVerification::CODE_SAFETY_NOTICE,
             ]);
         }
         if ($section === 'otp_users') {
@@ -121,15 +123,26 @@ class TelegramController extends Controller
         $service->ready();
         $id = (int) $r->user()->getKey();
         $service->actor($id, true);
-        if ($r->input('action') === 'save_otp') {
-            $input = $r->validate([
+        $action = $r->input('action');
+        if (in_array($action, ['save_otp', 'save_otp_message'], true)) {
+            $editMessage = $action === 'save_otp_message';
+            $rules = $editMessage ? [
+                'title' => ['required', 'string', 'max:100', 'not_regex:/[\r\n]/'],
+                'intro' => 'required|string|max:600',
+            ] : [
                 'mode' => 'required|in:off,pilot,required',
-                'otp_version' => 'nullable|uuid',
                 'pilot_user_ids' => 'required_if:mode,pilot|array|max:100',
                 'pilot_user_ids.*' => 'integer|min:1|distinct',
+            ];
+            $input = $r->validate($rules + [
+                'otp_version' => 'nullable|uuid',
                 'current_password' => ['required', 'string', 'max:1024', 'not_regex:/\x00/'],
             ]);
-            app(TelegramOtpPolicy::class)->save($r, $input, $service);
+            app(TelegramOtpPolicy::class)->save($r, $input, $service, $editMessage);
+
+            if ($editMessage) {
+                return response()->json(['message' => 'Teks pesan OTP disimpan.']);
+            }
 
             return response()->json([
                 'message' => 'Pengaturan login OTP disimpan.',

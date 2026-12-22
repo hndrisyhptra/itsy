@@ -20,6 +20,8 @@ final class TelegramLoginVerification
 
     public const CODE_VALID_MINUTES = 3;
 
+    public const CODE_SAFETY_NOTICE = 'Jangan bagikan kode OTP kepada siapa pun, termasuk administrator.';
+
     public static function required(User $user): bool
     {
         $policy = TelegramOtpPolicy::current(request());
@@ -161,19 +163,23 @@ final class TelegramLoginVerification
 
         $displayCode = implode(' ', str_split($code));
         $validMinutes = self::CODE_VALID_MINUTES;
+        $message = TelegramOtpPolicy::current(request())['message'];
+        $title = e($message['title']);
+        $intro = e($message['intro']);
+        $notice = self::CODE_SAFETY_NOTICE;
         $result = app(TelegramApi::class)->call('sendMessage', [
             'chat_id' => $chat, 'protect_content' => true,
             'parse_mode' => 'HTML',
             'text' => <<<HTML
-                <b>🔐 Verifikasi Login IT’S Area 3</b>
+                <b>$title</b>
 
-                Gunakan kode OTP berikut untuk melanjutkan proses login.
+                $intro
 
                 <pre>$displayCode</pre>
 
                 Kode berlaku selama $validMinutes menit.
 
-                Jangan bagikan kode OTP kepada siapa pun, termasuk administrator.
+                $notice
                 HTML,
             'reply_markup' => ['inline_keyboard' => [[['text' => 'Salin Kode OTP', 'copy_text' => ['text' => $code]]]]],
         ]);

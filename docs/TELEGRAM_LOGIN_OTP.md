@@ -10,6 +10,8 @@ Fitur memakai bot dan pengaitan chat pribadi Telegram yang sudah ada. Setelah ka
 
 Setelah disimpan, kebijakan dari menu dipakai sebagai sumber utama dan perubahan tidak memerlukan pembersihan cache. Sebelum penyimpanan pertama, sistem membaca `AREA3_TELEGRAM_OTP_MODE` dan `AREA3_TELEGRAM_OTP_PILOT_USER_IDS` seperti sebelumnya. Jika mode sudah aktif, perubahan kebijakan membutuhkan sesi Superadmin yang telah melewati OTP dan kata sandi saat ini. Token serta secret webhook tetap di konfigurasi server.
 
+Di bagian **Teks pesan OTP**, Superadmin dapat mengubah judul dan kalimat pembuka, melihat pratinjau dengan kode contoh, lalu menyimpan dengan kata sandi saat ini. Perubahan berlaku untuk pengiriman berikutnya. Kode, masa berlaku, peringatan keamanan, dan tombol salin diisi oleh aplikasi. Penyimpanan teks tidak mengubah mode OTP dan sebaliknya.
+
 Operator dapat memakai `AREA3_TELEGRAM_OTP_FORCE_ENV=true` untuk sementara kembali memilih kebijakan dari .env ketika pemulihan melalui menu tidak memungkinkan. Muat ulang konfigurasi Laravel setelah mengaktifkan atau melepas override. `php artisan area3:telegram-otp-status` menunjukkan sumber mode dan jumlah akun tertaut. Status koneksi tidak menggantikan uji pengiriman nyata.
 
 Mode `off` menghentikan penegakan OTP secara menyeluruh. Peralihan darurat ke mode ini adalah keputusan operator keamanan server karena semua login kembali memakai kata sandi. Gangguan Telegram sendiri tidak memberi bypass bagi pengguna. Pertahankan app key, token bot, dan keamanan akses SSH sesuai prosedur organisasi.

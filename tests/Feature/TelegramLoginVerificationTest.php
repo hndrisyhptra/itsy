@@ -233,6 +233,9 @@ class TelegramLoginVerificationTest extends TestCase
         $this->post('/login/telegram/verify', ['otp_code' => $this->sentCode()])->assertRedirect('/dashboard');
         $policy = $this->getJson('/api/telegram/admin?section=otp')->assertOk()->assertJsonPath('policy.mode', 'pilot')->json('policy');
         $this->postJson('/api/telegram/admin', $input)->assertConflict();
+        $this->link($finance, '2233445566');
+        $this->postJson('/api/telegram/admin', array_replace($input, ['mode' => 'required', 'otp_version' => $policy['version']]))->assertOk();
+        $policy = $this->getJson('/api/telegram/admin?section=otp')->assertOk()->assertJsonPath('policy.mode', 'required')->json('policy');
         $this->postJson('/api/telegram/admin', array_replace($input, ['mode' => 'off', 'otp_version' => $policy['version']]))->assertOk();
         $this->getJson('/api/telegram/admin?section=otp')->assertJsonPath('policy.mode', 'off');
     }
@@ -249,5 +252,40 @@ class TelegramLoginVerificationTest extends TestCase
         $this->getJson('/api/telegram/admin?section=otp')
             ->assertJsonPath('policy.mode', 'required')->assertJsonPath('policy.source', 'server')
             ->assertJsonPath('policy.editable', false);
+    }
+
+    public function test_superadmin_can_edit_otp_message_without_changing_mode_or_telegram_safety_content(): void
+    {
+        config(['telegram_otp.mode' => 'off']);
+        $input = [
+            'action' => 'save_otp_message', 'title' => 'Verifikasi IT’S & keamanan',
+            'intro' => '<b>Masukkan kode</b> untuk masuk.', 'current_password' => 'password',
+        ];
+        $this->asRole('Finance');
+        $this->postJson('/api/telegram/admin', $input)->assertForbidden();
+
+        $admin = $this->asRole();
+        $this->link($admin);
+        $this->postJson('/api/telegram/admin', array_replace($input, ['current_password' => 'salah']))->assertUnprocessable();
+        $this->postJson('/api/telegram/admin', $input)->assertOk();
+        $this->postJson('/api/telegram/admin', $input)->assertConflict();
+        $this->assertDatabaseHas('telegram_notification_logs', ['event' => 'otp_message', 'status' => 'success']);
+        $this->getJson('/api/telegram/admin?section=otp')->assertOk()->assertJsonPath('policy.mode', 'off')
+            ->assertJsonPath('policy.source', 'server')->assertJsonPath('policy.message.title', $input['title']);
+        Http::assertNothingSent();
+
+        $this->postJson('/api/telegram/admin', [
+            'action' => 'save_otp', 'mode' => 'pilot', 'pilot_user_ids' => [$admin->getKey()], 'current_password' => 'password',
+        ])->assertOk();
+        Auth::logout();
+        $this->login($admin)->assertRedirect('/login/telegram');
+        Http::assertSentCount(1);
+        $code = $this->sentCode();
+        Http::assertSent(fn (Request $message) => str_starts_with($message['text'], '<b>Verifikasi IT’S &amp; keamanan</b>')
+            && str_contains($message['text'], '&lt;b&gt;Masukkan kode&lt;/b&gt; untuk masuk.')
+            && str_contains($message['text'], 'Kode berlaku selama 3 menit.')
+            && str_contains($message['text'], TelegramLoginVerification::CODE_SAFETY_NOTICE)
+            && $message['reply_markup']['inline_keyboard'][0][0]['copy_text']['text'] === $code);
+        $this->post('/login/telegram/verify', ['otp_code' => $code])->assertRedirect('/dashboard');
     }
 }

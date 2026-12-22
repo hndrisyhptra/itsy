@@ -83,18 +83,24 @@ export function TelegramSettings(){
 
 type OtpMode = 'off' | 'pilot' | 'required';
 type OtpSettingsData = {
-  policy: { mode: OtpMode; pilot_user_ids: number[]; version: string | null; editable: boolean; source: 'server' | 'settings' };
+  policy: {
+    mode: OtpMode; pilot_user_ids: number[]; version: string | null; editable: boolean; source: 'server' | 'settings';
+    message: { title: string; intro: string; version: string | null };
+  };
   readiness: { active: number; linked: number };
   actor_id: number;
   bot_configured: boolean;
   bot_username: string | null;
+  code_valid_minutes: number;
+  message_safety_notice: string;
 };
 type OtpCandidate = { id_user: number; name: string; username: string };
+type SaveTelegramSetting = (input: Record<string, unknown>, question: string) => Promise<void>;
 
 function TelegramOtpSettings({ data, disabled, save }: {
   data: OtpSettingsData;
   disabled: boolean;
-  save: (input: Record<string, unknown>, question: string) => Promise<void>;
+  save: SaveTelegramSetting;
 }) {
   const [mode, setMode] = useState(data.policy.mode);
   const [selected, setSelected] = useState(data.policy.pilot_user_ids);
@@ -145,7 +151,9 @@ function TelegramOtpSettings({ data, disabled, save }: {
             {Object.entries(modeLabel).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
           </select>
         </Field>
-        {mode === 'required' && pending > 0 && <Notice>Masih ada {pending} akun aktif yang harus menautkan Telegram.</Notice>}
+        {mode === 'required' && <Notice>{pending > 0
+          ? 'Masih ada ' + pending + ' akun aktif yang harus menautkan Telegram.'
+          : 'Semua pengguna aktif akan memakai OTP. Pengguna yang masuk tanpa OTP harus login ulang.'}</Notice>}
         {mode === 'pilot' && <div className="stack">
           <Field label="Cari akun pilot" hint="Hanya akun aktif yang sudah tertaut. Sertakan akun Superadmin yang menyimpan pengaturan.">
             <input value={search} disabled={locked} placeholder="Nama atau username aplikasi" onChange={event => setSearch(event.target.value)}/>
@@ -176,6 +184,49 @@ function TelegramOtpSettings({ data, disabled, save }: {
         </Field>
         <div className="actions"><Button primary type="submit" disabled={locked || (mode !== 'off' && setupIncomplete)}>Simpan Pengaturan OTP</Button></div>
       </form>
+      <TelegramOtpMessage data={data} locked={locked} save={save}/>
     </div>
   </Card>;
+}
+
+function TelegramOtpMessage({ data, locked, save }: {
+  data: OtpSettingsData; locked: boolean; save: SaveTelegramSetting;
+}) {
+  const [title, setTitle] = useState(data.policy.message.title);
+  const [intro, setIntro] = useState(data.policy.message.intro);
+  const [password, setPassword] = useState('');
+  const dirty = title.trim() !== data.policy.message.title || intro.trim() !== data.policy.message.intro;
+
+  return <section className="stack" aria-labelledby="otp-message-heading">
+    <h3 id="otp-message-heading">Teks pesan OTP</h3>
+    <form className="stack" onSubmit={async event => {
+      event.preventDefault();
+      if (locked || !dirty || !title.trim() || !intro.trim() || !event.currentTarget.reportValidity()) return;
+      await save({
+        action: 'save_otp_message', title: title.trim(), intro: intro.trim(),
+        otp_version: data.policy.message.version, current_password: password,
+      }, 'Simpan teks pesan OTP Telegram?');
+      setPassword('');
+    }}>
+      <Field label="Judul pesan">
+        <input value={title} onChange={event => setTitle(event.target.value)} maxLength={100} required disabled={locked}/>
+      </Field>
+      <Field label="Isi pesan" hint="Ditampilkan sebelum kode verifikasi.">
+        <textarea value={intro} onChange={event => setIntro(event.target.value)} maxLength={600} rows={3} required disabled={locked}/>
+      </Field>
+      <div className="telegram-message-preview stack">
+        <small>Pratinjau pesan Telegram</small>
+        <strong>{title}</strong>
+        <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{intro}</p>
+        <pre>1 2 3 4 5 6</pre>
+        <p>Kode berlaku selama {data.code_valid_minutes} menit.</p>
+        <p>{data.message_safety_notice}</p>
+        <span>Salin Kode OTP</span>
+      </div>
+      <Field label="Kata sandi untuk menyimpan teks">
+        <input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required disabled={locked}/>
+      </Field>
+      <div className="actions"><Button primary type="submit" disabled={locked || !dirty || !title.trim() || !intro.trim()}>Simpan Teks Pesan OTP</Button></div>
+    </form>
+  </section>;
 }

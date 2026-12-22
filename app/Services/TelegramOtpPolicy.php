@@ -14,6 +14,12 @@ use Illuminate\Validation\ValidationException;
 
 final class TelegramOtpPolicy
 {
+    private const DEFAULT_MESSAGE = [
+        'title' => '🔐 Verifikasi Login IT’S Area 3',
+        'intro' => 'Gunakan kode OTP berikut untuk melanjutkan proses login.',
+        'version' => null,
+    ];
+
     public static function current(?Request $request = null): array
     {
         if ($request?->attributes->has(self::class)) {
@@ -22,7 +28,7 @@ final class TelegramOtpPolicy
 
         try {
             $settings = DB::table('telegram_settings')->useWritePdo()->where('id_telegram_setting', 1)->first(['telegram_settings.otp_policy']);
-            $policy = self::fromSettings($settings);
+            $policy = self::effective(self::stored($settings));
         } catch (QueryException $exception) {
             $missingSchema = in_array((string) $exception->getCode(), ['42S02', '42S22'], true)
                 || in_array($exception->getPrevious()?->getMessage(), [
@@ -33,7 +39,7 @@ final class TelegramOtpPolicy
                 throw $exception;
             }
 
-            $policy = self::fromSettings(null);
+            $policy = self::effective(null);
         }
 
         $request?->attributes->set(self::class, $policy);
@@ -41,23 +47,30 @@ final class TelegramOtpPolicy
         return $policy;
     }
 
-    private static function fromSettings(?object $settings): array
+    private static function stored(?object $settings): ?array
     {
-        $stored = $settings?->otp_policy ?? null;
-        $forceEnv = (bool) config('telegram_otp.force_env');
-        $available = $settings && property_exists($settings, 'otp_policy');
-
-        if ($stored === null || $forceEnv) {
-            return [
-                'mode' => config('telegram_otp.mode'),
-                'pilot_user_ids' => array_values(array_map('intval', config('telegram_otp.pilot_user_ids'))),
-                'version' => null, 'editable' => $available && ! $forceEnv, 'source' => 'server',
-            ];
+        if (! $settings || ! property_exists($settings, 'otp_policy')) {
+            return null;
         }
 
-        $policy = json_decode($stored, true, flags: JSON_THROW_ON_ERROR);
+        return $settings->otp_policy === null || config('telegram_otp.force_env')
+            ? []
+            : json_decode($settings->otp_policy, true, flags: JSON_THROW_ON_ERROR);
+    }
 
-        return $policy + ['editable' => true, 'source' => 'settings'];
+    private static function effective(?array $stored): array
+    {
+        $forceEnv = (bool) config('telegram_otp.force_env');
+        $managed = ! $forceEnv && isset($stored['mode']);
+
+        return [
+            'mode' => $managed ? $stored['mode'] : config('telegram_otp.mode'),
+            'pilot_user_ids' => $managed ? $stored['pilot_user_ids'] : array_values(array_map('intval', config('telegram_otp.pilot_user_ids'))),
+            'version' => $managed ? $stored['version'] : null,
+            'editable' => $stored !== null && ! $forceEnv,
+            'source' => $managed ? 'settings' : 'server',
+            'message' => ($stored['message'] ?? []) + self::DEFAULT_MESSAGE,
+        ];
     }
 
     public static function activeAccounts(): Builder
@@ -81,7 +94,7 @@ final class TelegramOtpPolicy
             && strlen((string) config('telegram.webhook_secret')) >= 32;
     }
 
-    public function save(Request $request, array $input, TelegramAccounts $accounts): void
+    public function save(Request $request, array $input, TelegramAccounts $accounts, bool $editMessage = false): void
     {
         $user = $request->user();
         $key = 'area3-telegram-otp-policy:'.$user->getKey();
@@ -92,16 +105,26 @@ final class TelegramOtpPolicy
             throw ValidationException::withMessages(['current_password' => 'Kata sandi saat ini tidak sesuai.']);
         }
 
-        DB::transaction(function () use ($request, $input, $accounts, $user, $passwordHash) {
+        DB::transaction(function () use ($request, $input, $accounts, $user, $passwordHash, $editMessage) {
             $actor = User::whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $accounts->actor((int) $actor->getKey(), true);
             abort_unless(hash_equals($passwordHash, $actor->getAuthPassword()), 409, 'Kata sandi berubah. Masuk kembali sebelum menyimpan.');
             $row = DB::table('telegram_settings')->where('id_telegram_setting', 1)->lockForUpdate()->first();
-            $current = self::fromSettings($row);
+            $stored = self::stored($row);
+            $current = self::effective($stored);
             abort_unless($current['editable'], 422, 'Pengaturan OTP masih mengikuti konfigurasi server atau migrasi belum diterapkan.');
-            abort_unless($current['version'] === ($input['otp_version'] ?? null), 409, 'Pengaturan OTP berubah. Muat ulang sebelum menyimpan.');
+            $version = $editMessage ? $current['message']['version'] : $current['version'];
+            abort_unless($version === ($input['otp_version'] ?? null), 409, 'Pengaturan OTP berubah. Muat ulang sebelum menyimpan.');
             if ($current['mode'] !== 'off') {
                 abort_unless(app(TelegramLoginVerification::class)->sessionVerified($request, $actor), 422, 'Gunakan akun Superadmin yang sudah masuk dengan OTP untuk mengubah pengaturan ini.');
+            }
+
+            if ($editMessage) {
+                $stored['message'] = ['title' => $input['title'], 'intro' => $input['intro'], 'version' => (string) Str::uuid()];
+                DB::table('telegram_settings')->where('id_telegram_setting', 1)->update(['otp_policy' => json_encode($stored, JSON_THROW_ON_ERROR)]);
+                $accounts->log((int) $actor->getKey(), 'otp_message', 'success', 'Teks pesan OTP diperbarui oleh Superadmin.');
+
+                return;
             }
 
             $mode = $input['mode'];
@@ -120,7 +143,7 @@ final class TelegramOtpPolicy
                 abort_unless($readiness['active'] > 0 && $readiness['active'] === $readiness['linked'], 422, 'Masih ada akun aktif yang belum terhubung ke Telegram.');
             }
 
-            $policy = ['mode' => $mode, 'pilot_user_ids' => $pilot, 'version' => (string) Str::uuid()];
+            $policy = array_replace($stored, ['mode' => $mode, 'pilot_user_ids' => $pilot, 'version' => (string) Str::uuid()]);
             DB::table('telegram_settings')->where('id_telegram_setting', 1)->update(['otp_policy' => json_encode($policy, JSON_THROW_ON_ERROR)]);
             $accounts->log((int) $actor->getKey(), 'otp_policy', 'success', "Mode OTP: {$current['mode']} → $mode. Akun pilot: ".count($pilot).'.');
         });
