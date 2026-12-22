@@ -8,6 +8,7 @@ use App\Services\AccountAccess;
 use App\Services\TelegramAccounts;
 use App\Services\TelegramApi;
 use App\Services\TelegramLoginVerification;
+use App\Services\TelegramOtpPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -67,12 +68,29 @@ class TelegramController extends Controller
     {
         $service->ready();
         $service->actor((int) $r->user()->getKey(), true);
-        $input = $r->validate(['section' => 'nullable|in:settings,users,logs,pics,candidates', 'q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1|max:10000', 'branch_id' => 'nullable|integer', 'work_unit_id' => 'nullable|integer']);
+        $input = $r->validate(['section' => 'nullable|in:settings,otp,otp_users,users,logs,pics,candidates', 'q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1|max:10000', 'branch_id' => 'nullable|integer', 'work_unit_id' => 'nullable|integer']);
         $section = $input['section'] ?? 'settings';
         $page = (int) ($input['page'] ?? 1);
         $q = trim($input['q'] ?? '');
+        if ($section === 'otp') {
+            return response()->json([
+                'policy' => TelegramOtpPolicy::current($r),
+                'readiness' => TelegramOtpPolicy::readiness(),
+                'actor_id' => (int) $r->user()->getKey(),
+                'bot_configured' => TelegramOtpPolicy::botConfigured(),
+                'bot_username' => config('telegram.username'),
+            ]);
+        }
+        if ($section === 'otp_users') {
+            $rows = TelegramOtpPolicy::activeAccounts()->whereNotNull('t.confirmed_at')->where('t.blocked', false)
+                ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('u.name', 'like', '%'.$q.'%')->orWhere('u.username', 'like', '%'.$q.'%')))
+                ->orderBy('u.id_user')->offset(($page - 1) * 20)->limit(21)->get(['u.id_user', 'u.name', 'u.username']);
+
+            return response()->json(['rows' => $rows->take(20)->values(), 'has_more' => $rows->count() > 20]);
+        }
         if ($section === 'settings') {
             $settings = DB::table('telegram_settings')->first();
+            unset($settings->otp_policy);
 
             return response()->json(['settings' => $settings, 'bot' => ['configured' => (bool) config('telegram.token'), 'username' => config('telegram.username'), 'webhook_configured' => strlen((string) config('telegram.webhook_secret')) >= 32, 'app_url' => config('telegram.app_url')]]);
         }
@@ -103,6 +121,21 @@ class TelegramController extends Controller
         $service->ready();
         $id = (int) $r->user()->getKey();
         $service->actor($id, true);
+        if ($r->input('action') === 'save_otp') {
+            $input = $r->validate([
+                'mode' => 'required|in:off,pilot,required',
+                'otp_version' => 'nullable|uuid',
+                'pilot_user_ids' => 'required_if:mode,pilot|array|max:100',
+                'pilot_user_ids.*' => 'integer|min:1|distinct',
+                'current_password' => ['required', 'string', 'max:1024', 'not_regex:/\x00/'],
+            ]);
+            app(TelegramOtpPolicy::class)->save($r, $input, $service);
+
+            return response()->json([
+                'message' => 'Pengaturan login OTP disimpan.',
+                'reauthenticate' => TelegramOtpPolicy::current($r)['mode'] === 'off' && $input['mode'] !== 'off',
+            ]);
+        }
         $input = $r->validate(['action' => 'required|in:save,pic,delete_pic,probe', 'version' => 'required_unless:action,probe|integer|min:1', 'enabled' => 'required_if:action,save|boolean', 'all_day' => 'required_if:action,save|boolean', 'start_time' => 'required_if:action,save|date_format:H:i', 'end_time' => 'required_if:action,save|date_format:H:i', 'message_template' => 'required_if:action,save|string|max:1800', 'branch_id' => 'required_if:action,pic|integer', 'work_unit_id' => 'required_if:action,pic|integer', 'user_id' => 'required_if:action,pic|integer', 'id_pic' => 'required_if:action,delete_pic|uuid']);
         if ($input['action'] === 'probe') {
             $me = app(TelegramApi::class)->call('getMe', []);

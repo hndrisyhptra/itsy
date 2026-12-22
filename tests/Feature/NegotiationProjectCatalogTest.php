@@ -57,7 +57,9 @@ class NegotiationProjectCatalogTest extends TestCase
         $this->assertSame(2, $response->json('items.0.ppCount'));
         $this->assertSame('Unique Activity Needle', $response->json('items.0.name'));
         $this->assertFalse($response->json('hasMore'));
-        $this->assertQueries($queries, 6);
+        $policyReads = array_filter($queries, fn ($q) => str_contains($q['query'], '"telegram_settings"."otp_policy"'));
+        $this->assertCount(1, $policyReads);
+        $this->assertQueries(array_diff_key($queries, $policyReads), 6);
         $json = $response->getContent();
         $this->assertStringNotContainsString('approver', $json);
         $this->assertStringNotContainsString('boq', $json);

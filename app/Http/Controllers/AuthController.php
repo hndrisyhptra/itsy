@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\AccountAccess;
 use App\Services\AccountPlacement;
 use App\Services\TelegramLoginVerification;
+use App\Services\TelegramOtpPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -30,12 +31,12 @@ class AuthController extends Controller
 
     private function setupAllowed(Request $request): bool
     {
-        return config('telegram_otp.mode') === 'off' && ! User::exists() && in_array($request->ip(), ['127.0.0.1', '::1'], true);
+        return TelegramOtpPolicy::current($request)['mode'] === 'off' && ! User::exists() && in_array($request->ip(), ['127.0.0.1', '::1'], true);
     }
 
     public function show(Request $request)
     {
-        return view('auth.login', ['setup' => $this->setupAllowed($request), 'offerRemember' => config('telegram_otp.mode') !== 'required'] + app(AccountPlacement::class)->options());
+        return view('auth.login', ['setup' => $this->setupAllowed($request), 'offerRemember' => TelegramOtpPolicy::current($request)['mode'] !== 'required'] + app(AccountPlacement::class)->options());
     }
 
     public function login(Request $request, AccountAccess $access, TelegramLoginVerification $verification)
@@ -61,9 +62,10 @@ class AuthController extends Controller
         RateLimiter::clear($key);
         $provider->rehashPasswordIfRequired($user, $credentials);
         if (TelegramLoginVerification::required($user)) {
-            $verification->begin($request, $user);
+            $pending = $verification->begin($request, $user);
+            $status = $verification->deliver($user, $pending, automatic: true);
 
-            return redirect()->route('login.telegram');
+            return redirect()->route('login.telegram')->with('status', $status);
         }
         $request->session()->forget([TelegramLoginVerification::PENDING, TelegramLoginVerification::VERIFIED]);
         Auth::login($user, $request->boolean('remember'));

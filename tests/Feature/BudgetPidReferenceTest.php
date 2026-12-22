@@ -156,7 +156,9 @@ class BudgetPidReferenceTest extends TestCase
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
         DB::flushQueryLog();
-        $this->assertLessThanOrEqual(6, count($queries));
+        $policyReads = array_filter($queries, fn ($q) => str_contains($q['query'], '"telegram_settings"."otp_policy"'));
+        $this->assertCount(1, $policyReads);
+        $this->assertLessThanOrEqual(6, count($queries) - count($policyReads));
         foreach ($queries as $q) {
             $this->assertDoesNotMatchRegularExpression('/project_plans|private_data|prototype_workspaces|payment_terms/', $q['query']);
         }

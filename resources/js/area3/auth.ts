@@ -1,6 +1,7 @@
 import './auth.css';
 import './confirmation.css';
 import { installFormConfirmation } from './confirmation';
+import './telegram-otp-entry';
 
 const region = document.querySelector<HTMLSelectElement>('[data-region-select]');
 const branch = document.querySelector<HTMLSelectElement>('[data-branch-select]');
@@ -38,7 +39,9 @@ document.querySelectorAll<HTMLFormElement>('[data-access-form]').forEach(form =>
 });
 document.querySelector<HTMLElement>('[data-error-summary]')?.focus();
 window.addEventListener('pageshow', () => {
-  document.querySelectorAll<HTMLButtonElement>('[data-submit-label]').forEach(button => { button.disabled = false; });
+  document.querySelectorAll<HTMLButtonElement>('[data-submit-label]').forEach(button => {
+    if (!button.form?.hasAttribute('data-otp-resend')) button.disabled = false;
+  });
 });
 
 const accountRole=document.querySelector<HTMLSelectElement>('#role');

@@ -30,3 +30,22 @@
   .login-compact-brand {display:none}
   .login-footer {margin-top:30px}
 }
+
+.otp-card{padding:clamp(18px,3vw,30px);background:#fff;border:1px solid #e4e3f4;border-radius:20px;box-shadow:0 16px 42px #33326b16;max-width:420px}
+.otp-mark{display:grid;place-items:center;width:44px;height:44px;margin-bottom:16px;border-radius:13px;background:#edecff;color:#41449e}
+.otp-card .access-notice,.otp-card .access-error{margin-top:16px}
+.otp-form{gap:16px;margin-top:20px}
+.otp-form>.primary{justify-content:center}
+.otp-entry{position:relative}
+.otp-digits{display:none}
+.otp-entry[data-enhanced] input{position:absolute;z-index:1;inset:0;height:100%;opacity:0;padding:0}
+.otp-entry[data-enhanced] .otp-digits{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1vw,8px);pointer-events:none}
+.otp-digits span{display:grid;place-items:center;min-height:48px;aspect-ratio:1/1.1;border:1px solid #d8d9ea;border-radius:9px;background:#fafaff;color:#252647;font-size:clamp(16px,4vw,25px);font-variant-numeric:tabular-nums;font-weight:700}
+.otp-entry:focus-within .otp-digits span.active{border-color:#696cce;box-shadow:0 0 0 2px #d9d9ff;background:#fff}
+.otp-resend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;margin-top:12px}
+.otp-resend .otp-resend-button{padding:6px 10px;min-height:40px;color:#484ba8;border-color:transparent}
+.otp-resend .otp-resend-button:disabled{cursor:default;color:#515a70;opacity:1;background:transparent}
+.otp-countdown{font-size:12px;color:#41449e;font-weight:700;font-variant-numeric:tabular-nums}
+.otp-countdown:empty{display:none}
+.otp-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.otp-back{margin-top:8px;text-align:center}

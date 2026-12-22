@@ -148,7 +148,8 @@ class RoleCatalogTest extends TestCase
         $this->getJson('/api/account/roles?q=TEST_')->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         $httpQueries = DB::getQueryLog();
         DB::disableQueryLog();
-        $this->assertCount(4, $httpQueries);
+        $this->assertCount(1, array_filter($httpQueries, fn ($query) => str_contains($query['query'], '"telegram_settings"."otp_policy"')));
+        $this->assertCount(5, $httpQueries);
     }
 
     public function test_role_mutation_rolls_back_if_durable_audit_fails(): void
@@ -174,7 +175,8 @@ class RoleCatalogTest extends TestCase
             $response = $this->postJson('/api/account/roles', $input)->assertOk();
             $queries = DB::getQueryLog();
             DB::disableQueryLog();
-            $this->assertCount($expected, $queries);
+            $this->assertCount(1, array_filter($queries, fn ($query) => str_contains($query['query'], '"telegram_settings"."otp_policy"')));
+            $this->assertCount($expected + 1, $queries);
             foreach ($queries as $query) {
                 $this->assertDoesNotMatchRegularExpression('/prototype_workspaces|project_plans|payment_terms|finance_/', $query['query']);
             }

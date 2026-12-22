@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class TelegramLoginVerification
 {
@@ -19,22 +20,27 @@ final class TelegramLoginVerification
 
     public static function required(User $user): bool
     {
-        return match (config('telegram_otp.mode')) {
+        $policy = TelegramOtpPolicy::current(request());
+
+        return match ($policy['mode']) {
             'off' => false,
-            'pilot' => in_array((string) $user->getKey(), config('telegram_otp.pilot_user_ids', []), true),
+            'pilot' => in_array((int) $user->getKey(), $policy['pilot_user_ids'], true),
             default => true,
         };
     }
 
-    public function begin(Request $request, User $user): void
+    public function begin(Request $request, User $user): array
     {
         $request->session()->regenerate(true);
-        $request->session()->put(self::PENDING, [
+        $pending = [
             'user' => $user->getKey(),
             'password' => $this->passwordProof($user),
             'nonce' => bin2hex(random_bytes(32)),
             'expires' => now()->addMinutes(10)->timestamp,
-        ]);
+        ];
+        $request->session()->put(self::PENDING, $pending);
+
+        return $pending;
     }
 
     private function passwordProof(User $user): string
@@ -89,6 +95,40 @@ final class TelegramLoginVerification
         return hash_hmac('sha256', "telegram-login-otp:$id:$code", (string) config('app.key'));
     }
 
+    public function resendAt(User $user): int
+    {
+        $row = $this->challenges($user)->first(['send_after', 'window_started_at', 'sends', 'attempts']);
+        if (! $row) {
+            return 0;
+        }
+
+        $next = Carbon::parse($row->send_after)->timestamp;
+
+        return $row->sends >= 3 || $row->attempts >= 5
+            ? max($next, Carbon::parse($row->window_started_at)->addMinutes(15)->timestamp)
+            : $next;
+    }
+
+    public function deliver(User $user, array $pending, bool $automatic = false): ?string
+    {
+        if ($automatic && ! $this->linked($user)) {
+            return null;
+        }
+
+        try {
+            return $this->send($user, $pending);
+        } catch (HttpExceptionInterface $error) {
+            if (! in_array($error->getStatusCode(), [403, 422, 429, 503], true)) {
+                throw $error;
+            }
+            if ($automatic) {
+                return $error->getMessage();
+            }
+
+            throw ValidationException::withMessages(['otp_code' => $error->getMessage()])->redirectTo(route('login.telegram'));
+        }
+    }
+
     public function send(User $user, array $pending): string
     {
         abort_unless(config('telegram.token'), 503, 'Pengiriman kode sedang tidak tersedia. Hubungi administrator.');
@@ -120,6 +160,7 @@ final class TelegramLoginVerification
         $result = app(TelegramApi::class)->call('sendMessage', [
             'chat_id' => $chat, 'protect_content' => true,
             'text' => "Kode masuk IT’S Area 3: $code\n\nBerlaku 3 menit. Masukkan kode hanya di halaman login IT’S. Abaikan pesan ini jika Anda tidak mencoba masuk.",
+            'reply_markup' => ['inline_keyboard' => [[['text' => 'Salin kode', 'copy_text' => ['text' => $code]]]]],
         ]);
         if (! $result['ok']) {
             // A transport timeout may mean Telegram already received the message.

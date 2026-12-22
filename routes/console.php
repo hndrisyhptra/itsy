@@ -5,12 +5,12 @@ use App\Services\TelegramAccounts;
 use App\Services\TelegramApi;
 use App\Services\TelegramDiagnostics;
 use App\Services\TelegramLoginVerification;
+use App\Services\TelegramOtpPolicy;
 use App\Services\TelegramReminders;
 use App\Support\Area3MigrationTarget;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Schema;
@@ -26,12 +26,11 @@ Artisan::command('area3:telegram-otp-status', function () {
 
         return 1;
     }
-    $active = User::where('active', true)->count();
-    $linked = DB::table('users as u')->join('user_telegram_accounts as t', 't.user_id', '=', 'u.id_user')
-        ->where('u.active', true)->whereNotNull('t.confirmed_at')->where('t.blocked', false)->count();
-    $botReady = config('telegram.token') && preg_match('/^[a-zA-Z0-9_]{5,32}$/D', (string) config('telegram.username'))
-        && strlen((string) config('telegram.webhook_secret')) >= 32;
-    $this->line('Mode: '.config('telegram_otp.mode'));
+    ['active' => $active, 'linked' => $linked] = TelegramOtpPolicy::readiness();
+    $botReady = TelegramOtpPolicy::botConfigured();
+    $policy = TelegramOtpPolicy::current();
+    $this->line('Mode: '.$policy['mode']);
+    $this->line('Sumber pengaturan: '.($policy['source'] === 'settings' ? 'menu Telegram' : 'konfigurasi server'));
     $this->line("Akun aktif: $active. Tertaut: $linked. Belum siap: ".($active - $linked).'.');
     $this->line('Konfigurasi bot: '.($botReady ? 'terisi' : 'belum lengkap'));
 

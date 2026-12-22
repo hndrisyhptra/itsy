@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Concerns\AuthenticatesArea3;
 use Tests\TestCase;
@@ -25,7 +26,7 @@ class TelegramLoginVerificationTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config(['telegram_otp.mode' => 'required', 'telegram.token' => 'test-token', 'telegram.username' => 'area3_test_bot']);
+        config(['telegram_otp.mode' => 'required', 'telegram.token' => 'test-token', 'telegram.username' => 'area3_test_bot', 'telegram.webhook_secret' => str_repeat('a', 32)]);
         Http::preventStrayRequests();
         Http::fake(['https://api.telegram.org/*' => fn () => Http::response(
             $this->telegramStatus === 200 ? ['ok' => true] : ['ok' => false, 'error_code' => $this->telegramStatus],
@@ -61,6 +62,7 @@ class TelegramLoginVerificationTest extends TestCase
 
     public function test_finance_is_a_guest_until_telegram_code_is_consumed_and_binding_changes_revoke_access(): void
     {
+        $this->freezeTime();
         $user = $this->asRole('Finance');
         $this->link($user);
         Auth::logout();
@@ -71,10 +73,13 @@ class TelegramLoginVerificationTest extends TestCase
         foreach (['/api/prototype/state', '/api/prototype/backup', '/api/finance/files/'.Str::uuid()] as $url) {
             $this->getJson($url)->assertUnauthorized();
         }
-        $this->get('/login/telegram')->assertOk()->assertSee('Kode Telegram');
-        $this->post('/login/telegram/send', ['chat_id' => '999999999'])->assertRedirect('/login/telegram');
-        Http::assertSent(fn (Request $request) => $request['chat_id'] === '1122334455' && $request['protect_content'] === true && ! isset($request['reply_markup']));
+        $this->get('/login/telegram')->assertOk()->assertSee('Kode Telegram')->assertSee('data-otp-resend="60"', false);
+        $this->get('/login/telegram')->assertOk();
+        Http::assertSentCount(1);
         $code = $this->sentCode();
+        Http::assertSent(fn (Request $request) => $request['chat_id'] === '1122334455' && $request['protect_content'] === true
+            && $request['reply_markup']['inline_keyboard'][0][0]['copy_text']['text'] === $code
+            && ! isset($request['reply_markup']['inline_keyboard'][0][0]['url']));
         $pending = session()->get(TelegramLoginVerification::PENDING);
         $this->assertNotSame($code, DB::table('telegram_login_challenges')->value('code_mac'));
         $oldSession = session()->getId();
@@ -94,18 +99,20 @@ class TelegramLoginVerificationTest extends TestCase
 
     public function test_resend_keeps_attempts_and_codes_cannot_be_used_from_another_login_or_after_expiry(): void
     {
+        $this->freezeTime();
         $user = $this->asRole();
         $this->link($user);
         Auth::logout();
         $this->login($user)->assertRedirect('/login/telegram');
-        $this->post('/login/telegram/send')->assertRedirect('/login/telegram');
         $first = $this->sentCode();
         $wrong = $first === '000000' ? '000001' : '000000';
         $this->post('/login/telegram/verify', ['otp_code' => $wrong])->assertSessionHasErrors('otp_code')->assertSessionMissing('_old_input.otp_code');
         $this->post('/login/telegram/send')->assertSessionHasErrors('otp_code');
         Http::assertSentCount(1);
         $this->travel(61)->seconds();
+        $this->get('/login/telegram')->assertSee('data-otp-resend="0"', false);
         $this->post('/login/telegram/send')->assertRedirect('/login/telegram');
+        $this->get('/login/telegram')->assertSee('data-otp-resend="60"', false);
         $this->assertSame(1, (int) DB::table('telegram_login_challenges')->value('attempts'));
         $current = $this->sentCode();
         $this->assertNotSame($first, $current);
@@ -138,7 +145,7 @@ class TelegramLoginVerificationTest extends TestCase
         $this->post('/login/telegram/enroll', ['enrollment_code' => $grant['claim']])->assertRedirect('/login/telegram');
         $this->assertDatabaseCount('telegram_login_enrollments', 0);
         $this->assertGuest();
-        $this->post('/login/telegram/send')->assertRedirect('/login/telegram');
+        Http::assertSentCount(1);
         $this->post('/login/telegram/verify', ['otp_code' => $this->sentCode()])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($user);
     }
@@ -148,9 +155,9 @@ class TelegramLoginVerificationTest extends TestCase
         $user = $this->asRole('Admin Konstruksi');
         $this->link($user);
         Auth::logout();
-        $this->login($user)->assertRedirect('/login/telegram');
         $this->telegramStatus = 403;
-        $this->post('/login/telegram/send')->assertSessionHas('status', 'Kode belum dapat dikirim. Periksa chat bot dan coba lagi setelah jeda.');
+        $this->login($user)->assertRedirect('/login/telegram')->assertSessionHas('status', 'Kode belum dapat dikirim. Periksa chat bot dan coba lagi setelah jeda.');
+        Http::assertSentCount(1);
         $code = $this->sentCode();
         $this->post('/login/telegram/verify', ['otp_code' => $code])->assertSessionHasErrors('otp_code');
         $user->active = false;
@@ -178,7 +185,6 @@ class TelegramLoginVerificationTest extends TestCase
         $this->link($user);
         Auth::logout();
         $this->login($user)->assertRedirect('/login/telegram');
-        $this->post('/login/telegram/send')->assertRedirect('/login/telegram');
         $code = $this->sentCode();
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->post('/login/telegram/verify', ['otp_code' => $code === '000000' ? '000001' : '000000'])->assertSessionHasErrors('otp_code');
@@ -189,5 +195,53 @@ class TelegramLoginVerificationTest extends TestCase
         $this->post('/login/telegram/send')->assertSessionHasErrors('otp_code');
         Http::assertSentCount(1);
         $this->assertGuest();
+    }
+
+    public function test_superadmin_can_activate_pilot_from_telegram_settings_and_cannot_enforce_for_unlinked_accounts(): void
+    {
+        config(['telegram_otp.mode' => 'off']);
+        $finance = $this->asRole('Finance');
+        $this->postJson('/api/telegram/admin', ['action' => 'save_otp'])->assertForbidden();
+
+        $admin = $this->asRole();
+        $this->link($admin);
+        $this->getJson('/api/telegram/admin?section=otp')->assertOk()
+            ->assertJsonPath('policy.mode', 'off')->assertJsonPath('readiness.linked', 1)
+            ->assertJsonMissingPath('token')->assertJsonMissingPath('bot_token');
+        $this->getJson('/api/telegram/admin?section=otp_users')->assertOk()->assertJsonCount(1, 'rows')
+            ->assertJsonPath('rows.0.id_user', $admin->getKey());
+
+        $input = ['action' => 'save_otp', 'mode' => 'pilot', 'pilot_user_ids' => [$admin->getKey()], 'current_password' => 'password'];
+        $this->postJson('/api/telegram/admin', array_replace($input, ['current_password' => 'wrong']))->assertUnprocessable();
+        $this->postJson('/api/telegram/admin', array_replace($input, ['mode' => 'required']))->assertUnprocessable();
+        $this->postJson('/api/telegram/admin', array_replace($input, ['pilot_user_ids' => [$admin->getKey(), $finance->getKey()]]))->assertUnprocessable();
+        $this->postJson('/api/telegram/admin', $input)->assertOk()->assertJsonPath('reauthenticate', true);
+        $this->getJson('/api/telegram/admin?section=otp')->assertUnauthorized();
+        $this->assertDatabaseHas('telegram_notification_logs', ['event' => 'otp_policy', 'status' => 'success']);
+
+        $this->login($finance)->assertRedirect('/dashboard');
+        Http::assertNothingSent();
+        Auth::logout();
+        $this->login($admin)->assertRedirect('/login/telegram');
+        Http::assertSentCount(1);
+        $this->post('/login/telegram/verify', ['otp_code' => $this->sentCode()])->assertRedirect('/dashboard');
+        $policy = $this->getJson('/api/telegram/admin?section=otp')->assertOk()->assertJsonPath('policy.mode', 'pilot')->json('policy');
+        $this->postJson('/api/telegram/admin', $input)->assertConflict();
+        $this->postJson('/api/telegram/admin', array_replace($input, ['mode' => 'off', 'otp_version' => $policy['version']]))->assertOk();
+        $this->getJson('/api/telegram/admin?section=otp')->assertJsonPath('policy.mode', 'off');
+    }
+
+    public function test_installation_before_settings_migration_keeps_the_existing_environment_policy(): void
+    {
+        Schema::table('telegram_settings', fn ($table) => $table->dropColumn('otp_policy'));
+        $user = $this->asRole();
+        $this->link($user);
+        Auth::logout();
+        $this->login($user)->assertRedirect('/login/telegram');
+        Http::assertSentCount(1);
+        $this->post('/login/telegram/verify', ['otp_code' => $this->sentCode()])->assertRedirect('/dashboard');
+        $this->getJson('/api/telegram/admin?section=otp')
+            ->assertJsonPath('policy.mode', 'required')->assertJsonPath('policy.source', 'server')
+            ->assertJsonPath('policy.editable', false);
     }
 }
