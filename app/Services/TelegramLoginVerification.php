@@ -18,6 +18,8 @@ final class TelegramLoginVerification
 
     public const VERIFIED = 'telegram_login_verified';
 
+    public const CODE_VALID_MINUTES = 3;
+
     public static function required(User $user): bool
     {
         $policy = TelegramOtpPolicy::current(request());
@@ -149,7 +151,7 @@ final class TelegramLoginVerification
             } while ($previous?->code_mac && hash_equals($previous->code_mac, $this->mac($previous->challenge_id, $code)));
             DB::table('telegram_login_challenges')->updateOrInsert(['user_id' => $user->getKey()], [
                 'challenge_id' => $id, 'session_nonce' => $pending['nonce'], 'binding_version' => $binding->binding_version,
-                'code_mac' => $this->mac($id, $code), 'expires_at' => $now->copy()->addMinutes(3), 'used_at' => null,
+                'code_mac' => $this->mac($id, $code), 'expires_at' => $now->copy()->addMinutes(self::CODE_VALID_MINUTES), 'used_at' => null,
                 'window_started_at' => $withinWindow ? $previous->window_started_at : $now,
                 'send_after' => $now->copy()->addMinute(), 'sends' => $sends + 1, 'attempts' => $attempts,
             ]);
@@ -157,10 +159,23 @@ final class TelegramLoginVerification
             return [Crypt::decryptString($binding->chat_cipher), $code];
         });
 
+        $displayCode = implode(' ', str_split($code));
+        $validMinutes = self::CODE_VALID_MINUTES;
         $result = app(TelegramApi::class)->call('sendMessage', [
             'chat_id' => $chat, 'protect_content' => true,
-            'text' => "Kode masuk IT’S Area 3: $code\n\nBerlaku 3 menit. Masukkan kode hanya di halaman login IT’S. Abaikan pesan ini jika Anda tidak mencoba masuk.",
-            'reply_markup' => ['inline_keyboard' => [[['text' => 'Salin kode', 'copy_text' => ['text' => $code]]]]],
+            'parse_mode' => 'HTML',
+            'text' => <<<HTML
+                <b>🔐 Verifikasi Login IT’S Area 3</b>
+
+                Gunakan kode OTP berikut untuk melanjutkan proses login.
+
+                <pre>$displayCode</pre>
+
+                Kode berlaku selama $validMinutes menit.
+
+                Jangan bagikan kode OTP kepada siapa pun, termasuk administrator.
+                HTML,
+            'reply_markup' => ['inline_keyboard' => [[['text' => 'Salin Kode OTP', 'copy_text' => ['text' => $code]]]]],
         ]);
         if (! $result['ok']) {
             // A transport timeout may mean Telegram already received the message.

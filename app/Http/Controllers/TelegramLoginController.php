@@ -18,6 +18,7 @@ final class TelegramLoginController extends Controller
 
         return view('auth.telegram-verify', [
             'linked' => $linked,
+            'codeValidMinutes' => TelegramLoginVerification::CODE_VALID_MINUTES,
             'waitSeconds' => $linked ? max(0, $verification->resendAt($user) - now()->timestamp) : 0,
             'enrolling' => ! $linked && DB::table('telegram_login_enrollments')->where('user_id', $user->getKey())->where('expires_at', '>', now())->exists(),
         ]);

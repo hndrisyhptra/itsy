@@ -54,10 +54,10 @@ class TelegramLoginVerificationTest extends TestCase
     private function sentCode(): string
     {
         $message = Http::recorded()->last()[0]['text'];
-        $this->assertMatchesRegularExpression('/Kode masuk IT’S Area 3: [0-9]{6}/', $message);
-        preg_match('/[0-9]{6}/', $message, $match);
+        $this->assertMatchesRegularExpression('/<pre>([0-9](?: [0-9]){5})<\/pre>/', $message);
+        preg_match('/<pre>([0-9](?: [0-9]){5})<\/pre>/', $message, $match);
 
-        return $match[0];
+        return str_replace(' ', '', $match[1]);
     }
 
     public function test_finance_is_a_guest_until_telegram_code_is_consumed_and_binding_changes_revoke_access(): void
@@ -73,14 +73,20 @@ class TelegramLoginVerificationTest extends TestCase
         foreach (['/api/prototype/state', '/api/prototype/backup', '/api/finance/files/'.Str::uuid()] as $url) {
             $this->getJson($url)->assertUnauthorized();
         }
-        $this->get('/login/telegram')->assertOk()->assertSee('Kode Telegram')->assertSee('data-otp-resend="60"', false);
+        $this->get('/login/telegram')->assertOk()->assertSee('Kode Telegram')->assertSee('Kode berlaku 3 menit.')->assertSee('data-otp-resend="60"', false);
         $this->get('/login/telegram')->assertOk();
         Http::assertSentCount(1);
         $code = $this->sentCode();
         Http::assertSent(fn (Request $request) => $request['chat_id'] === '1122334455' && $request['protect_content'] === true
+            && $request['parse_mode'] === 'HTML'
+            && str_starts_with($request['text'], '<b>🔐 Verifikasi Login IT’S Area 3</b>')
+            && str_contains($request['text'], 'Kode berlaku selama 3 menit.')
+            && str_contains($request['text'], 'Jangan bagikan kode OTP kepada siapa pun, termasuk administrator.')
+            && $request['reply_markup']['inline_keyboard'][0][0]['text'] === 'Salin Kode OTP'
             && $request['reply_markup']['inline_keyboard'][0][0]['copy_text']['text'] === $code
             && ! isset($request['reply_markup']['inline_keyboard'][0][0]['url']));
         $pending = session()->get(TelegramLoginVerification::PENDING);
+        $this->travel(179)->seconds();
         $this->assertNotSame($code, DB::table('telegram_login_challenges')->value('code_mac'));
         $oldSession = session()->getId();
         $this->post('/login/telegram/verify', ['otp_code' => $code])->assertRedirect('/dashboard');
@@ -121,7 +127,7 @@ class TelegramLoginVerificationTest extends TestCase
         $this->login($user)->assertRedirect('/login/telegram');
         $this->post('/login/telegram/verify', ['otp_code' => $current])->assertSessionHasErrors('otp_code');
         $this->withSession([TelegramLoginVerification::PENDING => $pending]);
-        $this->travel(181)->seconds();
+        $this->travel(180)->seconds();
         $this->post('/login/telegram/verify', ['otp_code' => $current])->assertSessionHasErrors('otp_code');
         $this->assertGuest();
     }

@@ -11,7 +11,7 @@
             <h1>Verifikasi dua langkah</h1>
             @include('auth.errors')
             @if($linked)
-                <p class="form-intro">Masukkan 6 digit dari chat pribadi bot IT’S. Kode berlaku 3 menit.</p>
+                <p class="form-intro">Masukkan 6 digit dari chat pribadi bot IT’S. Kode berlaku {{ $codeValidMinutes }} menit.</p>
                 <form method="post" action="{{ route('login.telegram.verify') }}" class="access-form otp-form" data-access-form>
                     @csrf
                     <div class="access-field">
