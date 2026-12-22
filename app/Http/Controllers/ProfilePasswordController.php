@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\TelegramLoginVerification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,10 @@ class ProfilePasswordController extends Controller
         // auth.session rejects other sessions with the old hash on their next request.
         $request->session()->migrate(true);
         $request->session()->put('password_hash_'.Auth::getDefaultDriver(), $user->getAuthPassword());
+        $binding = $request->session()->get(TelegramLoginVerification::VERIFIED.'.binding');
+        if (TelegramLoginVerification::required($user) && $binding) {
+            app(TelegramLoginVerification::class)->markVerified($request, $user, $binding);
+        }
         Log::notice('Area3 account password changed', ['user_id' => $user->getKey()]);
 
         return response()->json(['message' => 'Kata sandi berhasil diubah.']);

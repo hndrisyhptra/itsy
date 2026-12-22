@@ -17,7 +17,7 @@
                 @if($setup)
                     <div class="access-field"><label for="password_confirmation">Ulangi kata sandi</label>@include('auth.password', ['field' => 'password_confirmation', 'autocomplete' => 'new-password'])</div>
                     <p id="password-help" class="field-help">Minimal 12 karakter, mengandung huruf dan angka. Maksimal 72 byte.</p>
-                @else
+                @elseif($offerRemember ?? true)
                     <div class="login-options"><label class="checkbox-label"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya</label><span id="password-help" class="field-help">Gunakan akun yang ditugaskan.</span></div>
                 @endif
                 <button 

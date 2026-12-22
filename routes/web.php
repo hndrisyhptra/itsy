@@ -17,10 +17,12 @@ use App\Http\Controllers\PrototypeExportController;
 use App\Http\Controllers\PrototypeScanController;
 use App\Http\Controllers\RoleCatalogController;
 use App\Http\Controllers\TelegramController;
+use App\Http\Controllers\TelegramLoginController;
 use App\Http\Controllers\TermWorkEvidenceController;
 use App\Http\Controllers\UploadQueueController;
 use App\Http\Middleware\ActiveAccount;
 use App\Http\Middleware\PrivatePrototype;
+use App\Http\Middleware\RequireTelegramLogin;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/api/telegram/webhook', [TelegramController::class, 'webhook'])->middleware('throttle:120,1');
@@ -30,8 +32,12 @@ Route::middleware(PrivatePrototype::class)->group(function () {
         Route::get('/login', [AuthController::class, 'show'])->name('login');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
         Route::post('/setup', [AuthController::class, 'setup'])->middleware('throttle:5,1')->name('setup');
+        Route::get('/login/telegram', [TelegramLoginController::class, 'show'])->name('login.telegram');
+        Route::post('/login/telegram/send', [TelegramLoginController::class, 'send'])->middleware('throttle:12,1')->name('login.telegram.send');
+        Route::post('/login/telegram/verify', [TelegramLoginController::class, 'verify'])->middleware('throttle:20,1')->name('login.telegram.verify');
+        Route::post('/login/telegram/enroll', [TelegramLoginController::class, 'enroll'])->middleware('throttle:6,1')->name('login.telegram.enroll');
     });
-    Route::middleware(['auth', 'auth.session', ActiveAccount::class])->group(function () {
+    Route::middleware(['auth', 'auth.session', ActiveAccount::class, RequireTelegramLogin::class])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/api/telegram/profile', [TelegramController::class, 'profile'])->middleware('throttle:60,1');
         Route::post('/api/telegram/profile', [TelegramController::class, 'changeProfile'])->middleware('throttle:10,1');

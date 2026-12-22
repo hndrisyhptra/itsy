@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\AccountAccess;
 use App\Services\AccountPlacement;
+use App\Services\TelegramLoginVerification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Support\Timebox;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
@@ -28,15 +30,15 @@ class AuthController extends Controller
 
     private function setupAllowed(Request $request): bool
     {
-        return ! User::exists() && in_array($request->ip(), ['127.0.0.1', '::1'], true);
+        return config('telegram_otp.mode') === 'off' && ! User::exists() && in_array($request->ip(), ['127.0.0.1', '::1'], true);
     }
 
     public function show(Request $request)
     {
-        return view('auth.login', ['setup' => $this->setupAllowed($request)] + app(AccountPlacement::class)->options());
+        return view('auth.login', ['setup' => $this->setupAllowed($request), 'offerRemember' => config('telegram_otp.mode') !== 'required'] + app(AccountPlacement::class)->options());
     }
 
-    public function login(Request $request, AccountAccess $access)
+    public function login(Request $request, AccountAccess $access, TelegramLoginVerification $verification)
     {
         $request->merge(['username' => Str::lower((string) $request->input('username'))]);
         $input = $request->validate(['username' => 'required|string|max:50', 'password' => 'required|string|max:1024', 'remember' => 'sometimes|boolean']);
@@ -44,16 +46,27 @@ class AuthController extends Controller
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages(['username' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($key).' detik.']);
         }
-        if (! Auth::attempt(['username' => $input['username'], 'password' => $input['password'], 'active' => true], $request->boolean('remember'))) {
-            RateLimiter::hit($key, 60);
-            throw ValidationException::withMessages(['username' => 'Username atau kata sandi tidak sesuai, atau akun belum memiliki akses aktif.']);
-        }
-        if (! $access->context($request->user())) {
-            Auth::logout();
+        $credentials = ['username' => $input['username'], 'password' => $input['password'], 'active' => true];
+        $provider = Auth::getProvider();
+        $user = (new Timebox)->call(function () use ($provider, $credentials, $access) {
+            $candidate = $provider->retrieveByCredentials($credentials);
+
+            return $candidate instanceof User && $provider->validateCredentials($candidate, $credentials) && $access->context($candidate)
+                ? $candidate : null;
+        }, 200000);
+        if (! $user) {
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['username' => 'Username atau kata sandi tidak sesuai, atau akun belum memiliki akses aktif.']);
         }
         RateLimiter::clear($key);
+        $provider->rehashPasswordIfRequired($user, $credentials);
+        if (TelegramLoginVerification::required($user)) {
+            $verification->begin($request, $user);
+
+            return redirect()->route('login.telegram');
+        }
+        $request->session()->forget([TelegramLoginVerification::PENDING, TelegramLoginVerification::VERIFIED]);
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         return redirect()->intended(route('prototype.dashboard'));

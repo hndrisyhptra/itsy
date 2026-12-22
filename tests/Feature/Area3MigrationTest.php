@@ -99,9 +99,11 @@ class Area3MigrationTest extends TestCase
         $this->assertSame(7, DB::table('designator_package_prices')->where('price', 0)->count());
         $this->assertSame('R424', DB::table('branches')->where('name', 'PEKALONGAN')->value('kode_branch'));
         $this->assertSame(1, DB::table('branches')->where('name', 'DENPASAR')->count());
+        $migrations = DB::table('migrations')->orderBy('id')->pluck('migration')->all();
+        $this->assertContains('2026_12_22_000001_create_telegram_login_verification', $migrations);
         $this->migrate();
         $this->assertSame(1030, DB::table('designator_package_prices')->count());
-        $this->assertSame(80, DB::table('migrations')->count());
+        $this->assertSame($migrations, DB::table('migrations')->orderBy('id')->pluck('migration')->all());
     }
 
     public function test_users_alignment_preserves_existing_ids_and_passwords_and_the_model_uses_id_user(): void

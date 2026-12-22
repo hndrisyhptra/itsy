@@ -1,13 +1,16 @@
 <?php
 
+use App\Models\User;
 use App\Services\TelegramAccounts;
 use App\Services\TelegramApi;
 use App\Services\TelegramDiagnostics;
+use App\Services\TelegramLoginVerification;
 use App\Services\TelegramReminders;
 use App\Support\Area3MigrationTarget;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Schema;
@@ -15,6 +18,52 @@ use Illuminate\Support\Facades\Schema;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('area3:telegram-otp-status', function () {
+    Area3MigrationTarget::assertAllowed();
+    if (! Schema::hasTable('telegram_login_challenges') || ! Schema::hasTable('telegram_login_enrollments') || ! Schema::hasTable('user_telegram_accounts')) {
+        $this->error('Migration login Telegram belum lengkap.');
+
+        return 1;
+    }
+    $active = User::where('active', true)->count();
+    $linked = DB::table('users as u')->join('user_telegram_accounts as t', 't.user_id', '=', 'u.id_user')
+        ->where('u.active', true)->whereNotNull('t.confirmed_at')->where('t.blocked', false)->count();
+    $botReady = config('telegram.token') && preg_match('/^[a-zA-Z0-9_]{5,32}$/D', (string) config('telegram.username'))
+        && strlen((string) config('telegram.webhook_secret')) >= 32;
+    $this->line('Mode: '.config('telegram_otp.mode'));
+    $this->line("Akun aktif: $active. Tertaut: $linked. Belum siap: ".($active - $linked).'.');
+    $this->line('Konfigurasi bot: '.($botReady ? 'terisi' : 'belum lengkap'));
+
+    return $botReady && $active > 0 && $linked === $active ? 0 : 1;
+})->purpose('Periksa kesiapan pengaitan OTP Telegram tanpa mengirim pesan');
+
+Artisan::command('area3:telegram-otp-enroll {username} {--reset} {--reason=}', function (TelegramLoginVerification $verification) {
+    Area3MigrationTarget::assertAllowed();
+    $reason = trim((string) $this->option('reason'));
+    if ($reason === '' || mb_strlen($reason) > 200 || preg_match('/\p{C}/u', $reason)) {
+        $this->error('Isi --reason dengan nomor tiket atau alasan verifikasi identitas, maksimal 200 karakter.');
+
+        return 1;
+    }
+    if (strlen((string) config('telegram.webhook_secret')) < 32) {
+        $this->error('Konfigurasi webhook Telegram belum siap.');
+
+        return 1;
+    }
+    $user = User::where('username', strtolower((string) $this->argument('username')))->first();
+    if (! $user || ! $this->confirm('Pastikan identitas pemilik akun diverifikasi sebelum menerbitkan pengaitan baru. Lanjutkan?')) {
+        $this->error('Pendaftaran belum diterbitkan.');
+
+        return 1;
+    }
+    $result = $verification->provision($user, (bool) $this->option('reset'), $reason);
+    $this->line('Tautan Start: '.$result['url']);
+    $this->line('Kode pendaftaran: '.$result['claim']);
+    $this->line('Berlaku 10 menit. Berikan hanya kepada pemilik akun melalui kanal internal terverifikasi.');
+
+    return 0;
+})->purpose('Siapkan pengaitan Telegram setelah verifikasi identitas pemilik akun');
 
 Artisan::command('area3:work-uploads {--once} {--stop-when-empty}', function () {
     Area3MigrationTarget::assertAllowed();

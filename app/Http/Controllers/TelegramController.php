@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AccountAccess;
 use App\Services\TelegramAccounts;
 use App\Services\TelegramApi;
+use App\Services\TelegramLoginVerification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -22,6 +23,7 @@ class TelegramController extends Controller
     {
         $service->ready();
         $input = $r->validate(['action' => 'required|in:link,confirm,disconnect,test', 'binding_version' => 'nullable|uuid', 'request_id' => 'required|uuid']);
+        abort_if($input['action'] !== 'test' && TelegramLoginVerification::required($r->user()), 403, 'Hubungi administrator untuk mengganti Telegram yang digunakan saat login.');
         $id = (int) $r->user()->getKey();
         $service->actor($id);
         if ($input['action'] === 'link') {
