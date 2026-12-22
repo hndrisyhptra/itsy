@@ -17,7 +17,7 @@
 @media(max-width:767px){.accounts-search{min-width:0;flex-basis:100%}.accounts-filters .access-field:not(.accounts-search){flex:1}.accounts-pagination{align-items:flex-start}.accounts-page-actions{width:100%;justify-content:space-between;gap:8px}.accounts-page-actions .access-button{font-size:11px;padding:8px}}
 
 .login-footer{flex-direction:column;gap:5px;text-align:center}
-.login-developer-credit{font-size:12px;font-weight:600;color:#60697c}
+.login-developer-credit{font-size:10px;font-weight:600;color:#60697c}
 .account-developer-footer{padding:12px 24px 24px;text-align:center}
 
 @media (min-width:1000px) and (min-aspect-ratio:3/2) {
