@@ -67,7 +67,7 @@ class TelegramLoginVerificationTest extends TestCase
         $user = $this->asRole('Finance');
         $this->link($user);
         Auth::logout();
-        $this->get('/login')->assertOk()->assertSee('Ingat saya (24 jam)');
+        $this->get('/login')->assertOk()->assertSee('Ingat saya');
         $this->login($user)->assertRedirect('/login/telegram')->assertCookieMissing(Auth::getRecallerName())
             ->assertSessionMissing(ExpireAuthenticatedSession::EXPIRES_AT);
         $this->assertGuest();

@@ -45,7 +45,7 @@ class AuthenticatedSessionTest extends TestCase
         $this->get('/inbox')->assertRedirect('/login')->assertSessionHas('url.intended', url('/inbox'));
         $this->assertGuest();
         $this->get('/login')->assertOk()->assertSee('Masa berlaku sesi telah berakhir.')
-            ->assertSee('Ingat saya (24 jam)')->assertDontSee('Gunakan akun yang ditugaskan.');
+            ->assertSee('Ingat saya')->assertDontSee('(24 jam)')->assertDontSee('Gunakan akun yang ditugaskan.');
         $this->post('/login', ['username' => $user->username, 'password' => 'password'])->assertRedirect('/inbox');
     }
 

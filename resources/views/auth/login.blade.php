@@ -11,7 +11,12 @@
             @if(session('registration_pending'))
                 <div class="access-notice" role="alert" tabindex="-1" data-error-summary>
                     <strong>Akun belum disetujui.</strong>
-                    <p>Pengajuan Anda masih menunggu persetujuan admin.</p>
+                    <p>
+                        Pengajuan Anda masih menunggu persetujuan admin.<br>
+                        Jika Urgent bisa hubungi
+                        <a href="https://t.me/hndrisyhptra" target="_blank" rel="noopener noreferrer">@hndrisyhptra</a> /
+                        <a href="https://t.me/aufardp" target="_blank" rel="noopener noreferrer">@aufardp</a>
+                    </p>
                     <a href="{{ route('register.status') }}">Cek status pendaftaran</a>
                 </div>
             @endif
@@ -25,7 +30,7 @@
                     <div class="access-field"><label for="password_confirmation">Ulangi kata sandi</label>@include('auth.password', ['field' => 'password_confirmation', 'autocomplete' => 'new-password'])</div>
                     <p id="password-help" class="field-help">Minimal 12 karakter, mengandung huruf dan angka. Maksimal 72 byte.</p>
                 @else
-                    <div class="login-options"><label class="checkbox-label"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya (24 jam)</label></div>
+                    <div class="login-options"><label class="checkbox-label"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya</label></div>
                 @endif
                 <button 
     class="access-button primary" 
@@ -38,7 +43,7 @@
 </button>
             </form>
             @if(!$setup && config('account_registration.enabled'))<p class="field-help registration-link">Belum punya akun? <a href="{{ route('register') }}">Daftar akun</a></p>@endif
-            <div class="login-help"><span class="help-icon">?</span><div><strong>Butuh bantuan akses?</strong><p>Hubungi administrator untuk akun, penugasan Branch, atau pengaturan ulang kata sandi.</p></div></div>
+            <div class="login-help"><span class="help-icon">?</span><div><strong>Butuh bantuan akses?</strong><p>Hubungi administrator untuk akun, penugasan Branch, atau approval akun.</p></div></div>
             @if($setup)<p class="setup-note">Penyiapan ini hanya tersedia dari komputer lokal saat belum ada pengguna. Anda dapat menambahkan akun lain setelah masuk.</p>@endif
         </div>
         <footer class="login-footer"><small class="login-developer-credit">{{ config('app.developer_credit') }}</small></footer>

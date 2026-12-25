@@ -331,7 +331,14 @@ class AccountRegistrationTest extends TestCase
         $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$lookups[0]['query'], $lookups[0]['bindings']))->pluck('detail')->implode(' ');
         $this->assertStringContainsString('registration_username_expiry_idx', $plan);
         $this->assertGuest();
-        $this->get('/login')->assertOk()->assertSee('Akun belum disetujui.')->assertSee('Cek status pendaftaran');
+        $this->get('/login')->assertOk()
+            ->assertSee('Akun belum disetujui.')
+            ->assertSee('Pengajuan Anda masih menunggu persetujuan admin.')
+            ->assertSee('Jika Urgent bisa hubungi')
+            ->assertSee('href="https://t.me/hndrisyhptra" target="_blank" rel="noopener noreferrer">@hndrisyhptra</a>', false)
+            ->assertSee('href="https://t.me/aufardp" target="_blank" rel="noopener noreferrer">@aufardp</a>', false)
+            ->assertSee('href="'.route('register.status').'">Cek status pendaftaran</a>', false)
+            ->assertSee('Hubungi administrator untuk akun, penugasan Branch, atau approval akun.');
         $this->get('/daftar/status')->assertOk()->assertSee('Pengajuan menunggu persetujuan Superadmin.');
         $this->post('/daftar/konfirmasi', ['registration_code' => '000000'])->assertForbidden();
         $this->post('/daftar/tautan-baru')->assertForbidden();
