@@ -35,7 +35,7 @@ Pengajuan baru menjadwalkan pesan pribadi bagi Superadmin aktif dengan Telegram 
 2. Pilih peran, unit kerja, lalu cakupan. Pilih nama Region, dan jika cakupannya Branch, pilih nama Branch dari Region tersebut. Pilihan peran dan lokasi ditampilkan maksimal tujuh item per halaman.
 3. Periksa identitas dari halaman **Tinjau** dan lihat kembali ringkasan penugasan di bot. Tekan **Setujui akun** untuk mengaktifkan akun. Tombol lama kedaluwarsa setelah lima menit tanpa aktivitas. Konfirmasi hanya dapat dipakai sekali oleh akun Telegram Superadmin yang memintanya.
 
-Gunakan **Salin teks** untuk menyalin pesan. Pesan panjang menyediakan tombol salin per bagian. Sintaks lama `/setujui_reg ID PERAN BRANCH|REGION ID_CAKUPAN KONSTRUKSI|OPERATION` dan `/konfirmasi_reg` tetap tersedia.
+Teks pesan registrasi dan persetujuan dapat disalin manual dari chat pribadi Telegram. Sintaks lama `/setujui_reg ID PERAN BRANCH|REGION ID_CAKUPAN KONSTRUKSI|OPERATION` dan `/konfirmasi_reg` tetap tersedia.
 
 Setelah deploy, daftarkan ulang webhook bot terkait dengan `php artisan area3:telegram-webhook`. Perintah ini menggunakan URL yang sudah dikonfigurasi serta mengizinkan `message` dan `callback_query`. Gunakan `php artisan area3:telegram-webhook --check` untuk memeriksa konfigurasi. Perubahan tombol tidak memerlukan migrasi.
 

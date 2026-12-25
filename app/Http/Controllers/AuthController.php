@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\ExpireAuthenticatedSession;
 use App\Models\User;
 use App\Services\AccountAccess;
 use App\Services\AccountPlacement;
@@ -37,13 +38,14 @@ class AuthController extends Controller
 
     public function show(Request $request)
     {
-        return view('auth.login', ['setup' => $this->setupAllowed($request), 'offerRemember' => TelegramOtpPolicy::current($request)['mode'] !== 'required'] + app(AccountPlacement::class)->options());
+        return view('auth.login', ['setup' => $this->setupAllowed($request)] + app(AccountPlacement::class)->options());
     }
 
     public function login(Request $request, AccountAccess $access, TelegramLoginVerification $verification, AccountRegistration $registrations)
     {
         $request->merge(['username' => Str::lower((string) $request->input('username'))]);
         $input = $request->validate(['username' => 'required|string|max:50', 'password' => 'required|string|max:1024', 'remember' => 'sometimes|boolean']);
+        $remember = $request->boolean('remember');
         $key = 'area3-login:'.hash('sha256', $input['username'].'|'.$request->ip());
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages(['username' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($key).' detik.']);
@@ -76,14 +78,15 @@ class AuthController extends Controller
         RateLimiter::clear($key);
         $provider->rehashPasswordIfRequired($user, $credentials);
         if (TelegramLoginVerification::required($user)) {
-            $pending = $verification->begin($request, $user);
+            $pending = $verification->begin($request, $user, $remember);
             $status = $verification->deliver($user, $pending, automatic: true);
 
             return redirect()->route('login.telegram')->with('status', $status);
         }
         $request->session()->forget([TelegramLoginVerification::PENDING, TelegramLoginVerification::VERIFIED]);
-        Auth::login($user, $request->boolean('remember'));
+        Auth::login($user);
         $request->session()->regenerate();
+        ExpireAuthenticatedSession::startAuthenticatedSession($request, $remember);
 
         return redirect()->intended(route('prototype.dashboard'));
     }
@@ -106,6 +109,7 @@ class AuthController extends Controller
         }));
         Auth::login($user);
         $request->session()->regenerate();
+        ExpireAuthenticatedSession::startAuthenticatedSession($request);
 
         return redirect()->route('accounts.index')->with('status', 'Akun administrator siap. Tambahkan akun sesuai lima level approval dan Finance untuk menguji alur.');
     }

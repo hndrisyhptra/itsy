@@ -27,17 +27,6 @@ class TelegramApi
         return ['ok' => true, 'result' => $data['result'] ?? []];
     }
 
-    public static function copyRows(string $text, string $label = 'Salin teks'): array
-    {
-        $parts = mb_str_split($text, 256);
-        $numbered = count($parts) > 1;
-
-        return array_map(fn ($index, $part) => [[
-            'text' => $numbered ? $label.' '.($index + 1) : $label,
-            'copy_text' => ['text' => $part],
-        ]], array_keys($parts), $parts);
-    }
-
     public function send(string $chat, string $text): array
     {
         $url = rtrim((string) config('telegram.app_url'), '/').'/inbox';
@@ -45,9 +34,7 @@ class TelegramApi
             throw new RuntimeException('TELEGRAM_APP_URL harus alamat HTTPS aplikasi.');
         }
 
-        return $this->call('sendMessage', ['chat_id' => $chat, 'text' => $text, 'protect_content' => true, 'link_preview_options' => ['is_disabled' => true],
-            'reply_markup' => ['inline_keyboard' => [
-                [['text' => 'Buka Inbox Approval', 'url' => $url]], ...self::copyRows($text),
-            ]]]);
+        return $this->call('sendMessage', ['chat_id' => $chat, 'text' => $text, 'link_preview_options' => ['is_disabled' => true],
+            'reply_markup' => ['inline_keyboard' => [[['text' => 'Buka Inbox Approval', 'url' => $url]]]]]);
     }
 }

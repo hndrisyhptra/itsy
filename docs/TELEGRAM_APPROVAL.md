@@ -35,7 +35,7 @@ Hasil merupakan beberapa SELECT berurutan tanpa lock/snapshot transaksi; aktivit
 ## UI
 
 - **Pengaturan → Telegram**, khusus Superadmin, setelah Peran Pengguna: pengaktifan, jam WIB/24 jam, interval tetap 60 menit, template dengan contoh, pemeriksaan koneksi, daftar pengguna, PIC notifikasi Finance per Branch/Unit, serta riwayat berhalaman 20 baris.
-- **Profil & Preferensi → Telegram Approval**, masing-masing akun: buat tautan, buka bot dan Start, muat status, periksa nama Telegram, konfirmasikan, uji pesan ke diri sendiri, atau putuskan koneksi. YA/TIDAK mendahului perubahan/pengiriman uji. Token bot/secret/chat ID tidak ditampilkan.
+- **Profil & Preferensi → Hubungkan Telegram**, masing-masing akun: buat tautan, buka bot dan Start, muat status, periksa nama Telegram, konfirmasikan, uji pesan ke diri sendiri, atau putuskan koneksi. YA/TIDAK mendahului perubahan/pengiriman uji. Token bot/secret/chat ID tidak ditampilkan.
 - Scheduler/worker menampilkan **aktivitas terakhir**, bukan klaim proses RUNNING. Status `sent` berarti diterima API Telegram, bukan telah dibaca. `unknown` berarti hasil kirim tidak pasti.
 - Template hanya memakai `{name}`, `{count}`, `{pp_count}`, `{payment_count}`. Pesan berupa teks biasa; tombol Inbox ditambahkan server. Tidak mengirim KTP, rekening, file, nominal, atau isi berkas.
 
@@ -169,7 +169,7 @@ Jika jadwal Laravel proyek ini sudah ada, gunakan jadwal tersebut tanpa menambah
 
 ### 6. Hubungkan akun masing-masing
 
-Login aplikasi sebagai pengguna yang akan menerima reminder → Profil & Preferensi → Telegram Approval → Hubungkan Telegram → YA → Buka Bot Telegram → Start. Kembali ke aplikasi → Muat Ulang Status → periksa nama/username Telegram → Konfirmasi Akun → YA. Start hanya mencatat pending koneksi; bot belum harus membalas chat. Pilih **Uji Pesan ke Saya** → YA; pastikan pesan benar-benar masuk. Uji tetap bisa dilakukan saat reminder global belum aktif.
+Login aplikasi sebagai pengguna yang akan menerima reminder → Buka **Profil & Preferensi → Hubungkan Telegram**. Klik **Hubungkan Telegram**, pilih **Ya**, lalu klik **Buka Bot Telegram** dan tekan **Start**. Kembali ke aplikasi → Muat Ulang Status → periksa nama/username Telegram → Konfirmasi Akun → YA. Start hanya mencatat pending koneksi; bot belum harus membalas chat. Pilih **Uji Pesan ke Saya** → YA; pastikan pesan benar-benar masuk. Uji tetap bisa dilakukan saat reminder global belum aktif.
 
 ### 7. Aktifkan dan uji satu giliran
 

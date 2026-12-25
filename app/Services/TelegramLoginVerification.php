@@ -33,7 +33,7 @@ final class TelegramLoginVerification
         };
     }
 
-    public function begin(Request $request, User $user): array
+    public function begin(Request $request, User $user, bool $remember = false): array
     {
         $request->session()->regenerate(true);
         $pending = [
@@ -41,6 +41,7 @@ final class TelegramLoginVerification
             'password' => $this->passwordProof($user),
             'nonce' => bin2hex(random_bytes(32)),
             'expires' => now()->addMinutes(10)->timestamp,
+            'remember' => $remember,
         ];
         $request->session()->put(self::PENDING, $pending);
 

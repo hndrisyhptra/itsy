@@ -20,12 +20,12 @@
                 @if($setup)<div class="access-field"><label for="name">Nama lengkap</label><input id="name" name="name" value="{{ old('name') }}" autocomplete="name" required maxlength="255" placeholder="Nama administrator" autofocus></div>@endif
                 <div class="access-field"><label for="username">Username</label><input id="username" name="username" value="{{ old('username') }}" autocomplete="username" required minlength="3" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,49}" placeholder="Username Anda" @if(!$setup) autofocus @endif></div>
                 @if($setup)<div class="access-field"><label for="email">Email</label><input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required maxlength="255" placeholder="nama@perusahaan.co.id"></div><details class="setup-placement"><summary>NIK & penempatan (opsional)</summary>@include('auth.placement')</details>@endif
-                <div class="access-field"><label for="password">Kata sandi</label>@include('auth.password', ['autocomplete' => $setup ? 'new-password' : 'current-password'])</div>
+                <div class="access-field"><label for="password">Kata sandi</label>@include('auth.password', ['autocomplete' => $setup ? 'new-password' : 'current-password', 'showPasswordHelp' => $setup])</div>
                 @if($setup)
                     <div class="access-field"><label for="password_confirmation">Ulangi kata sandi</label>@include('auth.password', ['field' => 'password_confirmation', 'autocomplete' => 'new-password'])</div>
                     <p id="password-help" class="field-help">Minimal 12 karakter, mengandung huruf dan angka. Maksimal 72 byte.</p>
-                @elseif($offerRemember ?? true)
-                    <div class="login-options"><label class="checkbox-label"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya</label><span id="password-help" class="field-help">Gunakan akun yang ditugaskan.</span></div>
+                @else
+                    <div class="login-options"><label class="checkbox-label"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya (24 jam)</label></div>
                 @endif
                 <button 
     class="access-button primary" 

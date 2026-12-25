@@ -149,7 +149,8 @@ class TelegramTest extends TestCase
         $sender->send($u->id_user, $uuid, $binding);
         $sender->send($u->id_user, $uuid, $binding);
         Http::assertSentCount(1);
-        Http::assertSent(fn ($r) => $r['chat_id'] === '10001' && $r['reply_markup']['inline_keyboard'][0][0]['url'] === 'https://area3.example.test/sub/inbox');
+        Http::assertSent(fn ($r) => $r['chat_id'] === '10001' && $r['reply_markup']['inline_keyboard'][0][0]['url'] === 'https://area3.example.test/sub/inbox'
+            && ! ($r['protect_content'] ?? false) && ! str_contains($r->body(), '"copy_text"'));
         $this->assertDatabaseHas('telegram_notification_logs', ['id_telegram_notification_log' => $uuid, 'status' => 'sent']);
         $new = app(TelegramAccounts::class)->log($u->id_user, 'test', 'queued', 'QA');
         $sender->send($u->id_user, $new, (string) Str::uuid());

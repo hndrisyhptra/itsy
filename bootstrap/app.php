@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Middleware\ExpireAuthenticatedSession;
+use App\Http\Middleware\StartBrowserSession;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Session\Middleware\StartSession;
 use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -12,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(replace: [StartSession::class => StartBrowserSession::class]);
+        $middleware->appendToPriorityList(StartSession::class, ExpireAuthenticatedSession::class);
         $middleware->validateCsrfTokens(except: ['api/telegram/webhook']);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('prototype.dashboard'));

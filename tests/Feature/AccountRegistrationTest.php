@@ -369,9 +369,11 @@ class AccountRegistrationTest extends TestCase
         $this->artisan('area3:work-notifications', ['--once' => true])->assertSuccessful();
         $this->assertSame(0, DB::table('jobs')->where('queue', 'area3-notifications')->count());
         Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request['chat_id'] === self::ADMIN_CHAT && $request['protect_content'] === true
+        Http::assertSent(fn ($request) => $request['chat_id'] === self::ADMIN_CHAT && ! ($request['protect_content'] ?? false)
             && str_contains($request['text'], $id) && ! str_contains($request['text'], 'DEMO-1234')
-            && $request['reply_markup']['inline_keyboard'][0][0]['url'] === 'https://its.example.test/akun/pengajuan/'.$id);
+            && $request['reply_markup']['inline_keyboard'][0][0]['url'] === 'https://its.example.test/akun/pengajuan/'.$id
+            && $request['reply_markup']['inline_keyboard'][0][1]['callback_data'] === 'reg_open:'.$id
+            && ! str_contains($request->body(), '"copy_text"'));
         $this->assertDatabaseHas('telegram_notification_logs', ['user_id' => $admin->getKey(), 'event' => 'registration_notice', 'status' => 'sent']);
 
         app(AccountRegistration::class)->decide($id, (int) $admin->getKey(), true, $this->placement());
@@ -420,7 +422,7 @@ class AccountRegistrationTest extends TestCase
         $branch = DB::table('branches')->where('is_active', true)->where('region_id', $region->id_region)->orderBy('name')->first();
         $this->tap($this->callbackButton($branch->name));
         $this->assertStringContainsString($branch->name, $this->lastTelegramText());
-        $this->assertSame($this->lastTelegramText(), Http::recorded()->last()[0]['reply_markup']['inline_keyboard'][3][0]['copy_text']['text']);
+        $this->assertStringNotContainsString('"copy_text"', Http::recorded()->last()[0]->body());
         $approve = $this->callbackButton('Setujui akun');
         $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
 

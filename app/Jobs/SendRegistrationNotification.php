@@ -48,7 +48,7 @@ final class SendRegistrationNotification implements ShouldQueue
             return;
         }
 
-        $buttons = [['text' => 'Salin /registrasi', 'copy_text' => ['text' => '/registrasi']]];
+        $buttons = [['text' => 'Pengaturan Persetujuan', 'callback_data' => 'reg_open:'.$this->registrationId]];
         $url = rtrim((string) config('telegram.app_url'), '/').'/akun/pengajuan/'.$this->registrationId;
         if (filter_var($url, FILTER_VALIDATE_URL) && parse_url($url, PHP_URL_SCHEME) === 'https') {
             array_unshift($buttons, ['text' => 'Tinjau di IT’S', 'url' => $url]);
@@ -58,10 +58,7 @@ final class SendRegistrationNotification implements ShouldQueue
         $result = $telegram->call('sendMessage', [
             'chat_id' => Crypt::decryptString($link->chat_cipher),
             'text' => $text,
-            'protect_content' => true,
-            'reply_markup' => ['inline_keyboard' => [$buttons, [
-                ['text' => 'Pengaturan Persetujuan', 'callback_data' => 'reg_open:'.$this->registrationId],
-            ], ...TelegramApi::copyRows($text)]],
+            'reply_markup' => ['inline_keyboard' => [$buttons]],
         ]);
         $status = $result['ok'] ? 'sent' : (($result['code'] ?? 0) === 0 ? 'unknown' : 'failed');
         $accounts->log($this->userId, 'registration_notice', $status, 'Pemberitahuan pengajuan '.$this->registrationId.'.');

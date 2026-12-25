@@ -266,16 +266,13 @@ final class AccountRegistration
             return $code;
         });
         if ($code !== null) {
-            $this->reply($chat, "Kode pengaitan registrasi IT’S: $code\nMasukkan di halaman pendaftaran yang sedang terbuka. Jangan bagikan kode.", $code);
+            $this->reply($chat, "Kode pengaitan registrasi IT’S: $code\nMasukkan di halaman pendaftaran yang sedang terbuka. Jangan bagikan kode.");
         }
     }
 
-    private function reply(string $chat, string $text, ?string $command = null): void
+    private function reply(string $chat, string $text): void
     {
-        $payload = ['chat_id' => $chat, 'text' => $text, 'protect_content' => true];
-        $keyboard = $command === null ? [] : [[['text' => (str_starts_with($command, '/') ? 'Salin perintah konfirmasi' : 'Salin kode'), 'copy_text' => ['text' => $command]]]];
-        $payload['reply_markup'] = ['inline_keyboard' => [...$keyboard, ...TelegramApi::copyRows($text)]];
-        app(TelegramApi::class)->call('sendMessage', $payload);
+        app(TelegramApi::class)->call('sendMessage', ['chat_id' => $chat, 'text' => $text]);
     }
 
     public function adminLink(string $chat): ?object
@@ -461,7 +458,7 @@ final class AccountRegistration
             $input = ['role' => $match[2], 'scope' => $match[3], strtolower($match[3]).'_id' => (int) $match[4], 'unit' => $match[5]];
             $approval = $this->prepareTelegramApproval($match[1], $admin, $input);
             $command = '/konfirmasi_reg '.$approval['token'];
-            $this->reply($chat, $approval['summary']."\n\nJika sudah diperiksa, kirim dalam 5 menit:\n$command", $command);
+            $this->reply($chat, $approval['summary']."\n\nJika sudah diperiksa, kirim dalam 5 menit:\n$command");
 
             return;
         }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\ExpireAuthenticatedSession;
 use App\Services\TelegramLoginVerification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,6 +45,7 @@ final class TelegramLoginController extends Controller
         $request->session()->forget(TelegramLoginVerification::PENDING);
         $request->session()->regenerate(true);
         $verification->markVerified($request, $user, $binding);
+        ExpireAuthenticatedSession::startAuthenticatedSession($request, $pending['remember'] ?? false);
         Log::info('Area3 Telegram OTP verified', ['user_id' => $user->getKey()]);
 
         return redirect()->intended(route('prototype.dashboard'));

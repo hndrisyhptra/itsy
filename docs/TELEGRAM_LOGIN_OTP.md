@@ -28,6 +28,8 @@ Untuk akun yang sudah tertaut, tambahkan `--reset` setelah persetujuan pemulihan
 
 ## Batas operasional
 
+Sesi login penuh berlaku 8 jam, atau 24 jam jika Ingat saya dipilih. Keduanya dihitung sejak login selesai, termasuk verifikasi OTP jika diwajibkan, dan berakhir pada waktu yang sama meskipun pengguna aktif. Ingat saya menyimpan sesi di browser agar dapat digunakan saat browser dibuka kembali dalam masa berlakunya. Sesi dari versi sebelumnya perlu login ulang sekali.
+
 Sesi sementara berlaku 10 menit. OTP berlaku 3 menit dan hanya dapat dipakai sekali dari sesi yang memintanya. Pengiriman ulang diberi jeda minimal 60 detik. Per akun, batasnya 3 pengiriman dan 5 jawaban salah dalam satu jendela 15 menit. Rute kirim, verifikasi, dan pendaftaran memiliki pembatas permintaan tambahan. OTP tidak dicatat dalam log. Jika Telegram tidak membalas, kode yang sudah sampai ke chat masih dapat dipakai selama masa berlakunya.
 
 Login akun pilot dan mode wajib hanya membuka sesi penuh setelah OTP benar. Pengamanan rute mencakup dashboard, pengelolaan akun, API, ekspor, dan dokumen privat. Aktivasi dan pengujian dengan bot produksi tetap dilakukan operator.

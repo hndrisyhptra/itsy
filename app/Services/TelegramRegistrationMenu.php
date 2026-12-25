@@ -16,7 +16,7 @@ final class TelegramRegistrationMenu
     public function open(string $chat, object $admin, ?string $id = null): void
     {
         $frame = $this->begin($this->key($admin), $id);
-        $this->telegram->call('sendMessage', ['chat_id' => $chat, 'protect_content' => true] + $frame);
+        $this->telegram->call('sendMessage', ['chat_id' => $chat] + $frame);
     }
 
     public function callback(array $callback): bool
@@ -252,6 +252,6 @@ final class TelegramRegistrationMenu
 
     private function frame(string $title, array $buttons = []): array
     {
-        return ['text' => $title, 'reply_markup' => ['inline_keyboard' => [...$buttons, ...TelegramApi::copyRows($title)]]];
+        return ['text' => $title, 'reply_markup' => ['inline_keyboard' => $buttons]];
     }
 }

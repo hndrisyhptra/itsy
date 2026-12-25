@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\ExpireAuthenticatedSession;
 use App\Models\User;
 use App\Services\TelegramAccounts;
 use App\Services\TelegramLoginVerification;
@@ -66,8 +67,9 @@ class TelegramLoginVerificationTest extends TestCase
         $user = $this->asRole('Finance');
         $this->link($user);
         Auth::logout();
-        $this->get('/login')->assertOk()->assertDontSee('Ingat saya');
-        $this->login($user)->assertRedirect('/login/telegram')->assertCookieMissing(Auth::getRecallerName());
+        $this->get('/login')->assertOk()->assertSee('Ingat saya (24 jam)');
+        $this->login($user)->assertRedirect('/login/telegram')->assertCookieMissing(Auth::getRecallerName())
+            ->assertSessionMissing(ExpireAuthenticatedSession::EXPIRES_AT);
         $this->assertGuest();
         $this->get('/dashboard')->assertRedirect('/login');
         foreach (['/api/prototype/state', '/api/prototype/backup', '/api/finance/files/'.Str::uuid()] as $url) {
@@ -89,7 +91,8 @@ class TelegramLoginVerificationTest extends TestCase
         $this->travel(179)->seconds();
         $this->assertNotSame($code, DB::table('telegram_login_challenges')->value('code_mac'));
         $oldSession = session()->getId();
-        $this->post('/login/telegram/verify', ['otp_code' => $code])->assertRedirect('/dashboard');
+        $response = $this->post('/login/telegram/verify', ['otp_code' => $code])->assertRedirect('/dashboard');
+        $this->assertSame(now()->addHours(24)->timestamp, $response->getCookie(config('session.cookie'))->getExpiresTime());
         $this->assertNotSame($oldSession, session()->getId());
         $this->assertAuthenticatedAs($user);
         $this->assertNull(DB::table('telegram_login_challenges')->value('code_mac'));

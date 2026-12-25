@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\ExpireAuthenticatedSession;
 use App\Models\PrototypeWorkspace;
 use App\Services\PrototypeWorkspaceService;
 use App\Services\WorkflowCommandReceipt;
@@ -20,6 +21,7 @@ class PrototypeController extends Controller
 
         return view('prototype', ['boot' => $service->payload($workspace) + [
             'basePath' => $request->getBaseUrl(), 'scenarios' => [],
+            'sessionRemainingSeconds' => ExpireAuthenticatedSession::remainingSeconds($request),
             'developerCredit' => config('app.developer_credit'),
             'account' => $request->attributes->get('area3.account'),
             'accountUrls' => ['logout' => $path('logout'), 'manage' => $path('accounts.index'), 'login' => $path('login')],

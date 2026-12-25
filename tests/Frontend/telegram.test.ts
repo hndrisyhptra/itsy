@@ -21,7 +21,7 @@ test('Telegram uncertain writes do not auto retry; reads and access failures can
 });
 test('Telegram surfaces private linking and separate Superadmin controls after role catalog without initial mutations',()=>{
  assert.equal(ACCOUNT_SETTINGS_TABS[ACCOUNT_SETTINGS_TABS.indexOf('Peran Pengguna')+1],'Telegram');
- const profile=renderToStaticMarkup(createElement(TelegramProfile));assert.match(profile,/Telegram Approval/);assert.match(profile,/Memuat status Telegram/);assert.match(profile,/Keputusan approval tetap dilakukan di aplikasi/);assert.doesNotMatch(profile,/chat_cipher|bot_token|secret_token/);
+ const profile=renderToStaticMarkup(createElement(TelegramProfile));assert.match(profile,/Hubungkan Telegram/);assert.match(profile,/Memuat status Telegram/);assert.match(profile,/Keputusan approval tetap dilakukan di aplikasi/);assert.doesNotMatch(profile,/chat_cipher|bot_token|secret_token/);
  const settings=renderToStaticMarkup(createElement(TelegramSettings));for(const label of ['Pengaturan Bot','Akun Terhubung','PIC Finance','Riwayat Pengiriman'])assert.match(settings,new RegExp(label));assert.match(settings,/Interval reminder tetap satu jam/);
 });
 
