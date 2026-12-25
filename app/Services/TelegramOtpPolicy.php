@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -105,7 +106,7 @@ final class TelegramOtpPolicy
             throw ValidationException::withMessages(['current_password' => 'Kata sandi saat ini tidak sesuai.']);
         }
 
-        DB::transaction(function () use ($request, $input, $accounts, $user, $passwordHash, $editMessage) {
+        $persist = fn () => DB::transaction(function () use ($request, $input, $accounts, $user, $passwordHash, $editMessage) {
             $actor = User::whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $accounts->actor((int) $actor->getKey(), true);
             abort_unless(hash_equals($passwordHash, $actor->getAuthPassword()), 409, 'Kata sandi berubah. Masuk kembali sebelum menyimpan.');
@@ -147,6 +148,11 @@ final class TelegramOtpPolicy
             DB::table('telegram_settings')->where('id_telegram_setting', 1)->update(['otp_policy' => json_encode($policy, JSON_THROW_ON_ERROR)]);
             $accounts->log((int) $actor->getKey(), 'otp_policy', 'success', "Mode OTP: {$current['mode']} → $mode. Akun pilot: ".count($pilot).'.');
         });
+        if (! $editMessage && $input['mode'] === 'required') {
+            Cache::lock('area3-account-provisioning', 15)->block(5, $persist);
+        } else {
+            $persist();
+        }
 
         RateLimiter::clear($key);
     }

@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->convertEmptyStringsToNull(except: [fn ($request) => $request->is('api/prototype/*')]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'otp_code', 'enrollment_code']);
+        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'otp_code', 'enrollment_code', 'registration_code']);
         $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson());
         $exceptions->respond(function (Response $response) {
             $response->headers->set('Cache-Control', 'private, no-store, max-age=0');

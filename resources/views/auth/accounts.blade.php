@@ -3,7 +3,7 @@
 @section('body-class', 'account-page')
 @section('content')
 <header class="accounts-header">@include('auth.brand')<a href="{{ route('prototype.dashboard') }}" class="access-button">← Kembali ke Workspace</a></header>
-<main class="accounts-content"><div class="accounts-title"><div><span class="form-kicker">PENGATURAN AKSES</span><h1>Kelola akun pengguna</h1><p>Setiap akun memiliki satu peran dan satu atau beberapa Branch.</p></div><a class="access-button primary" href="{{ route('accounts.create') }}">+ Tambah akun</a></div>
+<main class="accounts-content"><div class="accounts-title"><div><span class="form-kicker">PENGATURAN AKSES</span><h1>Kelola akun pengguna</h1><p>Setiap akun memiliki satu peran dan satu atau beberapa Branch.</p></div><div class="account-form-actions">@if(config('account_registration.enabled'))<a class="access-button" href="{{ route('accounts.registrations') }}">Pengajuan Akun</a>@endif<a class="access-button primary" href="{{ route('accounts.create') }}">+ Tambah akun</a></div></div>
 @include('auth.errors')
 <form method="get" action="{{ route('accounts.index') }}" class="accounts-filters" role="search" aria-label="Pencarian akun pengguna">
     <div class="access-field accounts-search"><label for="account-search">Cari pengguna</label><input id="account-search" name="q" type="search" maxlength="150" value="{{ $search }}" placeholder="Nama, username, NIK, email, jabatan atau peran…"></div>

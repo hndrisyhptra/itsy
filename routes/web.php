@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AccountRegistrationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BudgetPidController;
 use App\Http\Controllers\DashboardBudgetController;
@@ -29,6 +30,10 @@ Route::post('/api/telegram/webhook', [TelegramController::class, 'webhook'])->mi
 
 Route::middleware(PrivatePrototype::class)->group(function () {
     Route::middleware('guest')->group(function () {
+        Route::get('/daftar', [AccountRegistrationController::class, 'show'])->name('register');
+        Route::post('/daftar', [AccountRegistrationController::class, 'start'])->middleware('throttle:5,10')->name('register.start');
+        Route::post('/daftar/konfirmasi', [AccountRegistrationController::class, 'confirm'])->middleware('throttle:10,10')->name('register.confirm');
+        Route::post('/daftar/tautan-baru', [AccountRegistrationController::class, 'restart'])->middleware('throttle:3,10')->name('register.restart');
         Route::get('/login', [AuthController::class, 'show'])->name('login');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
         Route::post('/setup', [AuthController::class, 'setup'])->middleware('throttle:5,1')->name('setup');
@@ -46,6 +51,9 @@ Route::middleware(PrivatePrototype::class)->group(function () {
         Route::put('/api/account/password', [ProfilePasswordController::class, 'update'])->middleware('throttle:5,1')->name('account.password.update');
         Route::get('/api/account/roles', [RoleCatalogController::class, 'index'])->middleware('throttle:120,1');
         Route::post('/api/account/roles', [RoleCatalogController::class, 'store'])->middleware('throttle:60,1');
+        Route::get('/akun/pengajuan', [AccountRegistrationController::class, 'index'])->name('accounts.registrations');
+        Route::get('/akun/pengajuan/{registration}', [AccountRegistrationController::class, 'review'])->whereUuid('registration')->name('accounts.registrations.review');
+        Route::post('/akun/pengajuan/{registration}', [AccountRegistrationController::class, 'decide'])->whereUuid('registration')->middleware('throttle:20,1')->name('accounts.registrations.decide');
         Route::get('/akun', [AccountController::class, 'index'])->name('accounts.index');
         Route::get('/akun/baru', [AccountController::class, 'edit'])->name('accounts.create');
         Route::post('/akun', [AccountController::class, 'save'])->name('accounts.store');

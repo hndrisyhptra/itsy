@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\SendTelegramReminder;
 use App\Models\User;
 use App\Services\AccountAccess;
+use App\Services\AccountRegistration;
 use App\Services\TelegramAccounts;
 use App\Services\TelegramApi;
 use App\Services\TelegramLoginVerification;
@@ -59,7 +60,10 @@ class TelegramController extends Controller
         abort_unless(strlen($secret) >= 32 && hash_equals($secret, (string) $r->header('X-Telegram-Bot-Api-Secret-Token')), 403);
         abort_if(strlen($r->getContent()) > 16384, 413);
         $service->ready();
-        $service->webhook($r->json()->all());
+        $data = $r->json()->all();
+        if (! app(AccountRegistration::class)->webhook($data)) {
+            $service->webhook($data);
+        }
 
         return response()->json(['ok' => true]);
     }

@@ -30,6 +30,7 @@
     <span aria-hidden="true" style="position: absolute; right: 16px;">→</span>
 </button>
             </form>
+            @if(!$setup && config('account_registration.enabled'))<p class="field-help registration-link">Belum punya akun? <a href="{{ route('register') }}">Daftar akun</a></p>@endif
             <div class="login-help"><span class="help-icon">?</span><div><strong>Butuh bantuan akses?</strong><p>Hubungi administrator untuk akun, penugasan Branch, atau pengaturan ulang kata sandi.</p></div></div>
             @if($setup)<p class="setup-note">Penyiapan ini hanya tersedia dari komputer lokal saat belum ada pengguna. Anda dapat menambahkan akun lain setelah masuk.</p>@endif
         </div>

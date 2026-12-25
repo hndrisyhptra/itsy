@@ -1,0 +1,351 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+
+final class AccountRegistration
+{
+    public const SESSION = 'registration';
+
+    public static function enabled(): bool
+    {
+        return (bool) config('account_registration.enabled');
+    }
+
+    public static function ready(): bool
+    {
+        return self::enabled() && Schema::hasTable('account_registrations');
+    }
+
+    public static function telegramReady(): bool
+    {
+        return TelegramOtpPolicy::botConfigured() && self::enabled() && Schema::hasColumn('account_registrations', 'telegram_link_expires_at');
+    }
+
+    public function roles(): array
+    {
+        return array_diff_key(AccountAccess::ROLES, ['SUPERADMIN' => true]);
+    }
+
+    public function start(array $input): array
+    {
+        $id = (string) Str::uuid();
+        $applicant = array_intersect_key($input, array_flip(['name', 'email', 'username', 'nik', 'jabatan']));
+        $applicant['password'] = Hash::make($input['password']);
+
+        DB::table('account_registrations')->insert([
+            'id' => $id, 'status' => 'pending', 'applicant' => Crypt::encryptString(json_encode($applicant, JSON_THROW_ON_ERROR)),
+            'created_at' => now(), 'expires_at' => now()->addDays(7),
+        ]);
+
+        return ['id' => $id];
+    }
+
+    public function submission(string $id): ?object
+    {
+        return DB::table('account_registrations')->where('id', $id)->first();
+    }
+
+    public function applicant(object $row): array
+    {
+        return json_decode(Crypt::decryptString($row->applicant), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function pruneExpired(): int
+    {
+        $expired = DB::table('account_registrations')->whereIn('status', ['linking', 'pending'])->where('expires_at', '<=', now());
+        $ids = (clone $expired)->orderBy('expires_at')->limit(1000)->pluck('id');
+
+        return $ids->isEmpty() ? 0 : $expired->whereIn('id', $ids)->delete();
+    }
+
+    public function telegramVerified(object $row): bool
+    {
+        return $row->chat_hash !== null && $row->chat_cipher !== null && $row->code_hash === null;
+    }
+
+    public function telegramDeadline(object $row): ?Carbon
+    {
+        $expires = $row->telegram_link_expires_at ?? ($row->status === 'linking' ? $row->expires_at : null);
+
+        return $expires ? Carbon::parse($expires) : null;
+    }
+
+    public function restart(string $id): string
+    {
+        $token = Str::random(48);
+        DB::transaction(function () use ($id, $token) {
+            $query = DB::table('account_registrations')->where('id', $id);
+            $row = $query->lockForUpdate()->first();
+            abort_unless($row && in_array($row->status, ['linking', 'pending'], true)
+                && Carbon::parse($row->expires_at)->isFuture() && ! $this->telegramVerified($row), 409, 'Pengajuan tidak bisa ditautkan lagi.');
+            abort_if($this->telegramDeadline($row)?->gt(now()->addMinutes(9)), 429, 'Tunggu satu menit sebelum membuat tautan baru.');
+            $query->update([
+                'link_hash' => hash('sha256', $token), 'code_hash' => null, 'chat_hash' => null, 'chat_cipher' => null,
+                'telegram_name' => null, 'telegram_username' => null, 'attempts' => 0, 'telegram_link_expires_at' => now()->addMinutes(10),
+            ]);
+        });
+
+        return $token;
+    }
+
+    private function chatHash(string $chat): string
+    {
+        return hash_hmac('sha256', $chat, (string) config('app.key'));
+    }
+
+    private function codeHash(string $id, string $code): string
+    {
+        return hash_hmac('sha256', 'registration:'.$id.':'.$code, (string) config('app.key'));
+    }
+
+    public function confirm(string $id, string $code): bool
+    {
+        return DB::transaction(function () use ($id, $code) {
+            $query = DB::table('account_registrations')->where('id', $id);
+            $row = $query->lockForUpdate()->first();
+            if (! $row || ! in_array($row->status, ['linking', 'pending'], true) || ! $row->code_hash || $row->attempts >= 5
+                || ! Carbon::parse($row->expires_at)->isFuture() || ! $this->telegramDeadline($row)?->isFuture()) {
+                return false;
+            }
+            if (! hash_equals($row->code_hash, $this->codeHash($id, $code))) {
+                $query->increment('attempts');
+
+                return false;
+            }
+            if (DB::table('user_telegram_accounts')->where('chat_hash', $row->chat_hash)->exists()) {
+                return false;
+            }
+            $query->update(['status' => 'pending', 'code_hash' => null, 'telegram_link_expires_at' => null,
+                'expires_at' => $row->status === 'linking' ? now()->addDays(7) : $row->expires_at]);
+
+            return true;
+        });
+    }
+
+    private function telegramLink(string $token, string $chat, array $from): void
+    {
+        $code = DB::transaction(function () use ($token, $chat, $from) {
+            $query = DB::table('account_registrations')->where('link_hash', hash('sha256', $token));
+            $row = $query->lockForUpdate()->first();
+            if (! $row || ! in_array($row->status, ['linking', 'pending'], true)
+                || ! Carbon::parse($row->expires_at)->isFuture() || ! $this->telegramDeadline($row)?->isFuture()) {
+                return null;
+            }
+            $hash = $this->chatHash($chat);
+            if (DB::table('user_telegram_accounts')->where('chat_hash', $hash)->exists()) {
+                return null;
+            }
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $query->update([
+                'link_hash' => null, 'chat_hash' => $hash, 'chat_cipher' => Crypt::encryptString($chat),
+                'telegram_name' => Str::limit(preg_replace('/[\p{C}]/u', '', (string) ($from['first_name'] ?? 'Telegram')), 140, '') ?: 'Telegram',
+                'telegram_username' => Str::limit((string) ($from['username'] ?? ''), 90, ''),
+                'code_hash' => $this->codeHash($row->id, $code),
+            ]);
+
+            return $code;
+        });
+        if ($code !== null) {
+            $this->reply($chat, "Kode pengaitan registrasi IT’S: $code\nMasukkan di halaman pendaftaran yang sedang terbuka. Jangan bagikan kode.");
+        }
+    }
+
+    private function reply(string $chat, string $text, ?string $command = null): void
+    {
+        $payload = ['chat_id' => $chat, 'text' => $text, 'protect_content' => true];
+        if ($command !== null) {
+            $payload['reply_markup'] = ['inline_keyboard' => [[['text' => 'Salin perintah konfirmasi', 'copy_text' => ['text' => $command]]]]];
+        }
+        app(TelegramApi::class)->call('sendMessage', $payload);
+    }
+
+    private function adminLink(string $chat): ?object
+    {
+        $link = DB::table('user_telegram_accounts')->where('chat_hash', $this->chatHash($chat))
+            ->whereNotNull('confirmed_at')->where('blocked', false)->first(['user_id', 'binding_version']);
+        $actor = $link ? User::find($link->user_id) : null;
+
+        return $actor && (app(AccountAccess::class)->context($actor)['code'] ?? null) === 'SUPERADMIN' ? $link : null;
+    }
+
+    private function placement(array $input): array
+    {
+        $role = $input['role'];
+        $scope = $input['scope'];
+        $regional = in_array($role, ['OFFICER_SS1', 'MGR_SS', 'GM_OPS'], true);
+        $unit = DB::table('work_units')->where('code', $input['unit'])->first(['id_work_unit', 'code', 'name']);
+        abort_unless(isset($this->roles()[$role]) && $unit && WorkUnitAccess::units($role, $unit->code), 422, 'Peran dan unit kerja tidak sesuai.');
+        abort_if(($scope === 'REGION' && ! $regional) || ($scope === 'BRANCH' && in_array($role, ['MGR_SS', 'GM_OPS'], true)), 422, 'Cakupan penugasan tidak sesuai dengan peran.');
+
+        $region = DB::table('regions')->where('is_active', true)->whereNull('deleted_at');
+        $branches = DB::table('branches')->where('is_active', true)->whereNull('deleted_at');
+        $branch = $scope === 'BRANCH' ? (clone $branches)->where('id_branch', $input['branch_id'] ?? 0)->first(['id_branch', 'region_id', 'name']) : null;
+        $region = $region->where('id_region', $scope === 'REGION' ? ($input['region_id'] ?? 0) : ($branch->region_id ?? 0))->first(['id_region', 'name']);
+        $ids = $scope === 'REGION' && $region ? $branches->where('region_id', $region->id_region)->pluck('id_branch')->all() : ($branch ? [$branch->id_branch] : []);
+        abort_unless($region && $ids, 422, 'Pilih Branch atau Region aktif dengan penugasan yang valid.');
+
+        return [
+            'role' => $role, 'access_scope' => $scope, 'branches' => $ids,
+            'id_regions' => $region->id_region, 'id_branch' => $branch?->id_branch,
+            'work_unit_id' => $unit->id_work_unit,
+            'label' => $this->roles()[$role].' / '.$unit->name.' / '.($branch->name ?? $region->name),
+        ];
+    }
+
+    public function decide(string $id, int $actorId, bool $approve, array $input, string $channel = 'web', ?string $telegramChat = null): void
+    {
+        try {
+            Cache::lock('area3-account-provisioning', 15)->block(5, fn () => $this->applyDecision($id, $actorId, $approve, $input, $channel, $telegramChat));
+        } catch (UniqueConstraintViolationException) {
+            abort(409, 'Identitas atau akun Telegram sudah digunakan.');
+        }
+    }
+
+    private function applyDecision(string $id, int $actorId, bool $approve, array $input, string $channel, ?string $telegramChat): void
+    {
+        DB::transaction(function () use ($id, $actorId, $approve, $input, $channel, $telegramChat) {
+            $actor = User::whereKey($actorId)->lockForUpdate()->firstOrFail();
+            abort_unless((app(AccountAccess::class)->context($actor)['code'] ?? null) === 'SUPERADMIN', 403);
+            $query = DB::table('account_registrations')->where('id', $id);
+            $row = $query->lockForUpdate()->first();
+            abort_unless($row && $row->status === 'pending' && Carbon::parse($row->expires_at)->isFuture(), 409, 'Pengajuan sudah diproses atau kedaluwarsa.');
+
+            if ($channel === 'telegram') {
+                $grant = json_decode($row->approval_request ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+                $binding = DB::table('user_telegram_accounts')->where('user_id', $actorId)->where('chat_hash', $this->chatHash($telegramChat))
+                    ->whereNotNull('confirmed_at')->where('blocked', false)->value('binding_version');
+                abort_unless($row->approval_hash && hash_equals($row->approval_hash, hash('sha256', $input['token']))
+                    && Carbon::parse($row->approval_expires_at)->isFuture() && ($grant['actor'] ?? null) === $actorId
+                    && $binding && $binding === ($grant['binding'] ?? null), 403, 'Konfirmasi bot tidak berlaku.');
+                $input = $grant['input'];
+            }
+
+            $userId = null;
+            if ($approve) {
+                $linked = $this->telegramVerified($row);
+                $policy = $linked ? null : TelegramOtpPolicy::current();
+                abort_if($policy && ! in_array($policy['mode'], ['off', 'pilot'], true), 422,
+                    'OTP wajib. Pemohon perlu menautkan Telegram melalui halaman pendaftaran sebelum akunnya dapat disetujui.');
+                $access = app(AccountAccess::class);
+                $placement = $this->placement($input);
+                $applicant = $this->applicant($row);
+                abort_if(User::query()->where('username', $applicant['username'])->orWhere('email', $applicant['email'])->orWhere('nik', $applicant['nik'])->exists()
+                    || ($linked && DB::table('user_telegram_accounts')->where('chat_hash', $row->chat_hash)->exists()), 409, 'Identitas atau akun Telegram sudah digunakan.');
+                $user = new User;
+                $user->fill(array_diff_key($applicant, ['password' => true]) + array_intersect_key($placement, array_flip(['id_regions', 'id_branch'])));
+                $user->setRawAttributes($user->getAttributes() + ['password' => $applicant['password']]);
+                $user->access_scope = $placement['access_scope'];
+                $user->work_unit_id = $placement['work_unit_id'];
+                $user->active = true;
+                $user->save();
+                $userId = $user->getKey();
+                abort_if($policy && $policy['mode'] === 'pilot' && in_array((int) $userId, $policy['pilot_user_ids'], true),
+                    422, 'OTP wajib untuk akun pilot ini. Pemohon perlu menautkan Telegram terlebih dahulu.');
+                $access->assign($user, $placement['role'], $placement['branches']);
+                abort_unless($access->context($user), 422, 'Penugasan akun belum valid.');
+                if ($linked) {
+                    DB::table('user_telegram_accounts')->insert([
+                        'id_user_telegram' => (string) Str::uuid(), 'user_id' => $userId,
+                        'chat_hash' => $row->chat_hash, 'chat_cipher' => $row->chat_cipher,
+                        'telegram_name' => $row->telegram_name, 'telegram_username' => $row->telegram_username,
+                        'binding_version' => (string) Str::uuid(), 'confirmed_at' => now(), 'blocked' => false,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            $query->update([
+                'status' => $approve ? 'approved' : 'rejected', 'decided_by' => $actorId, 'approved_user_id' => $userId,
+                'decision_channel' => $channel, 'decided_at' => now(), 'applicant' => null, 'chat_hash' => null, 'chat_cipher' => null,
+                'telegram_name' => null, 'telegram_username' => null, 'link_hash' => null, 'code_hash' => null, 'approval_request' => null, 'approval_hash' => null, 'approval_expires_at' => null,
+            ]);
+        }, 3);
+    }
+
+    public function webhook(array $data): bool
+    {
+        $message = $data['message'] ?? [];
+        $text = $message['text'] ?? '';
+        if (! is_string($text) || ! preg_match('/^\/(?:start reg_|registrasi(?:\s|$)|setujui_reg(?:\s|$)|konfirmasi_reg(?:\s|$))/', $text)) {
+            return false;
+        }
+        $chat = (string) ($message['chat']['id'] ?? '');
+        $from = $message['from'] ?? [];
+        if (($message['chat']['type'] ?? '') !== 'private' || ($from['is_bot'] ?? true) || ! preg_match('/^[1-9][0-9]{0,18}$/D', $chat)
+            || (string) ($from['id'] ?? '') !== $chat || ! self::ready() || ! TelegramOtpPolicy::botConfigured()) {
+            return true;
+        }
+        if (preg_match('/^\/start reg_([A-Za-z0-9]{48})$/D', $text, $match)) {
+            if (self::telegramReady()) {
+                $this->telegramLink($match[1], $chat, $from);
+            }
+
+            return true;
+        }
+
+        $admin = $this->adminLink($chat);
+        if (! $admin) {
+            return true;
+        }
+        try {
+            $this->adminCommand($chat, $admin, $text);
+        } catch (HttpExceptionInterface $error) {
+            $this->reply($chat, $error->getStatusCode() < 500 && $error->getMessage() ? $error->getMessage() : 'Pengajuan belum dapat diproses.');
+        }
+
+        return true;
+    }
+
+    private function adminCommand(string $chat, object $admin, string $text): void
+    {
+        $pending = DB::table('account_registrations')->where('status', 'pending')->where('expires_at', '>', now());
+        if ($text === '/registrasi') {
+            $rows = $pending->orderByDesc('created_at')->limit(5)->get(['id', 'applicant']);
+            $list = $rows->map(fn ($row) => $row->id.' · '.$this->applicant($row)['name'])->implode("\n");
+            $this->reply($chat, ($list ?: 'Tidak ada pengajuan siap ditinjau.')."\n\nTinjau identitas dan kode penugasan di menu Kelola Akun → Pengajuan Akun.\nFormat: /setujui_reg ID PERAN BRANCH|REGION ID_CAKUPAN KONSTRUKSI|OPERATION");
+
+            return;
+        }
+        if (preg_match('/^\/setujui_reg ([a-f0-9-]{36}) ([A-Z0-9_]+) (BRANCH|REGION) ([1-9][0-9]{0,8}) (KONSTRUKSI|OPERATION)$/D', $text, $match) && Str::isUuid($match[1])) {
+            $input = ['role' => $match[2], 'scope' => $match[3], strtolower($match[3]).'_id' => (int) $match[4], 'unit' => $match[5]];
+            $placement = $this->placement($input);
+            $token = Str::random(40);
+            $name = DB::transaction(function () use ($pending, $match, $admin, $input, $token) {
+                $query = $pending->where('id', $match[1]);
+                $row = $query->lockForUpdate()->first();
+                abort_unless($row, 409, 'Pengajuan sudah diproses atau kedaluwarsa.');
+                $query->update([
+                    'approval_hash' => hash('sha256', $token), 'approval_expires_at' => now()->addMinutes(5),
+                    'approval_request' => json_encode(['actor' => (int) $admin->user_id, 'binding' => $admin->binding_version, 'input' => $input], JSON_THROW_ON_ERROR),
+                ]);
+
+                return $this->applicant($row)['name'];
+            });
+            $command = '/konfirmasi_reg '.$token;
+            $this->reply($chat, "Setujui pengajuan $name?\nPenugasan: {$placement['label']}\n\nJika sudah diperiksa, kirim dalam 5 menit:\n$command", $command);
+
+            return;
+        }
+        if (preg_match('/^\/konfirmasi_reg ([A-Za-z0-9]{40})$/D', $text, $match)) {
+            $id = $pending->where('approval_hash', hash('sha256', $match[1]))->value('id');
+            abort_unless($id, 409, 'Konfirmasi bot tidak berlaku.');
+            $this->decide($id, (int) $admin->user_id, true, ['token' => $match[1]], 'telegram', $chat);
+            $this->reply($chat, 'Pengajuan disetujui. Akun aktif.');
+
+            return;
+        }
+
+        $this->reply($chat, 'Kirim /registrasi untuk melihat pengajuan dan format persetujuan.');
+    }
+}

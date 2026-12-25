@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\AccountRegistration;
 use App\Services\TelegramAccounts;
 use App\Services\TelegramApi;
 use App\Services\TelegramDiagnostics;
@@ -120,3 +121,12 @@ Artisan::command('area3:telegram-webhook {--check}', function () {
 
 Schedule::command('area3:telegram-reminders')->everyMinute()->withoutOverlapping(2)
     ->when(fn () => Schema::hasTable('telegram_settings'));
+
+Artisan::command('area3:registration-prune', function (AccountRegistration $registration) {
+    Area3MigrationTarget::assertAllowed();
+    if (Schema::hasTable('account_registrations')) {
+        $this->info('Pengajuan kedaluwarsa dihapus: '.$registration->pruneExpired());
+    }
+})->purpose('Bersihkan data sementara registrasi akun yang kedaluwarsa');
+
+Schedule::command('area3:registration-prune')->daily()->withoutOverlapping();
