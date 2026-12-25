@@ -6,6 +6,19 @@ Jika bot sudah dikonfigurasi, pemohon dapat memilih **Hubungkan Telegram** dari 
 
 Akun baru dibuat saat persetujuan. Penyimpanan akun, penugasan, pengaitan Telegram yang sudah diverifikasi, dan keputusan dilakukan dalam satu transaksi. Jika OTP wajib untuk pemohon, akun hanya bisa diaktifkan setelah Telegram terverifikasi. Pada mode Nonaktif atau untuk akun di luar Pilot, Superadmin bisa menyetujui lewat web meski bot belum dikonfigurasi. Role Superadmin tetap dikelola melalui alur administrasi akun.
 
+Pemohon dapat membuka **Daftar akun → Cek status pendaftaran**. Saat mencoba login dengan kata sandi pendaftaran yang benar sebelum disetujui, pemohon melihat pemberitahuan **Akun belum disetujui** dan tautan status. Browser lain hanya diberi akses baca status; pengaitan Telegram tetap dilakukan dari browser pendaftaran. Pengecekan lintas browser memakai indeks HMAC username untuk mencari pengajuan yang masih aktif, lalu memverifikasi hash kata sandi. Login akun yang sudah dibuat tidak membaca tabel registrasi. Indeks pengajuan dibersihkan saat keputusan disimpan.
+
+Username dan NIK yang sudah digunakan oleh akun aktif maupun nonaktif menolak pengajuan. NIK disimpan sebagai teks agar nol di depan tetap terbaca. Persetujuan memeriksa ulang konflik identitas dan memakai batasan unik database untuk menjaga hasil jika ada perubahan bersamaan.
+
+## Pengujian query registrasi
+
+- Validasi username dan NIK memakai satu permintaan SQL. Rencana SQLite memakai indeks unik `users_username_unique` dan `users_nik_unique`.
+- Persetujuan web untuk satu Branch dan Telegram tertaut turun dari 40 menjadi 19 query SQL pada skenario uji yang sama.
+- Penugasan beberapa Branch dengan master peran lengkap menggunakan maksimal empat query SQL pada fixture. Penyimpanan Branch di-batch dan penugasan lama yang dicabut disimpan sebagai tidak aktif.
+- Halaman tinjau hanya memuat data pengajuan yang diperlukan serta daftar unit kerja, Region, dan Branch. Data Service Area tidak diperlukan pada halaman ini.
+
+Pengukuran ini berasal dari pengujian lokal SQLite. Pengukuran beban atau latensi server produksi belum dilakukan.
+
 ## Persetujuan melalui web
 
 1. Buka **Kelola Akun → Pengajuan Akun → Tinjau** sebagai Superadmin.
@@ -24,7 +37,7 @@ Jalur bot menggunakan pesan biasa pada webhook, termasuk pengaitan registrasi. W
 
 ## Deploy ke dua instalasi
 
-- Pull versi yang sama di `its.telkomakses-area3.id` dan `its.telkomakses-borneo.id`, jalankan migrasi aplikasi `php artisan migrate --force` untuk menerapkan kedua migrasi registrasi, lalu build/deploy aset dan segarkan cache sesuai prosedur masing-masing server.
+- Pull versi yang sama di `its.telkomakses-area3.id` dan `its.telkomakses-borneo.id`, jalankan migrasi aplikasi `php artisan migrate --force`, termasuk `2026_12_25_000003_add_username_lookup_to_account_registrations.php` untuk cek status lintas browser, lalu build/deploy aset dan segarkan cache sesuai prosedur masing-masing server.
 - Gunakan database `its` **terpisah di masing-masing server**, `APP_KEY`, sesi, dan konfigurasi Telegram masing-masing. Pemeriksaan migrasi saat ini mensyaratkan nama database `its`. Untuk Area 4, siapkan master Branch/Region yang sesuai dan akun Superadmin sebelum menerima registrasi.
 - `ACCOUNT_REGISTRATION_ENABLED=true` adalah default. Registrasi dan persetujuan web dapat berjalan sebelum bot Area 4 siap selama OTP belum diwajibkan untuk akun tersebut. Setelah bot Area 4 dibuat, isi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, serta `TELEGRAM_APP_URL=https://its.telkomakses-borneo.id` di Area 4. Daftarkan webhook khusus bot Area 4 dan periksa dengan `php artisan area3:telegram-webhook --check`. Gunakan bot dan webhook Area 3 yang sudah berjalan untuk instalasi Area 3.
 - Pengajuan sementara dienkripsi, kata sandi disimpan sebagai hash, dan payload sensitif dihapus ketika keputusan selesai. Scheduler Laravel menjalankan pembersihan pengajuan kedaluwarsa setiap hari, maksimal 1.000 baris per eksekusi. Perintah manual `php artisan area3:registration-prune`.

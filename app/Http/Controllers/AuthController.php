@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\AccountAccess;
 use App\Services\AccountPlacement;
+use App\Services\AccountRegistration;
 use App\Services\TelegramLoginVerification;
 use App\Services\TelegramOtpPolicy;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class AuthController extends Controller
         return view('auth.login', ['setup' => $this->setupAllowed($request), 'offerRemember' => TelegramOtpPolicy::current($request)['mode'] !== 'required'] + app(AccountPlacement::class)->options());
     }
 
-    public function login(Request $request, AccountAccess $access, TelegramLoginVerification $verification)
+    public function login(Request $request, AccountAccess $access, TelegramLoginVerification $verification, AccountRegistration $registrations)
     {
         $request->merge(['username' => Str::lower((string) $request->input('username'))]);
         $input = $request->validate(['username' => 'required|string|max:50', 'password' => 'required|string|max:1024', 'remember' => 'sometimes|boolean']);
@@ -47,15 +48,28 @@ class AuthController extends Controller
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages(['username' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($key).' detik.']);
         }
-        $credentials = ['username' => $input['username'], 'password' => $input['password'], 'active' => true];
+        $credentials = ['username' => $input['username'], 'password' => $input['password']];
         $provider = Auth::getProvider();
-        $user = (new Timebox)->call(function () use ($provider, $credentials, $access) {
+        [$user, $accountExists] = (new Timebox)->call(function () use ($provider, $credentials, $access) {
             $candidate = $provider->retrieveByCredentials($credentials);
+            $exists = $candidate instanceof User;
+            $authenticated = $exists && $candidate->active && $provider->validateCredentials($candidate, $credentials) && $access->context($candidate);
 
-            return $candidate instanceof User && $provider->validateCredentials($candidate, $credentials) && $access->context($candidate)
-                ? $candidate : null;
+            return [$authenticated ? $candidate : null, $exists];
         }, 200000);
         if (! $user) {
+            $session = $request->session()->get(AccountRegistration::SESSION, []);
+            $pendingId = $accountExists ? null : $registrations->pendingIdForCredentials(
+                $input['username'], $input['password'], $session['id'] ?? null,
+            );
+            if ($pendingId !== null) {
+                RateLimiter::clear($key);
+                $request->session()->regenerate(true);
+                $request->session()->put(AccountRegistration::SESSION,
+                    ($session['id'] ?? null) === $pendingId ? $session : ['id' => $pendingId, 'status_only' => true]);
+
+                return redirect()->route('login')->with('registration_pending', true)->withInput(['username' => $input['username']]);
+            }
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['username' => 'Username atau kata sandi tidak sesuai, atau akun belum memiliki akses aktif.']);
         }

@@ -98,14 +98,23 @@ class AccountRegistrationTest extends TestCase
         Auth::logout();
         $this->get('/login')->assertOk()->assertSee('Daftar akun');
         $id = $this->pendingRegistration();
-        $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertSessionHasErrors('username');
+        $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/login')->assertSessionHas('registration_pending');
+        $this->assertGuest();
         $this->asRole('Finance');
         $this->get('/akun/pengajuan')->assertForbidden();
         $admin = $this->asRole();
         $this->get('/akun/pengajuan')->assertOk()->assertSee('Pemohon Uji');
         $this->get('/akun/pengajuan/'.$id)->assertOk()->assertSee('DEMO-1234')->assertDontSee(self::PASSWORD);
         $this->post('/akun/pengajuan/'.$id, array_replace($this->placement(), ['role' => 'SUPERADMIN']))->assertSessionHasErrors('role');
-        $this->post('/akun/pengajuan/'.$id, $this->placement())->assertRedirect('/akun/pengajuan');
+        $placement = $this->placement();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->post('/akun/pengajuan/'.$id, $placement)->assertRedirect('/akun/pengajuan');
+        $approvalQueries = DB::getQueryLog();
+        DB::disableQueryLog();
+        $this->assertLessThanOrEqual(19, count($approvalQueries));
+        $this->assertCount(1, array_filter($approvalQueries, fn ($entry) => str_starts_with($entry['query'], 'insert into "user_assignments"')));
+        fwrite(STDOUT, "\nRegistration approval HTTP: ".count($approvalQueries)." SQL queries.\n");
         $this->post('/akun/pengajuan/'.$id, $this->placement())->assertStatus(409);
         $user = User::where('username', 'pemohon')->firstOrFail();
         $this->assertTrue(Hash::check(self::PASSWORD, $user->password));
@@ -201,5 +210,134 @@ class AccountRegistrationTest extends TestCase
         Auth::logout();
         $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/dashboard');
         Http::assertNothingSent();
+    }
+
+    public function test_registration_rejects_used_usernames_and_accepts_eight_character_passwords_with_letters_and_numbers(): void
+    {
+        User::factory()->create(['username' => 'sudah_ada', 'active' => false]);
+        $input = [
+            'name' => 'Pemohon Uji', 'email' => 'pemohon@work.example', 'username' => 'pemohon',
+            'nik' => 'DEMO-1234', 'password' => 'Huruf123', 'password_confirmation' => 'Huruf123',
+        ];
+
+        $this->post('/daftar', array_replace($input, ['username' => 'SUDAH_ADA']))
+            ->assertSessionHasErrors(['username' => 'Tidak bisa daftar karena username sudah terpakai.']);
+        foreach (['Huruf12', 'HurufSaja', '12345678'] as $password) {
+            $this->post('/daftar', array_replace($input, ['password' => $password, 'password_confirmation' => $password]))
+                ->assertSessionHasErrors('password');
+        }
+        $this->assertDatabaseCount('account_registrations', 0);
+
+        $this->post('/daftar', $input)->assertRedirect('/daftar')->assertSessionDoesntHaveErrors();
+        $this->assertDatabaseCount('account_registrations', 1);
+    }
+
+    public function test_registration_rejects_nik_and_username_conflicts_in_one_indexed_read(): void
+    {
+        User::factory()->create(['username' => 'sudah_ada', 'nik' => '000123', 'active' => false]);
+        $input = [
+            'name' => 'Pemohon Uji', 'email' => 'pemohon@work.example', 'username' => 'SUDAH_ADA',
+            'nik' => '000123', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ];
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->post('/daftar', $input)->assertSessionHasErrors([
+            'username' => 'Tidak bisa daftar karena username sudah terpakai.',
+            'nik' => 'Tidak bisa daftar karena NIK sudah terdaftar.',
+        ]);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+        $identityReads = array_values(array_filter($queries, fn ($query) => str_contains($query['query'], 'from "users"')));
+        $this->assertCount(1, $identityReads);
+        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$identityReads[0]['query'], $identityReads[0]['bindings']))->pluck('detail')->implode(' ');
+        $this->assertStringContainsString('users_username_unique', $plan);
+        $this->assertStringContainsString('users_nik_unique', $plan);
+        $this->assertDatabaseCount('account_registrations', 0);
+
+        $this->post('/daftar', array_replace($input, ['username' => 'pemohon', 'nik' => '123']))
+            ->assertRedirect('/daftar')->assertSessionDoesntHaveErrors();
+        $this->assertDatabaseCount('account_registrations', 1);
+    }
+
+    public function test_account_assignment_batches_branches_and_keeps_previous_assignments_inactive(): void
+    {
+        $user = $this->asRole();
+        $branches = DB::table('branches')->where('is_active', true)->whereNull('deleted_at')->orderBy('id_branch')->pluck('id_branch')->all();
+        $this->assertGreaterThan(5, count($branches));
+        $retained = array_slice($branches, 0, -1);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(AccountAccess::class)->assign($user, 'FINANCE', $retained);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+        $this->assertLessThanOrEqual(4, count($queries));
+        $this->assertCount(1, array_filter($queries, fn ($entry) => str_starts_with($entry['query'], 'insert into "user_assignments"')));
+        $this->assertEqualsCanonicalizing($retained, app(AccountAccess::class)->context($user)['branchIds']);
+        $this->assertDatabaseHas('user_assignments', ['user_id' => $user->getKey(), 'branch_id' => end($branches), 'active' => false]);
+    }
+
+    public function test_web_approval_displays_business_rule_errors_and_keeps_the_selected_values(): void
+    {
+        $this->asRole();
+        Auth::logout();
+        $id = $this->submit()['id'];
+        $this->asRole();
+        $review = '/akun/pengajuan/'.$id;
+        $input = array_replace($this->placement(), ['role' => 'ADMIN_KONSTRUKSI', 'unit' => 'OPERATION']);
+        $this->post($review, $input)->assertRedirect($review)
+            ->assertSessionHasErrors(['approval' => 'Peran dan unit kerja tidak sesuai.'])
+            ->assertSessionHasInput('role', 'ADMIN_KONSTRUKSI')->assertSessionHasInput('unit', 'OPERATION');
+        $this->get($review)->assertOk()->assertSee('Peran dan unit kerja tidak sesuai.')
+            ->assertSee('data-units="KONSTRUKSI" data-scopes="BRANCH"', false);
+
+        $this->post($review, array_replace($input, ['role' => 'MGR_SS']))
+            ->assertRedirect($review)->assertSessionHasErrors(['approval' => 'Cakupan penugasan tidak sesuai dengan peran.']);
+        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'pending']);
+        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
+
+        $this->post($review, array_replace($input, ['unit' => 'KONSTRUKSI']))->assertRedirect('/akun/pengajuan');
+        $this->assertDatabaseHas('users', ['username' => 'pemohon', 'role' => 'ADMIN_KONSTRUKSI', 'active' => true]);
+    }
+
+    public function test_applicant_can_check_registration_status_after_proving_credentials_in_another_session(): void
+    {
+        $admin = $this->asRole();
+        Auth::logout();
+        $id = $this->submit()['id'];
+        $this->get('/daftar/status')->assertOk()->assertSee('Pengajuan menunggu persetujuan Superadmin.');
+        session()->forget(AccountRegistration::SESSION);
+
+        $this->get('/daftar')->assertOk()->assertSee('Cek status pendaftaran');
+        $this->get('/daftar/status?id='.$id)->assertOk()->assertDontSee('Pengajuan menunggu persetujuan Superadmin.');
+        $this->post('/login', ['username' => 'pemohon', 'password' => 'kata-sandi-salah'])
+            ->assertSessionHasErrors('username')->assertSessionMissing('registration_pending');
+        $this->get('/daftar/status')->assertOk()->assertDontSee('Pengajuan menunggu persetujuan Superadmin.');
+        $this->assertGuest();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->post('/login', ['username' => 'PEMOHON', 'password' => self::PASSWORD, 'remember' => true])
+            ->assertRedirect('/login')->assertSessionHas('registration_pending')
+            ->assertSessionHas(AccountRegistration::SESSION.'.id', $id)
+            ->assertSessionHas(AccountRegistration::SESSION.'.status_only', true)->assertSessionMissing('_old_input.password')
+            ->assertCookieMissing(Auth::getRecallerName());
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+        $lookups = array_values(array_filter($queries, fn ($query) => str_contains($query['query'], '"username_lookup" =')));
+        $this->assertCount(1, $lookups);
+        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$lookups[0]['query'], $lookups[0]['bindings']))->pluck('detail')->implode(' ');
+        $this->assertStringContainsString('registration_username_expiry_idx', $plan);
+        $this->assertGuest();
+        $this->get('/login')->assertOk()->assertSee('Akun belum disetujui.')->assertSee('Cek status pendaftaran');
+        $this->get('/daftar/status')->assertOk()->assertSee('Pengajuan menunggu persetujuan Superadmin.');
+        $this->post('/daftar/konfirmasi', ['registration_code' => '000000'])->assertForbidden();
+        $this->post('/daftar/tautan-baru')->assertForbidden();
+        $this->get('/dashboard')->assertRedirect('/login');
+        Http::assertNothingSent();
+
+        app(AccountRegistration::class)->decide($id, (int) $admin->getKey(), true, $this->placement());
+        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'approved', 'username_lookup' => null]);
+        $this->get('/daftar/status')->assertOk()->assertSee('Akun disetujui.');
+        $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/dashboard');
     }
 }

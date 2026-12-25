@@ -31,9 +31,10 @@ Route::post('/api/telegram/webhook', [TelegramController::class, 'webhook'])->mi
 Route::middleware(PrivatePrototype::class)->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('/daftar', [AccountRegistrationController::class, 'show'])->name('register');
-        Route::post('/daftar', [AccountRegistrationController::class, 'start'])->middleware('throttle:5,10')->name('register.start');
-        Route::post('/daftar/konfirmasi', [AccountRegistrationController::class, 'confirm'])->middleware('throttle:10,10')->name('register.confirm');
-        Route::post('/daftar/tautan-baru', [AccountRegistrationController::class, 'restart'])->middleware('throttle:3,10')->name('register.restart');
+        Route::get('/daftar/status', [AccountRegistrationController::class, 'show'])->name('register.status');
+        Route::post('/daftar', [AccountRegistrationController::class, 'start'])->middleware('throttle:5,10,register-start')->name('register.start');
+        Route::post('/daftar/konfirmasi', [AccountRegistrationController::class, 'confirm'])->middleware('throttle:10,10,register-confirm')->name('register.confirm');
+        Route::post('/daftar/tautan-baru', [AccountRegistrationController::class, 'restart'])->middleware('throttle:3,10,register-link')->name('register.restart');
         Route::get('/login', [AuthController::class, 'show'])->name('login');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
         Route::post('/setup', [AuthController::class, 'setup'])->middleware('throttle:5,1')->name('setup');

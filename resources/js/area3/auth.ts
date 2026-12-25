@@ -56,3 +56,38 @@ function adjustRoleScope(changed=false){
   document.querySelectorAll<HTMLInputElement>('.branch-options input').forEach(input=>{input.disabled=regionalMode;});
 }
 accountRole?.addEventListener('change',()=>adjustRoleScope(true));accessScope?.addEventListener('change',()=>adjustRoleScope());adjustRoleScope();
+
+const registration = document.querySelector<HTMLFormElement>('[data-registration-placement]');
+const registrationRole = registration?.querySelector<HTMLSelectElement>('#role');
+const registrationUnit = registration?.querySelector<HTMLSelectElement>('#unit');
+const registrationScope = registration?.querySelector<HTMLSelectElement>('#scope');
+const registrationBranch = registration?.querySelector<HTMLSelectElement>('#branch_id');
+const registrationRegion = registration?.querySelector<HTMLSelectElement>('#region_id');
+
+if (registrationRole && registrationUnit && registrationScope && registrationBranch && registrationRegion) {
+  const restrictChoices = (select: HTMLSelectElement, allowed?: string) => {
+    const choices = allowed?.split(' ');
+    for (const option of select.options) {
+      option.hidden = option.disabled = !!option.value && !!choices && !choices.includes(option.value);
+    }
+    const valid = Array.from(select.options).filter(option => option.value && !option.disabled);
+    if (!valid.some(option => option.value === select.value)) {
+      select.value = valid.length === 1 ? valid[0].value : '';
+    }
+  };
+  const updateRegistrationPlacement = () => {
+    const role = registrationRole.selectedOptions[0]?.dataset;
+    restrictChoices(registrationUnit, role?.units);
+    restrictChoices(registrationScope, role?.scopes);
+    for (const [select, scope] of [[registrationBranch, 'BRANCH'], [registrationRegion, 'REGION']] as const) {
+      const enabled = registrationScope.value === scope;
+      select.disabled = !enabled;
+      select.required = enabled;
+      const field = select.closest<HTMLElement>('.access-field');
+      if (field) field.hidden = !enabled;
+    }
+  };
+  registrationRole.addEventListener('change', updateRegistrationPlacement);
+  registrationScope.addEventListener('change', updateRegistrationPlacement);
+  updateRegistrationPlacement();
+}

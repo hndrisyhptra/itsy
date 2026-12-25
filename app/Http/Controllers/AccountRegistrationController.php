@@ -4,30 +4,38 @@ namespace App\Http\Controllers;
 
 use App\Services\AccountPlacement;
 use App\Services\AccountRegistration;
+use App\Services\WorkUnitAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class AccountRegistrationController extends Controller
 {
+    private const PASSWORD_MINIMUM = 8;
+
     public function show(Request $request, AccountRegistration $service)
     {
         abort_unless(AccountRegistration::enabled(), 404);
         $ready = AccountRegistration::ready();
         $session = $request->session()->get(AccountRegistration::SESSION);
         $row = $ready && $session ? $service->submission($session['id']) : null;
+        $statusOnly = $request->routeIs('register.status');
+        $originalSession = ! ($session['status_only'] ?? false);
         $open = $row && in_array($row->status, ['linking', 'pending'], true) && now()->lt($row->expires_at);
         $telegramVerified = $open && $service->telegramVerified($row);
-        $telegramReady = $open && ! $telegramVerified && AccountRegistration::telegramReady();
+        $telegramReady = $open && $originalSession && ! $telegramVerified && AccountRegistration::telegramReady();
         $deadline = $telegramReady ? $service->telegramDeadline($row) : null;
         $link = $deadline?->isFuture() && $row->link_hash && isset($session['token'])
             ? 'https://t.me/'.config('telegram.username').'?start=reg_'.$session['token'] : null;
         $retry = $row?->status === 'rejected' && $request->boolean('baru');
 
-        return view('auth.register', compact('ready', 'row', 'open', 'telegramVerified', 'telegramReady', 'deadline', 'link', 'retry'));
+        return view('auth.register', compact('ready', 'row', 'open', 'telegramVerified', 'telegramReady', 'deadline', 'link', 'retry', 'statusOnly', 'originalSession') + [
+            'passwordMinimum' => self::PASSWORD_MINIMUM,
+        ]);
     }
 
     public function start(Request $request, AccountRegistration $service)
@@ -38,18 +46,24 @@ final class AccountRegistrationController extends Controller
                 $request->merge([$field => Str::lower($value)]);
             }
         }
-        $placementRules = app(AccountPlacement::class)->rules();
         $input = $request->validate([
             'name' => ['required', 'string', 'max:120', 'regex:/\A[^\p{C}<>]+\z/u'],
             'email' => ['required', 'email', 'max:255'],
-            'username' => array_slice($placementRules['username'], 0, -1),
+            'username' => app(AccountPlacement::class)->usernameFormatRules(),
             'nik' => ['required', 'string', 'max:50', 'regex:/\A[A-Za-z0-9._-]+\z/'],
             'jabatan' => ['nullable', 'string', 'max:120', 'regex:/\A[^\p{C}<>]+\z/u'],
-            'password' => [...AuthController::passwordRules(), 'not_regex:/\x00/'],
+            'password' => [...AuthController::passwordRules(minimum: self::PASSWORD_MINIMUM), 'not_regex:/\x00/'],
         ]);
         $current = $request->session()->get(AccountRegistration::SESSION);
-        $row = $current ? $service->submission($current['id']) : null;
+        $row = $current ? $service->submission($current['id'], ['status', 'expires_at']) : null;
         abort_if($row && $row->status === 'pending' && now()->lt($row->expires_at), 409, 'Pengajuan aktif sedang ditinjau.');
+        $conflicts = $service->identityConflicts($input);
+        if ($conflicts) {
+            throw ValidationException::withMessages(array_intersect_key([
+                'username' => 'Tidak bisa daftar karena username sudah terpakai.',
+                'nik' => 'Tidak bisa daftar karena NIK sudah terdaftar.',
+            ], array_flip($conflicts)));
+        }
         $request->session()->regenerate(true);
         $request->session()->put(AccountRegistration::SESSION, $service->start($input));
 
@@ -61,6 +75,7 @@ final class AccountRegistrationController extends Controller
         abort_unless(AccountRegistration::telegramReady(), 503, 'Pengaitan Telegram belum tersedia.');
         $session = $request->session()->get(AccountRegistration::SESSION);
         abort_unless($session, 404);
+        abort_if($session['status_only'] ?? false, 403, 'Lanjutkan pengaitan Telegram dari browser pendaftaran.');
         $input = $request->validate(['registration_code' => ['required', 'string', 'regex:/^[0-9]{6}$/D']]);
         if (! $service->confirm($session['id'], $input['registration_code'])) {
             throw ValidationException::withMessages(['registration_code' => 'Kode tidak valid, kedaluwarsa, atau Telegram sudah terhubung ke akun lain.']);
@@ -74,6 +89,7 @@ final class AccountRegistrationController extends Controller
         abort_unless(AccountRegistration::telegramReady(), 503, 'Pengaitan Telegram belum tersedia.');
         $session = $request->session()->get(AccountRegistration::SESSION);
         abort_unless($session, 404);
+        abort_if($session['status_only'] ?? false, 403, 'Lanjutkan pengaitan Telegram dari browser pendaftaran.');
         $session['token'] = $service->restart($session['id']);
         $request->session()->put(AccountRegistration::SESSION, $session);
 
@@ -101,13 +117,23 @@ final class AccountRegistrationController extends Controller
     public function review(Request $request, AccountRegistration $service, string $registration)
     {
         $this->authorizeAdmin($request);
-        $row = $service->submission($registration);
+        $row = $service->submission($registration, ['id', 'status', 'expires_at', 'applicant', 'telegram_name', 'telegram_username', 'chat_hash', 'chat_cipher', 'code_hash']);
         abort_unless($row && $row->status === 'pending' && now()->lt($row->expires_at), 404);
         $applicant = array_diff_key($service->applicant($row), ['password' => true]);
         $display = ['id' => $row->id, 'telegram_name' => $row->telegram_name, 'telegram_username' => $row->telegram_username,
             'telegram_verified' => $service->telegramVerified($row)];
 
-        return view('auth.registration-review', ['row' => (object) $display, 'applicant' => $applicant, 'roles' => $service->roles()] + app(AccountPlacement::class)->options());
+        $options = app(AccountPlacement::class)->options(includeServiceAreas: false);
+        $roles = [];
+        foreach ($service->roles() as $code => $name) {
+            $roles[$code] = [
+                'name' => $name,
+                'units' => $options['workUnits']->filter(fn ($unit) => WorkUnitAccess::units($code, $unit->code))->pluck('code')->implode(' '),
+                'scopes' => implode(' ', $service->scopesForRole($code)),
+            ];
+        }
+
+        return view('auth.registration-review', ['row' => (object) $display, 'applicant' => $applicant, 'roles' => $roles] + $options);
     }
 
     public function decide(Request $request, AccountRegistration $service, string $registration)
@@ -122,7 +148,16 @@ final class AccountRegistrationController extends Controller
         ] : [];
         $input = $request->validate(['decision' => 'required|in:approve,reject'] + $rules);
         abort_unless(AccountRegistration::ready(), 503, 'Migrasi registrasi belum diterapkan.');
-        $service->decide($registration, (int) $request->user()->getKey(), $input['decision'] === 'approve', $input);
+        try {
+            $service->decide($registration, (int) $request->user()->getKey(), $input['decision'] === 'approve', $input);
+        } catch (HttpExceptionInterface $error) {
+            if ($error->getStatusCode() !== 422 || $request->expectsJson()) {
+                throw $error;
+            }
+
+            return redirect()->route('accounts.registrations.review', $registration)
+                ->withInput($input)->withErrors(['approval' => $error->getMessage()]);
+        }
 
         return redirect()->route('accounts.registrations')->with('status', $input['decision'] === 'approve' ? 'Pengajuan disetujui. Akun aktif.' : 'Pengajuan ditolak.');
     }

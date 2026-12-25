@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use JsonException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class AccountRegistration
@@ -37,23 +39,100 @@ final class AccountRegistration
         return array_diff_key(AccountAccess::ROLES, ['SUPERADMIN' => true]);
     }
 
+    public function scopesForRole(string $role): array
+    {
+        return match ($role) {
+            'MGR_SS', 'GM_OPS' => ['REGION'],
+            'OFFICER_SS1' => ['BRANCH', 'REGION'],
+            default => ['BRANCH'],
+        };
+    }
+
     public function start(array $input): array
     {
         $id = (string) Str::uuid();
         $applicant = array_intersect_key($input, array_flip(['name', 'email', 'username', 'nik', 'jabatan']));
         $applicant['password'] = Hash::make($input['password']);
 
-        DB::table('account_registrations')->insert([
+        $row = [
             'id' => $id, 'status' => 'pending', 'applicant' => Crypt::encryptString(json_encode($applicant, JSON_THROW_ON_ERROR)),
             'created_at' => now(), 'expires_at' => now()->addDays(7),
-        ]);
+        ];
+        if (Schema::hasColumn('account_registrations', 'username_lookup')) {
+            $row['username_lookup'] = self::usernameLookup($input['username']);
+        }
+        DB::table('account_registrations')->insert($row);
 
         return ['id' => $id];
     }
 
-    public function submission(string $id): ?object
+    public static function usernameLookup(string $username): string
     {
-        return DB::table('account_registrations')->where('id', $id)->first();
+        return hash_hmac('sha256', 'registration-username:'.Str::lower($username), (string) config('app.key'));
+    }
+
+    public function pendingIdForCredentials(string $username, string $password, ?string $sessionId): ?string
+    {
+        if (! self::enabled() || strlen($password) > 72 || str_contains($password, "\0")) {
+            return null;
+        }
+
+        $indexed = Schema::hasColumn('account_registrations', 'username_lookup');
+        if (! $indexed && (! $sessionId || ! self::ready())) {
+            return null;
+        }
+
+        $open = DB::table('account_registrations')->useWritePdo()->whereIn('status', ['pending', 'linking'])
+            ->where('expires_at', '>', now())->whereNotNull('applicant');
+        if ($sessionId) {
+            $row = (clone $open)->where('id', $sessionId)->first(['id', 'applicant']);
+            if ($row && $this->matchesCredentials($row, $username, $password)) {
+                return $row->id;
+            }
+        }
+
+        if ($indexed) {
+            // Bound decryption and password verification even when a username has multiple submissions.
+            $rows = $open->where('username_lookup', self::usernameLookup($username))
+                ->when($sessionId, fn ($query) => $query->where('id', '<>', $sessionId))
+                ->orderByDesc('expires_at')->orderByDesc('id')->limit(3)->get(['id', 'applicant']);
+            foreach ($rows as $row) {
+                if ($this->matchesCredentials($row, $username, $password)) {
+                    return $row->id;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function matchesCredentials(object $row, string $username, string $password): bool
+    {
+        try {
+            $applicant = $this->applicant($row);
+        } catch (DecryptException|JsonException) {
+            return false;
+        }
+
+        return $applicant['username'] === $username && Hash::check($password, $applicant['password']);
+    }
+
+    public function submission(string $id, array $columns = ['*']): ?object
+    {
+        return DB::table('account_registrations')->where('id', $id)->first($columns);
+    }
+
+    /** One round trip, with independent lookups on the unique identity indexes. */
+    public function identityConflicts(array $applicant, bool $includeEmail = false): array
+    {
+        $columns = $includeEmail ? ['username', 'nik', 'email'] : ['username', 'nik'];
+        $query = DB::query()->useWritePdo();
+        foreach ($columns as $column) {
+            $match = DB::table('users')->where($column, $applicant[$column])->selectRaw('1')->limit(1);
+            $query->selectSub($match, $column);
+        }
+
+        return array_keys(array_filter((array) $query->first()));
     }
 
     public function applicant(object $row): array
@@ -183,10 +262,9 @@ final class AccountRegistration
     {
         $role = $input['role'];
         $scope = $input['scope'];
-        $regional = in_array($role, ['OFFICER_SS1', 'MGR_SS', 'GM_OPS'], true);
         $unit = DB::table('work_units')->where('code', $input['unit'])->first(['id_work_unit', 'code', 'name']);
         abort_unless(isset($this->roles()[$role]) && $unit && WorkUnitAccess::units($role, $unit->code), 422, 'Peran dan unit kerja tidak sesuai.');
-        abort_if(($scope === 'REGION' && ! $regional) || ($scope === 'BRANCH' && in_array($role, ['MGR_SS', 'GM_OPS'], true)), 422, 'Cakupan penugasan tidak sesuai dengan peran.');
+        abort_unless(in_array($scope, $this->scopesForRole($role), true), 422, 'Cakupan penugasan tidak sesuai dengan peran.');
 
         $region = DB::table('regions')->where('is_active', true)->whereNull('deleted_at');
         $branches = DB::table('branches')->where('is_active', true)->whereNull('deleted_at');
@@ -240,7 +318,7 @@ final class AccountRegistration
                 $access = app(AccountAccess::class);
                 $placement = $this->placement($input);
                 $applicant = $this->applicant($row);
-                abort_if(User::query()->where('username', $applicant['username'])->orWhere('email', $applicant['email'])->orWhere('nik', $applicant['nik'])->exists()
+                abort_if($this->identityConflicts($applicant, includeEmail: true)
                     || ($linked && DB::table('user_telegram_accounts')->where('chat_hash', $row->chat_hash)->exists()), 409, 'Identitas atau akun Telegram sudah digunakan.');
                 $user = new User;
                 $user->fill(array_diff_key($applicant, ['password' => true]) + array_intersect_key($placement, array_flip(['id_regions', 'id_branch'])));
@@ -265,11 +343,15 @@ final class AccountRegistration
                 }
             }
 
-            $query->update([
+            $decision = [
                 'status' => $approve ? 'approved' : 'rejected', 'decided_by' => $actorId, 'approved_user_id' => $userId,
                 'decision_channel' => $channel, 'decided_at' => now(), 'applicant' => null, 'chat_hash' => null, 'chat_cipher' => null,
                 'telegram_name' => null, 'telegram_username' => null, 'link_hash' => null, 'code_hash' => null, 'approval_request' => null, 'approval_hash' => null, 'approval_expires_at' => null,
-            ]);
+            ];
+            if (property_exists($row, 'username_lookup')) {
+                $decision['username_lookup'] = null;
+            }
+            $query->update($decision);
         }, 3);
     }
 

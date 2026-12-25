@@ -95,17 +95,26 @@ class AccountAccess
     public function assign(User $user, string $code, array $branches): void
     {
         // Call only inside the provisioning lock and transaction. Never seed passwords.
-        foreach (self::ROLES as $key => $name) {
-            if (! DB::table('roles')->where('code', $key)->exists()) {
-                DB::table('roles')->insert(['id_role' => max((int) DB::table('roles')->max('id_role'), (int) DB::table('master_data_changes')->where('entity', 'role')->max('record_id')) + 1, 'code' => $key, 'name' => $name]);
+        $roleIds = DB::table('roles')->whereIn('code', [...array_keys(self::ROLES), $code])->pluck('id_role', 'code')->all();
+        $missing = array_diff_key(self::ROLES, $roleIds);
+        if ($missing) {
+            $lastId = max((int) DB::table('roles')->max('id_role'), (int) DB::table('master_data_changes')->where('entity', 'role')->max('record_id'));
+            $newRoles = [];
+            foreach ($missing as $key => $name) {
+                $roleIds[$key] = ++$lastId;
+                $newRoles[] = ['id_role' => $lastId, 'code' => $key, 'name' => $name];
             }
+            DB::table('roles')->insert($newRoles);
         }
-        $roleId = DB::table('roles')->where('code', $code)->value('id_role');
+        $roleId = $roleIds[$code] ?? null;
         $user->role = $code;
         $user->save();
-        DB::table('user_assignments')->where('user_id', $user->getKey())->update(['active' => false]);
-        foreach ($branches as $branch) {
-            DB::table('user_assignments')->updateOrInsert(['user_id' => $user->getKey(), 'role_id' => $roleId, 'branch_id' => $branch], ['active' => true]);
+        DB::table('user_assignments')->where('user_id', $user->getKey())->where('active', true)->update(['active' => false]);
+        foreach (array_chunk(array_unique($branches), 200) as $batch) {
+            $assignments = array_map(fn ($branch) => [
+                'user_id' => $user->getKey(), 'role_id' => $roleId, 'branch_id' => $branch, 'active' => true,
+            ], $batch);
+            DB::table('user_assignments')->upsert($assignments, ['user_id', 'role_id', 'branch_id'], ['active']);
         }
     }
 }

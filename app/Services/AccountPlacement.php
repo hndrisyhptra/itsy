@@ -12,12 +12,17 @@ class AccountPlacement
     public function rules(?User $user = null): array
     {
         return [
-            'username' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9][a-z0-9._-]*$/D', Rule::unique('users', 'username')->ignore($user?->getKey(), 'id_user')],
+            'username' => [...$this->usernameFormatRules(), Rule::unique('users', 'username')->ignore($user?->getKey(), 'id_user')],
             'nik' => ['nullable', 'string', 'max:50', Rule::unique('users', 'nik')->ignore($user?->getKey(), 'id_user')],
             'id_regions' => ['nullable', 'integer', Rule::exists('regions', 'id_region')->where('is_active', true)->whereNull('deleted_at')],
             'id_branch' => ['nullable', 'integer', Rule::exists('branches', 'id_branch')->where('is_active', true)->whereNull('deleted_at')],
             'id_service_areas' => ['nullable', 'integer', Rule::exists('service_areas', 'id_service_area')->where('is_active', true)->whereNull('deleted_at')],
         ];
+    }
+
+    public function usernameFormatRules(): array
+    {
+        return ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9][a-z0-9._-]*$/D'];
     }
 
     public function validate(array $input): void
@@ -41,13 +46,13 @@ class AccountPlacement
         return array_intersect_key($input, array_flip(['username', 'nik', 'id_regions', 'id_branch', 'id_service_areas']));
     }
 
-    public function options(): array
+    public function options(bool $includeServiceAreas = true): array
     {
         return [
             'workUnits' => DB::table('work_units')->whereIn('code', ['KONSTRUKSI', 'OPERATION'])->orderBy('id_work_unit')->get(['id_work_unit', 'code', 'name']),
             'regions' => DB::table('regions')->where('is_active', true)->whereNull('deleted_at')->orderBy('name')->get(),
             'branches' => DB::table('branches')->where('is_active', true)->whereNull('deleted_at')->orderBy('name')->get(),
-            'serviceAreas' => DB::table('service_areas')->where('is_active', true)->whereNull('deleted_at')->orderBy('name')->get(),
+            'serviceAreas' => $includeServiceAreas ? DB::table('service_areas')->where('is_active', true)->whereNull('deleted_at')->orderBy('name')->get() : collect(),
         ];
     }
 }

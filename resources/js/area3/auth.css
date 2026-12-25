@@ -51,3 +51,4 @@
 .otp-back{margin-top:8px;text-align:center}
 
 .registration-link{margin-top:14px}
+[data-registration-placement] .access-field[hidden]{display:none}

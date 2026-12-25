@@ -8,6 +8,13 @@
             <h1>{{ $setup ? 'Siapkan akses pertama' : 'Semangat Pagi...!!' }}</h1>
             <p class="form-intro">{{ $setup ? 'Buat akun Superadmin untuk mulai mengelola pengguna dan menjalankan alur proyek.' : 'Masuk dengan akun Anda untuk melanjutkan Swakelola.' }}</p>
             @include('auth.errors')
+            @if(session('registration_pending'))
+                <div class="access-notice" role="alert" tabindex="-1" data-error-summary>
+                    <strong>Akun belum disetujui.</strong>
+                    <p>Pengajuan Anda masih menunggu persetujuan admin.</p>
+                    <a href="{{ route('register.status') }}">Cek status pendaftaran</a>
+                </div>
+            @endif
             <form method="post" action="{{ $setup ? route('setup') : route('login') }}" class="access-form" data-access-form @if($setup) data-confirm="Buat akun Superadmin pertama dengan data ini?" @endif>
                 @csrf
                 @if($setup)<div class="access-field"><label for="name">Nama lengkap</label><input id="name" name="name" value="{{ old('name') }}" autocomplete="name" required maxlength="255" placeholder="Nama administrator" autofocus></div>@endif

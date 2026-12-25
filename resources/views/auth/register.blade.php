@@ -5,7 +5,7 @@
     <section class="login-form-panel">
         <div class="login-compact-brand">@include('auth.brand')</div>
         <div class="login-form-wrap otp-card">
-            <h1>Daftar akun</h1>
+            <h1>{{ $statusOnly ? 'Status pendaftaran' : 'Daftar akun' }}</h1>
             @include('auth.errors')
             @if(!$ready)
                 <p class="form-intro">Form pendaftaran belum siap. Administrator perlu menjalankan migrasi registrasi.</p>
@@ -15,9 +15,7 @@
                 <p class="access-notice" role="status">Pengajuan ditolak. Hubungi administrator bila perlu mendaftar kembali.</p>
                 <p class="registration-link field-help"><a href="{{ route('register', ['baru' => 1]) }}">Ajukan kembali</a></p>
             @elseif($open)
-                @if($row->status === 'pending')
-                    <p class="access-notice" role="status">Pengajuan menunggu persetujuan Superadmin.</p>
-                @endif
+                <p class="access-notice" role="status">Pengajuan menunggu persetujuan Superadmin.</p>
                 @if($telegramVerified)
                     <p class="form-intro">Telegram sudah diverifikasi dan akan ikut tertaut saat akun disetujui.</p>
                 @elseif($telegramReady)
@@ -35,22 +33,28 @@
                             @csrf<button class="access-button" type="submit" data-submit-label="Membuat tautan…">{{ $deadline ? 'Buat tautan baru' : 'Hubungkan Telegram' }}</button>
                         </form>
                     @endif
+                @elseif(!$originalSession)
+                    <p class="form-intro">Gunakan browser yang dipakai saat mendaftar jika perlu menautkan Telegram.</p>
                 @endif
-                <p class="registration-link field-help"><a href="{{ route('register') }}">Muat ulang status</a></p>
+                <p class="registration-link field-help"><a href="{{ route('register.status') }}">Muat ulang status</a></p>
+            @elseif($statusOnly)
+                <p class="form-intro">{{ $row ? 'Masa berlaku pengajuan sudah habis. Silakan daftar kembali.' : 'Masukkan username dan kata sandi pendaftaran di halaman masuk untuk melihat status dari browser ini.' }}</p>
+                @if($row)<p class="registration-link"><a class="access-button" href="{{ route('register') }}">Daftar kembali</a></p>@endif
             @else
-                <p class="form-intro">{{ $row && !$retry ? 'Pengajuan sebelumnya telah kedaluwarsa. Ajukan kembali.' : 'Isi data kerja dan buat kata sandi. Akun aktif setelah disetujui Superadmin.' }}</p>
+                <p class="form-intro">{{ $row && !$retry ? 'Pengajuan sebelumnya telah kedaluwarsa. Ajukan kembali.' : 'Silahkan isi data dan buat kata sandi. Akun aktif setelah disetujui oleh Admin' }}</p>
                 <form method="post" action="{{ route('register.start') }}" class="access-form" data-access-form data-confirm="Ajukan pendaftaran akun dengan data ini?">
                     @csrf
                     <div class="access-field"><label for="name">Nama lengkap</label><input id="name" name="name" value="{{ old('name') }}" autocomplete="name" maxlength="120" required></div>
-                    <div class="access-field"><label for="username">Username</label><input id="username" name="username" value="{{ old('username') }}" autocomplete="username" minlength="3" maxlength="50" required></div>
-                    <div class="access-field"><label for="email">Email kerja</label><input id="email" name="email" value="{{ old('email') }}" type="email" autocomplete="email" maxlength="255" required></div>
-                    <div class="access-field"><label for="nik">NIK pegawai</label><input id="nik" name="nik" value="{{ old('nik') }}" maxlength="50" required></div>
+                    <div class="access-field"><label for="username">Username</label><input id="username" name="username" value="{{ old('username') }}" autocomplete="username" minlength="3" maxlength="50" @error('username') aria-invalid="true" @enderror required></div>
+                    <div class="access-field"><label for="email">Email</label><input id="email" name="email" value="{{ old('email') }}" type="email" autocomplete="email" maxlength="255" required></div>
+                    <div class="access-field"><label for="nik">NIK</label><input id="nik" name="nik" value="{{ old('nik') }}" maxlength="50" required></div>
                     <div class="access-field"><label for="jabatan">Jabatan</label><input id="jabatan" name="jabatan" value="{{ old('jabatan') }}" maxlength="120"></div>
-                    <div class="access-field"><label for="password">Kata sandi</label>@include('auth.password', ['autocomplete'=>'new-password'])</div>
-                    <div class="access-field"><label for="password_confirmation">Ulangi kata sandi</label>@include('auth.password', ['field'=>'password_confirmation','autocomplete'=>'new-password'])</div>
-                    <p id="password-help" class="field-help">Minimal 12 karakter dengan huruf dan angka. Maksimal 72 byte.</p>
+                    <div class="access-field"><label for="password">Kata sandi</label>@include('auth.password', ['autocomplete'=>'new-password','minimum'=>$passwordMinimum])</div>
+                    <div class="access-field"><label for="password_confirmation">Ulangi kata sandi</label>@include('auth.password', ['field'=>'password_confirmation','autocomplete'=>'new-password','minimum'=>$passwordMinimum])</div>
+                    <p id="password-help" class="field-help">Minimal {{ $passwordMinimum }} karakter dengan huruf dan angka.</p>
                     <button class="access-button primary" data-submit-label="Menyimpan pengajuan…" type="submit">Kirim pendaftaran</button>
                 </form>
+                <p class="registration-link field-help">Sudah mendaftar? <a href="{{ route('register.status') }}">Cek status pendaftaran</a></p>
             @endif
             <p class="registration-link field-help"><a href="{{ route('login') }}">Kembali ke halaman masuk</a></p>
         </div>
