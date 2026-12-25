@@ -56,6 +56,30 @@ class UploadSupervisorConfigTest extends TestCase
         $this->assertStringContainsString('user=site-user_1', Artisan::output());
     }
 
+    public function test_area_four_uses_separate_supervisor_names_with_the_existing_queue_commands(): void
+    {
+        Process::fake();
+        Process::preventStrayProcesses();
+
+        config(['app.url' => 'https://its.telkomakses-area3.id']);
+        $options = ['--user' => 'www', '--area4' => true];
+        $this->assertSame(1, Artisan::call('area3:supervisor-config', $options));
+        $this->assertStringNotContainsString('[program:', Artisan::output());
+
+        config(['app.url' => 'https://its.telkomakses-borneo.id']);
+        $this->assertSame(0, Artisan::call('area3:supervisor-config', $options));
+        $config = Artisan::output();
+        preg_match_all('/^\[program:([^\]]+)\]$/m', $config, $programs);
+        $this->assertSame(['its-area4-uploads', 'its-area4-notifications'], $programs[1]);
+        foreach (['uploads', 'notifications'] as $worker) {
+            $this->assertStringContainsString('/artisan area3:work-'.$worker.' --no-interaction', $config);
+            $this->assertStringContainsString(storage_path('logs/'.$worker.'-worker.log'), $config);
+        }
+        $this->assertSame(2, substr_count($config, 'user=www'));
+        $this->assertStringNotContainsString('{{', $config);
+        Process::assertNothingRan();
+    }
+
     public function test_unsafe_supervisor_paths_fail_instead_of_allowing_interpolation_or_comment_injection(): void
     {
         $original = storage_path();
