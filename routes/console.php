@@ -112,9 +112,13 @@ Artisan::command('area3:telegram-webhook {--check}', function () {
         return 1;
     }
     $api = app(TelegramApi::class);
-    $result = $api->call($this->option('check') ? 'getWebhookInfo' : 'setWebhook', $this->option('check') ? [] : ['url' => $url, 'secret_token' => $secret, 'allowed_updates' => ['message'], 'drop_pending_updates' => false]);
+    $result = $api->call($this->option('check') ? 'getWebhookInfo' : 'setWebhook', $this->option('check') ? [] : ['url' => $url, 'secret_token' => $secret, 'allowed_updates' => ['message', 'callback_query'], 'drop_pending_updates' => false]);
     $ok = $result['ok'] && (! $this->option('check') || ($result['result']['url'] ?? '') === $url);
     $this->line($ok ? 'Webhook Telegram terdaftar sesuai alamat aplikasi.' : 'Webhook belum sesuai/berhasil. Periksa konfigurasi dan akses HTTPS.');
+    $updates = $result['result']['allowed_updates'] ?? null;
+    if ($ok && $this->option('check') && is_array($updates) && $updates !== [] && ! in_array('callback_query', $updates, true)) {
+        $this->warn('Webhook belum menerima callback tombol. Jalankan php artisan area3:telegram-webhook untuk memperbaruinya.');
+    }
 
     return $ok ? 0 : 1;
 })->purpose('Daftarkan atau periksa webhook Telegram, tanpa mencetak token');

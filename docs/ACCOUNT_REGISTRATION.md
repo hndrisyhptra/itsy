@@ -29,15 +29,20 @@ Pengukuran ini berasal dari pengujian lokal SQLite. Pengukuran beban atau latens
 
 Superadmin perlu menautkan Telegram ke akun IT’S pada instalasi yang sama. Konfirmasi bot menggunakan tautan yang masih aktif dan mengecek ulang role Superadmin ketika keputusan disimpan.
 
-1. Kirim `/registrasi` untuk melihat hingga lima pengajuan terbaru yang siap ditinjau. Daftar lengkap, data kerja, serta kode peran dan cakupan tersedia di halaman **Tinjau**.
-2. Setelah identitas dan penugasan diperiksa, kirim `/setujui_reg ID PERAN BRANCH|REGION ID_CAKUPAN KONSTRUKSI|OPERATION`. Gunakan satu cakupan dan satu unit. Contoh format `/setujui_reg 00000000-0000-4000-8000-000000000000 FINANCE BRANCH 14 OPERATION`.
-3. Periksa ringkasan penugasan, lalu salin dan kirim `/konfirmasi_reg` beserta token yang diberikan bot dalam 5 menit. Token hanya berlaku sekali untuk akun Telegram Superadmin yang memintanya.
+Pengajuan baru menjadwalkan pesan pribadi bagi Superadmin aktif dengan Telegram terkonfirmasi. Pesan berisi ID pengajuan dan tautan untuk meninjau di web jika alamat aplikasi sudah HTTPS. Pengiriman memakai worker `area3-notifications` yang sudah ada. Pengirim memeriksa kembali status pengajuan, akses Superadmin, dan pengaitan Telegram sebelum mengirim. Hasil kirim dicatat di **Riwayat Pengiriman** dengan jenis `registration_notice`. Pengajuan lama tetap bisa dilihat dengan `/registrasi`.
 
-Jalur bot menggunakan pesan biasa pada webhook, termasuk pengaitan registrasi. Webhook Area 3 yang sudah menerima `message` dapat terus dipakai.
+1. Kirim `/setujui_reg` atau `/registrasi`, lalu pilih pengajuan. Pada pemberitahuan pengajuan baru, tombol **Pengaturan Persetujuan** langsung membuka pengajuan terkait.
+2. Pilih peran, unit kerja, lalu cakupan. Pilih nama Region, dan jika cakupannya Branch, pilih nama Branch dari Region tersebut. Pilihan peran dan lokasi ditampilkan maksimal tujuh item per halaman.
+3. Periksa identitas dari halaman **Tinjau** dan lihat kembali ringkasan penugasan di bot. Tekan **Setujui akun** untuk mengaktifkan akun. Tombol lama kedaluwarsa setelah lima menit tanpa aktivitas. Konfirmasi hanya dapat dipakai sekali oleh akun Telegram Superadmin yang memintanya.
+
+Gunakan **Salin teks** untuk menyalin pesan. Pesan panjang menyediakan tombol salin per bagian. Sintaks lama `/setujui_reg ID PERAN BRANCH|REGION ID_CAKUPAN KONSTRUKSI|OPERATION` dan `/konfirmasi_reg` tetap tersedia.
+
+Setelah deploy, daftarkan ulang webhook bot terkait dengan `php artisan area3:telegram-webhook`. Perintah ini menggunakan URL yang sudah dikonfigurasi serta mengizinkan `message` dan `callback_query`. Gunakan `php artisan area3:telegram-webhook --check` untuk memeriksa konfigurasi. Perubahan tombol tidak memerlukan migrasi.
 
 ## Deploy ke dua instalasi
 
 - Pull versi yang sama di `its.telkomakses-area3.id` dan `its.telkomakses-borneo.id`, jalankan migrasi aplikasi `php artisan migrate --force`, termasuk `2026_12_25_000003_add_username_lookup_to_account_registrations.php` untuk cek status lintas browser, lalu build/deploy aset dan segarkan cache sesuai prosedur masing-masing server.
 - Gunakan database `its` **terpisah di masing-masing server**, `APP_KEY`, sesi, dan konfigurasi Telegram masing-masing. Pemeriksaan migrasi saat ini mensyaratkan nama database `its`. Untuk Area 4, siapkan master Branch/Region yang sesuai dan akun Superadmin sebelum menerima registrasi.
 - `ACCOUNT_REGISTRATION_ENABLED=true` adalah default. Registrasi dan persetujuan web dapat berjalan sebelum bot Area 4 siap selama OTP belum diwajibkan untuk akun tersebut. Setelah bot Area 4 dibuat, isi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, serta `TELEGRAM_APP_URL=https://its.telkomakses-borneo.id` di Area 4. Daftarkan webhook khusus bot Area 4 dan periksa dengan `php artisan area3:telegram-webhook --check`. Gunakan bot dan webhook Area 3 yang sudah berjalan untuk instalasi Area 3.
+- Untuk notifikasi registrasi, pastikan worker `area3-notifications` berjalan dan restart proses tersebut setelah deploy agar memuat kode baru. Pada server yang memasang stub Supervisor bawaan, periksa dengan `supervisorctl status area3-notifications`. Perubahan notifikasi menggunakan skema database yang sudah ada.
 - Pengajuan sementara dienkripsi, kata sandi disimpan sebagai hash, dan payload sensitif dihapus ketika keputusan selesai. Scheduler Laravel menjalankan pembersihan pengajuan kedaluwarsa setiap hari, maksimal 1.000 baris per eksekusi. Perintah manual `php artisan area3:registration-prune`.

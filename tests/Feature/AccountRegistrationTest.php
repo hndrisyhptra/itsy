@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendRegistrationNotification;
 use App\Models\User;
 use App\Services\AccountAccess;
 use App\Services\AccountRegistration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -144,7 +146,8 @@ class AccountRegistrationTest extends TestCase
         $this->message(self::APPLICANT_CHAT, $command)->assertOk();
         Http::assertSentCount(1);
         $this->message(self::ADMIN_CHAT, '/registrasi')->assertOk();
-        $this->assertStringContainsString($id, $this->lastTelegramText());
+        $this->assertStringContainsString('Pilih pengajuan', $this->lastTelegramText());
+        $this->assertSame('Pemohon Uji', Http::recorded()->last()[0]['reply_markup']['inline_keyboard'][0][0]['text']);
         $this->message(self::ADMIN_CHAT, $command)->assertOk();
         $this->assertMatchesRegularExpression('/\/konfirmasi_reg [A-Za-z0-9]{40}/', $this->lastTelegramText());
         preg_match('/\/konfirmasi_reg [A-Za-z0-9]{40}/', $this->lastTelegramText(), $confirm);
@@ -339,5 +342,138 @@ class AccountRegistrationTest extends TestCase
         $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'approved', 'username_lookup' => null]);
         $this->get('/daftar/status')->assertOk()->assertSee('Akun disetujui.');
         $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/dashboard');
+    }
+
+    public function test_registration_queues_private_notification_for_linked_superadmin_only(): void
+    {
+        config(['telegram.app_url' => 'https://its.example.test']);
+        $admin = $this->asRole();
+        $finance = $this->asRole('Finance');
+        $binding = (string) Str::uuid();
+        foreach ([[$admin, self::ADMIN_CHAT, $binding], [$finance, '120010003', (string) Str::uuid()]] as [$user, $chat, $version]) {
+            DB::table('user_telegram_accounts')->insert([
+                'id_user_telegram' => (string) Str::uuid(), 'user_id' => $user->getKey(),
+                'chat_hash' => hash_hmac('sha256', $chat, (string) config('app.key')),
+                'chat_cipher' => Crypt::encryptString($chat), 'telegram_name' => 'Pengguna Uji',
+                'binding_version' => $version, 'confirmed_at' => now(), 'blocked' => false,
+            ]);
+        }
+        Auth::logout();
+        $id = $this->submit()['id'];
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'area3-notifications')->count());
+        Http::assertNothingSent();
+
+        app()->call([new SendRegistrationNotification($id, (int) $admin->getKey(), (string) Str::uuid()), 'handle']);
+        Http::assertNothingSent();
+        $job = new SendRegistrationNotification($id, (int) $admin->getKey(), $binding);
+        $this->artisan('area3:work-notifications', ['--once' => true])->assertSuccessful();
+        $this->assertSame(0, DB::table('jobs')->where('queue', 'area3-notifications')->count());
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['chat_id'] === self::ADMIN_CHAT && $request['protect_content'] === true
+            && str_contains($request['text'], $id) && ! str_contains($request['text'], 'DEMO-1234')
+            && $request['reply_markup']['inline_keyboard'][0][0]['url'] === 'https://its.example.test/akun/pengajuan/'.$id);
+        $this->assertDatabaseHas('telegram_notification_logs', ['user_id' => $admin->getKey(), 'event' => 'registration_notice', 'status' => 'sent']);
+
+        app(AccountRegistration::class)->decide($id, (int) $admin->getKey(), true, $this->placement());
+        app()->call([$job, 'handle']);
+        Http::assertSentCount(1);
+    }
+
+    private function callbackButton(string $label): string
+    {
+        $message = Http::recorded()->last()[0];
+        foreach ($message['reply_markup']['inline_keyboard'] as $row) {
+            foreach ($row as $button) {
+                if ($button['text'] === $label) {
+                    return $button['callback_data'];
+                }
+            }
+        }
+
+        $this->fail('Tombol tidak ditemukan: '.$label);
+    }
+
+    private function tap(string $callback, string $chat = self::ADMIN_CHAT, string $type = 'private'): void
+    {
+        $this->postJson('/api/telegram/webhook', ['callback_query' => [
+            'id' => (string) Str::uuid(), 'data' => $callback,
+            'from' => ['id' => $chat, 'is_bot' => false],
+            'message' => ['chat' => ['type' => $type, 'id' => $chat], 'message_id' => 12],
+        ]], ['X-Telegram-Bot-Api-Secret-Token' => self::SECRET])->assertOk();
+    }
+
+    public function test_registration_telegram_buttons_select_branch_and_require_current_confirmation(): void
+    {
+        $id = $this->pendingRegistration();
+        [$admin, $binding] = $this->menuAdmin();
+        $this->message(self::ADMIN_CHAT, '/setujui_reg')->assertOk();
+        $this->assertSame('Pilih pengajuan yang akan disetujui.', $this->lastTelegramText());
+        $select = $this->callbackButton('Pemohon Uji');
+        $this->tap($select, self::APPLICANT_CHAT);
+        $this->assertStringContainsString('hanya tersedia untuk Superadmin', $this->lastTelegramText());
+        $this->tap($select);
+        $this->tap($this->callbackButton('Admin Konstruksi'));
+        $this->tap($this->callbackButton('Konstruksi'));
+        $this->tap($this->callbackButton('Branch'));
+        $region = DB::table('regions')->where('is_active', true)->orderBy('name')->first();
+        $this->tap($this->callbackButton($region->name));
+        $branch = DB::table('branches')->where('is_active', true)->where('region_id', $region->id_region)->orderBy('name')->first();
+        $this->tap($this->callbackButton($branch->name));
+        $this->assertStringContainsString($branch->name, $this->lastTelegramText());
+        $this->assertSame($this->lastTelegramText(), Http::recorded()->last()[0]['reply_markup']['inline_keyboard'][3][0]['copy_text']['text']);
+        $approve = $this->callbackButton('Setujui akun');
+        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
+
+        DB::table('user_telegram_accounts')->where('user_id', $admin->getKey())->update(['binding_version' => (string) Str::uuid()]);
+        $this->tap($approve);
+        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
+        DB::table('user_telegram_accounts')->where('user_id', $admin->getKey())->update(['binding_version' => $binding]);
+        $this->tap($approve);
+        $this->assertDatabaseHas('users', ['username' => 'pemohon', 'access_scope' => 'BRANCH', 'id_branch' => $branch->id_branch]);
+        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'approved', 'decision_channel' => 'telegram']);
+        $this->tap($approve);
+        $this->assertSame(1, User::where('username', 'pemohon')->count());
+    }
+
+    private function menuAdmin(): array
+    {
+        $admin = $this->asRole();
+        $binding = (string) Str::uuid();
+        DB::table('user_telegram_accounts')->insert([
+            'id_user_telegram' => (string) Str::uuid(), 'user_id' => $admin->getKey(),
+            'chat_hash' => hash_hmac('sha256', self::ADMIN_CHAT, (string) config('app.key')),
+            'chat_cipher' => Crypt::encryptString(self::ADMIN_CHAT), 'telegram_name' => 'Admin Uji',
+            'binding_version' => $binding, 'confirmed_at' => now(), 'blocked' => false,
+        ]);
+        Auth::logout();
+
+        return [$admin, $binding];
+    }
+
+    public function test_operation_regional_approval_can_start_from_a_bot_notification_button(): void
+    {
+        $id = $this->submit()['id'];
+        $this->menuAdmin();
+        $this->tap('reg_open:'.$id);
+        $this->tap($this->callbackButton('Berikutnya'));
+        $this->tap($this->callbackButton('Berikutnya'));
+        $this->tap($this->callbackButton('Manager SS'));
+        $this->tap($this->callbackButton('Operation'));
+        $this->tap($this->callbackButton('Region'));
+        $region = DB::table('regions')->where('is_active', true)->orderBy('name')->first();
+        $this->tap($this->callbackButton($region->name));
+        $this->assertStringContainsString('Manager SS / Operation', $this->lastTelegramText());
+        $this->tap($this->callbackButton('Setujui akun'));
+        $this->assertDatabaseHas('users', ['username' => 'pemohon', 'role' => 'MGR_SS', 'access_scope' => 'REGION',
+            'id_regions' => $region->id_region, 'id_branch' => null]);
+    }
+
+    public function test_bot_webhook_registration_accepts_menu_buttons_and_preserves_pending_updates(): void
+    {
+        config(['telegram.app_url' => 'https://its.example.test']);
+        $this->artisan('area3:telegram-webhook')->assertSuccessful();
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/setWebhook')
+            && $request['allowed_updates'] === ['message', 'callback_query']
+            && $request['drop_pending_updates'] === false);
     }
 }

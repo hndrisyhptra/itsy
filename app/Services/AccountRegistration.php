@@ -2,14 +2,18 @@
 
 namespace App\Services;
 
+use App\Jobs\SendRegistrationNotification;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use JsonException;
@@ -62,8 +66,34 @@ final class AccountRegistration
             $row['username_lookup'] = self::usernameLookup($input['username']);
         }
         DB::table('account_registrations')->insert($row);
+        $this->queueSuperadminNotification($id);
 
         return ['id' => $id];
+    }
+
+    private function queueSuperadminNotification(string $id): void
+    {
+        if (! TelegramOtpPolicy::botConfigured()) {
+            return;
+        }
+
+        try {
+            DB::table('user_telegram_accounts as t')->join('users as u', 'u.id_user', '=', 't.user_id')
+                ->where('u.active', true)->where('u.role', 'SUPERADMIN')
+                ->whereNotNull('t.confirmed_at')->where('t.blocked', false)
+                ->select(['t.user_id', 't.binding_version'])
+                ->chunkById(50, function ($recipients) use ($id) {
+                    $jobs = $recipients->map(fn ($recipient) => new SendRegistrationNotification(
+                        $id, (int) $recipient->user_id, $recipient->binding_version,
+                    ))->all();
+                    Queue::connection('notifications')->bulk($jobs, '', 'area3-notifications');
+                }, 't.user_id', 'user_id');
+        } catch (\Exception $error) {
+            // The applicant can still check the saved request and administrators can list it with /registrasi.
+            Log::warning('Area3 registration notification could not be queued', [
+                'registration_id' => $id, 'exception_type' => $error::class,
+            ]);
+        }
     }
 
     public static function usernameLookup(string $username): string
@@ -236,20 +266,19 @@ final class AccountRegistration
             return $code;
         });
         if ($code !== null) {
-            $this->reply($chat, "Kode pengaitan registrasi IT’S: $code\nMasukkan di halaman pendaftaran yang sedang terbuka. Jangan bagikan kode.");
+            $this->reply($chat, "Kode pengaitan registrasi IT’S: $code\nMasukkan di halaman pendaftaran yang sedang terbuka. Jangan bagikan kode.", $code);
         }
     }
 
     private function reply(string $chat, string $text, ?string $command = null): void
     {
         $payload = ['chat_id' => $chat, 'text' => $text, 'protect_content' => true];
-        if ($command !== null) {
-            $payload['reply_markup'] = ['inline_keyboard' => [[['text' => 'Salin perintah konfirmasi', 'copy_text' => ['text' => $command]]]]];
-        }
+        $keyboard = $command === null ? [] : [[['text' => (str_starts_with($command, '/') ? 'Salin perintah konfirmasi' : 'Salin kode'), 'copy_text' => ['text' => $command]]]];
+        $payload['reply_markup'] = ['inline_keyboard' => [...$keyboard, ...TelegramApi::copyRows($text)]];
         app(TelegramApi::class)->call('sendMessage', $payload);
     }
 
-    private function adminLink(string $chat): ?object
+    public function adminLink(string $chat): ?object
     {
         $link = DB::table('user_telegram_accounts')->where('chat_hash', $this->chatHash($chat))
             ->whereNotNull('confirmed_at')->where('blocked', false)->first(['user_id', 'binding_version']);
@@ -357,6 +386,9 @@ final class AccountRegistration
 
     public function webhook(array $data): bool
     {
+        if (isset($data['callback_query']) && is_array($data['callback_query'])) {
+            return app(TelegramRegistrationMenu::class)->callback($data['callback_query']);
+        }
         $message = $data['message'] ?? [];
         $text = $message['text'] ?? '';
         if (! is_string($text) || ! preg_match('/^\/(?:start reg_|registrasi(?:\s|$)|setujui_reg(?:\s|$)|konfirmasi_reg(?:\s|$))/', $text)) {
@@ -389,38 +421,52 @@ final class AccountRegistration
         return true;
     }
 
+    public function pendingQuery(): Builder
+    {
+        return DB::table('account_registrations')->where('status', 'pending')->where('expires_at', '>', now());
+    }
+
+    public function prepareTelegramApproval(string $id, object $admin, array $input): array
+    {
+        $placement = $this->placement($input);
+        $token = Str::random(40);
+        $name = DB::transaction(function () use ($id, $admin, $input, $token) {
+            $query = $this->pendingQuery()->where('id', $id);
+            $row = $query->lockForUpdate()->first(['id', 'applicant']);
+            abort_unless($row, 409, 'Pengajuan sudah diproses atau kedaluwarsa.');
+            $query->update([
+                'approval_hash' => hash('sha256', $token), 'approval_expires_at' => now()->addMinutes(5),
+                'approval_request' => json_encode(['actor' => (int) $admin->user_id, 'binding' => $admin->binding_version, 'input' => $input], JSON_THROW_ON_ERROR),
+            ]);
+
+            return $this->applicant($row)['name'];
+        });
+
+        return ['token' => $token, 'summary' => "Setujui pengajuan $name?\nPenugasan: {$placement['label']}"];
+    }
+
     private function adminCommand(string $chat, object $admin, string $text): void
     {
-        $pending = DB::table('account_registrations')->where('status', 'pending')->where('expires_at', '>', now());
-        if ($text === '/registrasi') {
-            $rows = $pending->orderByDesc('created_at')->limit(5)->get(['id', 'applicant']);
-            $list = $rows->map(fn ($row) => $row->id.' · '.$this->applicant($row)['name'])->implode("\n");
-            $this->reply($chat, ($list ?: 'Tidak ada pengajuan siap ditinjau.')."\n\nTinjau identitas dan kode penugasan di menu Kelola Akun → Pengajuan Akun.\nFormat: /setujui_reg ID PERAN BRANCH|REGION ID_CAKUPAN KONSTRUKSI|OPERATION");
+        if (in_array($text, ['/registrasi', '/setujui_reg'], true)) {
+            app(TelegramRegistrationMenu::class)->open($chat, $admin);
+
+            return;
+        }
+        if (preg_match('/^\/setujui_reg ([a-f0-9-]{36})$/D', $text, $match) && Str::isUuid($match[1])) {
+            app(TelegramRegistrationMenu::class)->open($chat, $admin, $match[1]);
 
             return;
         }
         if (preg_match('/^\/setujui_reg ([a-f0-9-]{36}) ([A-Z0-9_]+) (BRANCH|REGION) ([1-9][0-9]{0,8}) (KONSTRUKSI|OPERATION)$/D', $text, $match) && Str::isUuid($match[1])) {
             $input = ['role' => $match[2], 'scope' => $match[3], strtolower($match[3]).'_id' => (int) $match[4], 'unit' => $match[5]];
-            $placement = $this->placement($input);
-            $token = Str::random(40);
-            $name = DB::transaction(function () use ($pending, $match, $admin, $input, $token) {
-                $query = $pending->where('id', $match[1]);
-                $row = $query->lockForUpdate()->first();
-                abort_unless($row, 409, 'Pengajuan sudah diproses atau kedaluwarsa.');
-                $query->update([
-                    'approval_hash' => hash('sha256', $token), 'approval_expires_at' => now()->addMinutes(5),
-                    'approval_request' => json_encode(['actor' => (int) $admin->user_id, 'binding' => $admin->binding_version, 'input' => $input], JSON_THROW_ON_ERROR),
-                ]);
-
-                return $this->applicant($row)['name'];
-            });
-            $command = '/konfirmasi_reg '.$token;
-            $this->reply($chat, "Setujui pengajuan $name?\nPenugasan: {$placement['label']}\n\nJika sudah diperiksa, kirim dalam 5 menit:\n$command", $command);
+            $approval = $this->prepareTelegramApproval($match[1], $admin, $input);
+            $command = '/konfirmasi_reg '.$approval['token'];
+            $this->reply($chat, $approval['summary']."\n\nJika sudah diperiksa, kirim dalam 5 menit:\n$command", $command);
 
             return;
         }
         if (preg_match('/^\/konfirmasi_reg ([A-Za-z0-9]{40})$/D', $text, $match)) {
-            $id = $pending->where('approval_hash', hash('sha256', $match[1]))->value('id');
+            $id = $this->pendingQuery()->where('approval_hash', hash('sha256', $match[1]))->value('id');
             abort_unless($id, 409, 'Konfirmasi bot tidak berlaku.');
             $this->decide($id, (int) $admin->user_id, true, ['token' => $match[1]], 'telegram', $chat);
             $this->reply($chat, 'Pengajuan disetujui. Akun aktif.');
@@ -428,6 +474,6 @@ final class AccountRegistration
             return;
         }
 
-        $this->reply($chat, 'Kirim /registrasi untuk melihat pengajuan dan format persetujuan.');
+        $this->reply($chat, 'Kirim /setujui_reg untuk memilih pengajuan dan penugasan.');
     }
 }
