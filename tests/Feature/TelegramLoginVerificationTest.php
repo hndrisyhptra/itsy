@@ -84,7 +84,7 @@ class TelegramLoginVerificationTest extends TestCase
             && str_starts_with($request['text'], '<b>🔐 Verifikasi Login IT’S Area 3</b>')
             && str_contains($request['text'], 'Kode berlaku selama 3 menit.')
             && str_contains($request['text'], 'Jangan bagikan kode OTP kepada siapa pun, termasuk administrator.')
-            && ! isset($request['reply_markup'])
+            && $request['reply_markup']['inline_keyboard'] === [[['text' => 'Salin Kode OTP', 'copy_text' => ['text' => $code]]]]
             && ! str_contains($request['text'], '<pre>'));
         $pending = session()->get(TelegramLoginVerification::PENDING);
         $this->travel(179)->seconds();
@@ -287,7 +287,7 @@ class TelegramLoginVerificationTest extends TestCase
             && str_contains($message['text'], '&lt;b&gt;Masukkan kode&lt;/b&gt; untuk masuk.')
             && str_contains($message['text'], 'Kode berlaku selama 3 menit.')
             && str_contains($message['text'], TelegramLoginVerification::CODE_SAFETY_NOTICE)
-            && ! isset($message['reply_markup']));
+            && $message['reply_markup']['inline_keyboard'] === [[['text' => 'Salin Kode OTP', 'copy_text' => ['text' => $code]]]]);
         $this->post('/login/telegram/verify', ['otp_code' => $code])->assertRedirect('/dashboard');
     }
 }

@@ -221,6 +221,7 @@ function TelegramOtpMessage({ data, locked, save }: {
         <p><code>1 2 3 4 5 6</code></p>
         <p>Kode berlaku selama {data.code_valid_minutes} menit.</p>
         <p>{data.message_safety_notice}</p>
+        <span>Salin Kode OTP</span>
       </div>
       <Field label="Kata sandi untuk menyimpan teks">
         <input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required disabled={locked}/>

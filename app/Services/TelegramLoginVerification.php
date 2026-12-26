@@ -182,6 +182,7 @@ final class TelegramLoginVerification
 
                 $notice
                 HTML,
+            'reply_markup' => ['inline_keyboard' => [[['text' => 'Salin Kode OTP', 'copy_text' => ['text' => $code]]]]],
         ]);
         if (! $result['ok']) {
             // A transport timeout may mean Telegram already received the message.

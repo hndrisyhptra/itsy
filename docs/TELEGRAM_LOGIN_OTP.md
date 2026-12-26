@@ -1,6 +1,6 @@
 # Verifikasi login Telegram IT’S Area 3
 
-Fitur memakai bot dan pengaitan chat pribadi Telegram yang sudah ada. Setelah kata sandi diterima, aplikasi langsung mengirim kode ke chat pribadi pengguna yang wajib OTP dan sudah tertaut. Pesan menampilkan enam digit dalam satu baris. Halaman verifikasi menerima paste enam digit dan memperbarui hitung mundur tanpa meminta status ke server setiap detik. Pengiriman melalui Telegram Bot API terpisah dari antrean pengingat approval. Mode awal `off` mengizinkan pengguna menautkan Telegram di Profil sebelum mengaktifkan OTP.
+Fitur memakai bot dan pengaitan chat pribadi Telegram yang sudah ada. Setelah kata sandi diterima, aplikasi langsung mengirim kode ke chat pribadi pengguna yang wajib OTP dan sudah tertaut. Pesan menampilkan enam digit dalam satu baris. Tombol **Salin Kode OTP** di bawah pesan menyalin keenam digit tanpa spasi. Halaman verifikasi menerima paste enam digit dan memperbarui hitung mundur tanpa meminta status ke server setiap detik. Pengiriman melalui Telegram Bot API terpisah dari antrean pengingat approval. Mode awal `off` mengizinkan pengguna menautkan Telegram di Profil sebelum mengaktifkan OTP.
 
 ## Tahapan deploy
 
