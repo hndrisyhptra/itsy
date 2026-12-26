@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\Concerns\AuthenticatesArea3;
 use Tests\TestCase;
 
@@ -75,9 +74,16 @@ class AccountRegistrationTest extends TestCase
         return $submission;
     }
 
-    private function pendingRegistration(): string
+    private function pendingRegistration(?array $requestedAccess = null): string
     {
-        $draft = $this->submit();
+        $draft = $this->submit($requestedAccess);
+        $this->verifyApplicantTelegram();
+
+        return $draft['id'];
+    }
+
+    private function verifyApplicantTelegram(): void
+    {
         $this->post('/daftar/tautan-baru')->assertRedirect('/daftar');
         $draft = session()->get(AccountRegistration::SESSION);
         $this->get('/daftar')->assertOk()->assertSee('Buka Bot Telegram');
@@ -92,8 +98,6 @@ class AccountRegistrationTest extends TestCase
         $this->post('/daftar/konfirmasi', ['registration_code' => $digits[0]])->assertRedirect('/daftar');
         $this->get('/daftar')->assertOk()->assertSee('menunggu persetujuan Superadmin');
         $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
-
-        return $draft['id'];
     }
 
     private function placement(): array
@@ -128,15 +132,19 @@ class AccountRegistrationTest extends TestCase
         $this->post('/akun/pengajuan/'.$id, $this->placement())->assertStatus(409);
         $user = User::where('username', 'pemohon')->firstOrFail();
         $this->assertTrue(Hash::check(self::PASSWORD, $user->password));
+        $this->assertTrue($user->registration_otp_required);
         $this->assertSame('FINANCE', app(AccountAccess::class)->context($user)['code']);
         $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'approved', 'decided_by' => $admin->getKey(), 'decision_channel' => 'web', 'applicant' => null]);
         $this->assertDatabaseHas('user_telegram_accounts', ['user_id' => $user->getKey(), 'telegram_username' => 'akun_uji']);
 
         Auth::logout();
-        config(['telegram_otp.mode' => 'required']);
         $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/login/telegram');
         $this->assertGuest();
+        $this->get('/dashboard')->assertRedirect('/login');
         Http::assertSent(fn ($request) => $request['chat_id'] === self::APPLICANT_CHAT && str_contains($request['text'], '<code>'));
+        preg_match('/<code>([0-9 ]+)<\/code>/', $this->lastTelegramText(), $otp);
+        $this->post('/login/telegram/verify', ['otp_code' => str_replace(' ', '', $otp[1])])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_telegram_approval_confirms_current_superadmin_binding_and_is_single_use(): void
@@ -184,7 +192,7 @@ class AccountRegistrationTest extends TestCase
         $this->travel(10)->minutes();
         $this->post('/daftar/konfirmasi', ['registration_code' => $digits[0]])->assertSessionHasErrors('registration_code')
             ->assertSessionMissing('_old_input.registration_code');
-        $this->assertDatabaseHas('account_registrations', ['id' => $draft['id'], 'status' => 'pending']);
+        $this->assertDatabaseHas('account_registrations', ['id' => $draft['id'], 'status' => 'linking']);
         $this->travel(7)->days();
         $this->artisan('area3:registration-prune')->assertSuccessful();
         $this->assertDatabaseMissing('account_registrations', ['id' => $draft['id']]);
@@ -193,34 +201,30 @@ class AccountRegistrationTest extends TestCase
         $this->get('/login')->assertOk()->assertDontSee('Daftar akun');
     }
 
-    public function test_web_registration_and_approval_work_without_a_bot_when_otp_is_not_required(): void
+    public function test_registration_requires_a_bot_but_existing_users_keep_the_current_global_otp_policy(): void
     {
         config(['telegram.token' => null, 'telegram.username' => null, 'telegram.webhook_secret' => null]);
         $admin = $this->asRole();
         Auth::logout();
-        $this->get('/daftar')->assertOk()->assertSee('Kirim pendaftaran');
-        $id = $this->submit()['id'];
-        $this->get('/daftar')->assertOk()->assertSee('menunggu persetujuan Superadmin')->assertDontSee('Hubungkan Telegram');
-        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'pending']);
-        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
-
-        config(['telegram_otp.mode' => 'required']);
-        try {
-            app(AccountRegistration::class)->decide($id, (int) $admin->getKey(), true, $this->placement());
-            $this->fail('OTP wajib harus menolak aktivasi tanpa pengaitan Telegram.');
-        } catch (HttpExceptionInterface $error) {
-            $this->assertSame(422, $error->getStatusCode());
-        }
-        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
-        config(['telegram_otp.mode' => 'off']);
-        $this->asRole();
-        $this->get('/akun/pengajuan/'.$id)->assertOk()->assertSee('Belum terverifikasi');
-        $this->post('/akun/pengajuan/'.$id, $this->placement())->assertRedirect('/akun/pengajuan');
-        $user = User::where('username', 'pemohon')->firstOrFail();
-        $this->assertDatabaseMissing('user_telegram_accounts', ['user_id' => $user->getKey()]);
-        Auth::logout();
-        $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/dashboard');
+        $this->get('/daftar')->assertOk()->assertSee('Registrasi belum tersedia.')->assertDontSee('Lanjut ke verifikasi Telegram');
+        $this->post('/daftar', [])->assertServiceUnavailable();
+        $this->assertDatabaseCount('account_registrations', 0);
+        $this->post('/login', ['username' => $admin->username, 'password' => 'password'])->assertRedirect('/dashboard');
         Http::assertNothingSent();
+    }
+
+    public function test_unverified_registration_stays_out_of_the_approval_queue(): void
+    {
+        $id = $this->submit($this->placement())['id'];
+        $this->get('/daftar/status')->assertOk()->assertSee('Verifikasi Telegram untuk mengirim pengajuan.');
+        $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])
+            ->assertRedirect('/login')->assertSessionHas('registration_linking', true);
+        $this->get('/login')->assertOk()->assertSee('Verifikasi Telegram belum selesai.');
+        $this->asRole();
+        $this->get('/akun/pengajuan')->assertOk()->assertDontSee('Pemohon Uji');
+        $this->post('/akun/pengajuan/'.$id, ['decision' => 'approve'])->assertConflict();
+        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'linking']);
+        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
     }
 
     public function test_registration_rejects_used_usernames_and_accepts_eight_character_passwords_with_letters_and_numbers(): void
@@ -301,7 +305,7 @@ class AccountRegistrationTest extends TestCase
     {
         $this->asRole();
         Auth::logout();
-        $id = $this->submit()['id'];
+        $id = $this->pendingRegistration();
         $this->asRole();
         $review = '/akun/pengajuan/'.$id;
         $input = array_replace($this->placement(), ['role' => 'ADMIN_KONSTRUKSI', 'unit' => 'OPERATION']);
@@ -324,7 +328,7 @@ class AccountRegistrationTest extends TestCase
     {
         $admin = $this->asRole();
         Auth::logout();
-        $id = $this->submit()['id'];
+        $id = $this->pendingRegistration();
         $this->get('/daftar/status')->assertOk()->assertSee('Pengajuan menunggu persetujuan Superadmin.');
         session()->forget(AccountRegistration::SESSION);
 
@@ -361,12 +365,12 @@ class AccountRegistrationTest extends TestCase
         $this->post('/daftar/konfirmasi', ['registration_code' => '000000'])->assertForbidden();
         $this->post('/daftar/tautan-baru')->assertForbidden();
         $this->get('/dashboard')->assertRedirect('/login');
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
 
         app(AccountRegistration::class)->decide($id, (int) $admin->getKey(), true, $this->placement());
         $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'approved', 'username_lookup' => null]);
         $this->get('/daftar/status')->assertOk()->assertSee('Akun disetujui.');
-        $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/dashboard');
+        $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/login/telegram');
     }
 
     public function test_registration_queues_private_notification_for_linked_superadmin_only(): void
@@ -385,15 +389,17 @@ class AccountRegistrationTest extends TestCase
         }
         Auth::logout();
         $id = $this->submit()['id'];
+        $this->assertSame(0, DB::table('jobs')->where('queue', 'area3-notifications')->count());
+        $this->verifyApplicantTelegram();
         $this->assertSame(1, DB::table('jobs')->where('queue', 'area3-notifications')->count());
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
 
         app()->call([new SendRegistrationNotification($id, (int) $admin->getKey(), (string) Str::uuid()), 'handle']);
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
         $job = new SendRegistrationNotification($id, (int) $admin->getKey(), $binding);
         $this->artisan('area3:work-notifications', ['--once' => true])->assertSuccessful();
         $this->assertSame(0, DB::table('jobs')->where('queue', 'area3-notifications')->count());
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request['chat_id'] === self::ADMIN_CHAT && ! ($request['protect_content'] ?? false)
             && str_contains($request['text'], $id) && ! str_contains($request['text'], 'DEMO-1234')
             && $request['reply_markup']['inline_keyboard'][0][0]['url'] === 'https://its.example.test/akun/pengajuan/'.$id
@@ -403,7 +409,7 @@ class AccountRegistrationTest extends TestCase
 
         app(AccountRegistration::class)->decide($id, (int) $admin->getKey(), true, $this->placement());
         app()->call([$job, 'handle']);
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
     }
 
     private function callbackButton(string $label): string
@@ -480,7 +486,7 @@ class AccountRegistrationTest extends TestCase
     public function test_operation_regional_approval_can_start_from_a_bot_notification_button(): void
     {
         $region = DB::table('regions')->where('is_active', true)->orderBy('name')->first();
-        $id = $this->submit(['role' => 'MGR_SS', 'unit' => 'OPERATION', 'scope' => 'REGION', 'region_id' => $region->id_region])['id'];
+        $id = $this->pendingRegistration(['role' => 'MGR_SS', 'unit' => 'OPERATION', 'scope' => 'REGION', 'region_id' => $region->id_region]);
         $this->menuAdmin();
         $this->tap('reg_open:'.$id);
         $this->assertStringContainsString('Manager SS / Operation', $this->lastTelegramText());
@@ -494,7 +500,7 @@ class AccountRegistrationTest extends TestCase
     {
         $access = array_replace($this->placement(), ['role' => 'ADMIN_KONSTRUKSI', 'unit' => 'KONSTRUKSI']);
         $this->get('/daftar')->assertOk()->assertSee('Cakupan akses')->assertSee('name="role"', false);
-        $id = $this->submit($access)['id'];
+        $id = $this->pendingRegistration($access);
         $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
         $this->asRole();
         $review = '/akun/pengajuan/'.$id;
@@ -506,7 +512,7 @@ class AccountRegistrationTest extends TestCase
 
     public function test_bot_can_reject_requested_access_after_explicit_confirmation(): void
     {
-        $id = $this->submit($this->placement())['id'];
+        $id = $this->pendingRegistration($this->placement());
         [$admin] = $this->menuAdmin();
         $this->tap('reg_open:'.$id);
         $this->tap($this->callbackButton('Tolak pengajuan'));

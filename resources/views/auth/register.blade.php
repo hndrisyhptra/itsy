@@ -10,16 +10,16 @@
             @if(!$ready)
                 <p class="form-intro">Form pendaftaran belum siap. Administrator perlu menjalankan migrasi registrasi.</p>
             @elseif($row?->status === 'approved')
-                <p class="access-notice" role="status">Akun disetujui. Masuk dengan username dan kata sandi yang Anda buat saat mendaftar.</p>
+                <p class="access-notice" role="status">Akun disetujui. Masuk dengan username dan kata sandi Anda. Kode OTP akan dikirim ke Telegram yang tertaut.</p>
             @elseif($row?->status === 'rejected' && !$retry)
                 <p class="access-notice" role="status">Pengajuan ditolak. Hubungi administrator bila perlu mendaftar kembali.</p>
                 <p class="registration-link field-help"><a href="{{ route('register', ['baru' => 1]) }}">Ajukan kembali</a></p>
             @elseif($open)
-                <p class="access-notice" role="status">Pengajuan menunggu persetujuan Superadmin.</p>
+                <p class="access-notice" role="status">{{ $row->status === 'linking' ? 'Verifikasi Telegram untuk mengirim pengajuan.' : 'Pengajuan menunggu persetujuan Superadmin.' }}</p>
                 @if($telegramVerified)
                     <p class="form-intro">Telegram sudah diverifikasi dan akan ikut tertaut saat akun disetujui.</p>
                 @elseif($telegramReady)
-                    <p class="form-intro">Anda bisa menautkan Telegram untuk verifikasi login. Jika OTP wajib, selesaikan pengaitan sebelum akun disetujui.</p>
+                    <p class="form-intro">Hubungkan Telegram dan masukkan kode verifikasi. Telegram ini akan menerima OTP setiap kali Anda login setelah akun disetujui.</p>
                     @if($deadline?->isFuture() && $row->attempts < 5)
                         @if($link)<p class="registration-link"><a class="access-button" href="{{ $link }}" target="_blank" rel="noopener noreferrer">Buka Bot Telegram</a></p>@endif
                         <form method="post" action="{{ route('register.confirm') }}" class="access-form" data-access-form>
@@ -35,13 +35,17 @@
                     @endif
                 @elseif(!$originalSession)
                     <p class="form-intro">Gunakan browser yang dipakai saat mendaftar jika perlu menautkan Telegram.</p>
+                @else
+                    <p class="form-intro">Verifikasi Telegram belum tersedia. Hubungi administrator.</p>
                 @endif
                 <p class="registration-link field-help"><a href="{{ route('register.status') }}">Muat ulang status</a></p>
             @elseif($statusOnly)
                 <p class="form-intro">{{ $row ? 'Masa berlaku pengajuan sudah habis. Silakan daftar kembali.' : 'Masukkan username dan kata sandi pendaftaran di halaman masuk untuk melihat status dari browser ini.' }}</p>
                 @if($row)<p class="registration-link"><a class="access-button" href="{{ route('register') }}">Daftar kembali</a></p>@endif
+            @elseif(!$canLink)
+                <p class="form-intro">Registrasi belum tersedia. Hubungi administrator untuk menyiapkan Telegram.</p>
             @else
-                <p class="form-intro">{{ $row && !$retry ? 'Pengajuan sebelumnya telah kedaluwarsa. Ajukan kembali.' : 'Silahkan isi data dan buat kata sandi. Akun aktif setelah disetujui oleh Admin' }}</p>
+                <p class="form-intro">{{ $row && !$retry ? 'Pengajuan sebelumnya telah kedaluwarsa. Ajukan kembali.' : 'Isi data, buat kata sandi, lalu verifikasi Telegram untuk mengajukan akun.' }}</p>
                 <form method="post" action="{{ route('register.start') }}" class="access-form" data-access-form data-registration-placement data-confirm="Ajukan pendaftaran akun dengan data ini?">
                     @csrf
                     <div class="access-field"><label for="name">Nama lengkap</label><input id="name" name="name" value="{{ old('name') }}" autocomplete="name" maxlength="120" required></div>
@@ -53,7 +57,7 @@
                     <div class="access-field"><label for="password">Kata sandi</label>@include('auth.password', ['autocomplete'=>'new-password','minimum'=>$passwordMinimum])</div>
                     <div class="access-field"><label for="password_confirmation">Ulangi kata sandi</label>@include('auth.password', ['field'=>'password_confirmation','autocomplete'=>'new-password','minimum'=>$passwordMinimum])</div>
                     <p id="password-help" class="field-help">Minimal {{ $passwordMinimum }} karakter dengan huruf dan angka.</p>
-                    <button class="access-button primary" data-submit-label="Menyimpan pengajuan…" type="submit">Kirim pendaftaran</button>
+                    <button class="access-button primary" data-submit-label="Menyimpan data…" type="submit">Lanjut ke verifikasi Telegram</button>
                 </form>
                 <p class="registration-link field-help">Sudah mendaftar? <a href="{{ route('register.status') }}">Cek status pendaftaran</a></p>
             @endif

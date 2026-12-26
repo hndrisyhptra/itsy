@@ -26,7 +26,7 @@ class AccountController extends Controller
         $input = $request->validate(['q' => 'sometimes|nullable|string|max:150', 'per_page' => 'sometimes|integer|in:10,20,50,100', 'page' => 'sometimes|integer|min:1|max:1000000']);
         $search = trim($input['q'] ?? '');
         $perPage = (int) ($input['per_page'] ?? 20);
-        $query = User::query();
+        $query = User::query()->whereNull('account_deleted_at');
         if ($search !== '') {
             $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
             $roles = array_keys(array_filter(AccountAccess::ROLES, fn ($label) => str_contains(Str::lower($label), Str::lower($search))));
@@ -47,6 +47,7 @@ class AccountController extends Controller
     public function edit(Request $request, ?User $user = null)
     {
         $this->authorizeAdmin($request);
+        abort_if($user?->account_deleted_at, 404);
 
         return view('auth.account-form', ['account' => $user, 'context' => $user ? app(AccountAccess::class)->context($user, false) : null,
             'roles' => AccountAccess::ROLES] + app(AccountPlacement::class)->options());
@@ -55,6 +56,7 @@ class AccountController extends Controller
     public function save(Request $request, AccountAccess $access, ?User $user = null)
     {
         $this->authorizeAdmin($request);
+        abort_if($user?->account_deleted_at, 404);
         $request->merge(['email' => Str::lower((string) $request->input('email')), 'username' => Str::lower((string) $request->input('username'))]);
         $placement = app(AccountPlacement::class);
         $input = $request->validate(['name' => 'required|string|max:255', 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user?->getKey(), 'id_user')],
@@ -79,6 +81,7 @@ class AccountController extends Controller
         }
         Cache::lock('area3-account-provisioning', 15)->block(5, fn () => DB::transaction(function () use ($input, $user, $access) {
             $account = $user ? User::whereKey($user->getKey())->lockForUpdate()->firstOrFail() : new User;
+            abort_if($account->account_deleted_at, 404);
             $account->name = trim($input['name']);
             $account->email = Str::lower($input['email']);
             if (array_key_exists('jabatan', $input)) {
@@ -97,5 +100,27 @@ class AccountController extends Controller
         }));
 
         return redirect()->route('accounts.index')->with('status', 'Akun dan penugasan Branch telah disimpan.');
+    }
+
+    public function destroy(Request $request, User $user, AccountAccess $access)
+    {
+        $this->authorizeAdmin($request);
+        $actorId = $request->user()->getKey();
+        abort_if($user->is($request->user()), 422, 'Anda tidak dapat menghapus akun sendiri.');
+
+        Cache::lock('area3-account-provisioning', 15)->block(5, fn () => DB::transaction(function () use ($actorId, $user, $access) {
+            $actor = User::whereKey($actorId)->lockForUpdate()->firstOrFail();
+            abort_unless(($access->context($actor)['code'] ?? null) === 'SUPERADMIN', 403);
+
+            $account = User::whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            if ($account->account_deleted_at === null) {
+                $account->account_deleted_at = now();
+                $account->active = false;
+                $account->remember_token = null;
+                $account->save();
+            }
+        }, 3));
+
+        return redirect()->route('accounts.index')->with('status', 'Akun dihapus dari daftar. Akses login dicabut.');
     }
 }

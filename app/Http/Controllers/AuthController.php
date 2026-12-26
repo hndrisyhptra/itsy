@@ -61,16 +61,18 @@ class AuthController extends Controller
         }, 200000);
         if (! $user) {
             $session = $request->session()->get(AccountRegistration::SESSION, []);
-            $pendingId = $accountExists ? null : $registrations->pendingIdForCredentials(
+            $registration = $accountExists ? null : $registrations->pendingForCredentials(
                 $input['username'], $input['password'], $session['id'] ?? null,
             );
-            if ($pendingId !== null) {
+            if ($registration !== null) {
+                $pendingId = $registration->id;
                 RateLimiter::clear($key);
                 $request->session()->regenerate(true);
                 $request->session()->put(AccountRegistration::SESSION,
                     ($session['id'] ?? null) === $pendingId ? $session : ['id' => $pendingId, 'status_only' => true]);
 
-                return redirect()->route('login')->with('registration_pending', true)->withInput(['username' => $input['username']]);
+                return redirect()->route('login')->with('registration_pending', true)
+                    ->with('registration_linking', $registration->status === 'linking')->withInput(['username' => $input['username']]);
             }
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['username' => 'Username atau kata sandi tidak sesuai, atau akun belum memiliki akses aktif.']);

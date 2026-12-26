@@ -24,6 +24,10 @@ final class TelegramLoginVerification
 
     public static function required(User $user): bool
     {
+        if ($user->registration_otp_required) {
+            return true;
+        }
+
         $policy = TelegramOtpPolicy::current(request());
 
         return match ($policy['mode']) {

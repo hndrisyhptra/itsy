@@ -51,6 +51,8 @@ class User extends Authenticatable
     {
         return [
             'active' => 'boolean',
+            'registration_otp_required' => 'boolean',
+            'account_deleted_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];

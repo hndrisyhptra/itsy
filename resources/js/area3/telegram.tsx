@@ -120,7 +120,7 @@ function TelegramOtpSettings({ data, disabled, save }: {
   const modeLabel = { off: 'Nonaktif', pilot: 'Pilot', required: 'Wajib untuk semua akun' };
   const selectedIds = new Set(selected);
 
-  return <Card title="OTP Login Telegram" subtitle="Verifikasi dua langkah melalui chat pribadi.">
+  return <Card title="OTP Login Telegram" subtitle="Akun baru dari registrasi selalu memakai OTP Telegram.">
     <div className="stack">
       <div className="actions">
         <Badge>{modeLabel[data.policy.mode]}</Badge>
@@ -142,7 +142,7 @@ function TelegramOtpSettings({ data, disabled, save }: {
         }, 'Simpan mode login OTP “' + modeLabel[mode] + '”?');
         setPassword('');
       }}>
-        <Field label="Mode OTP" hint={data.policy.source === 'server' ? 'Mode saat ini berasal dari konfigurasi server.' : 'Perubahan berlaku pada permintaan berikutnya.'}>
+        <Field label="Mode OTP global" hint={data.policy.source === 'server' ? 'Mode saat ini berasal dari konfigurasi server.' : 'Perubahan berlaku pada permintaan berikutnya.'}>
           <select value={mode} disabled={locked} onChange={event => {
             const next = event.target.value as OtpMode;
             setMode(next);

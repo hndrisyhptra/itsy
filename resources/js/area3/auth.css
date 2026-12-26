@@ -52,3 +52,6 @@
 
 .registration-link{margin-top:14px}
 [data-registration-placement] .access-field[hidden]{display:none}
+.account-icon-actions { display:flex; align-items:center; gap:6px; }
+.account-icon-actions .account-icon-button { display:grid; width:36px; min-width:36px; height:36px; min-height:36px; padding:0; place-items:center; }
+.account-icon-actions .account-icon-delete { color:#b42318; }

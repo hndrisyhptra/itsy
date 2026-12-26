@@ -27,16 +27,17 @@ final class AccountRegistrationController extends Controller
         $originalSession = ! ($session['status_only'] ?? false);
         $open = $row && in_array($row->status, ['linking', 'pending'], true) && now()->lt($row->expires_at);
         $telegramVerified = $open && $service->telegramVerified($row);
-        $telegramReady = $open && $originalSession && ! $telegramVerified && AccountRegistration::telegramReady();
+        $canLink = $ready && AccountRegistration::telegramReady();
+        $telegramReady = $open && $originalSession && ! $telegramVerified && $canLink;
         $deadline = $telegramReady ? $service->telegramDeadline($row) : null;
         $link = $deadline?->isFuture() && $row->link_hash && isset($session['token'])
             ? 'https://t.me/'.config('telegram.username').'?start=reg_'.$session['token'] : null;
         $retry = $row?->status === 'rejected' && $request->boolean('baru');
 
-        $showForm = $ready && ! $open && ! $statusOnly && $row?->status !== 'approved'
+        $showForm = $canLink && ! $open && ! $statusOnly && $row?->status !== 'approved'
             && ($row?->status !== 'rejected' || $retry);
 
-        return view('auth.register', compact('ready', 'row', 'open', 'telegramVerified', 'telegramReady', 'deadline', 'link', 'retry', 'statusOnly', 'originalSession') + [
+        return view('auth.register', compact('ready', 'row', 'open', 'telegramVerified', 'telegramReady', 'deadline', 'link', 'retry', 'statusOnly', 'originalSession', 'canLink') + [
             'passwordMinimum' => self::PASSWORD_MINIMUM,
         ] + ($showForm ? $this->placementOptions($service) : []));
     }
@@ -44,6 +45,7 @@ final class AccountRegistrationController extends Controller
     public function start(Request $request, AccountRegistration $service)
     {
         abort_unless(AccountRegistration::ready(), 503, 'Migrasi registrasi belum diterapkan.');
+        abort_unless(AccountRegistration::telegramReady(), 503, 'Registrasi belum tersedia. Hubungi administrator untuk menyiapkan Telegram.');
         foreach (['username', 'email'] as $field) {
             if (is_string($value = $request->input($field))) {
                 $request->merge([$field => Str::lower($value)]);
@@ -59,7 +61,7 @@ final class AccountRegistrationController extends Controller
         ] + $this->placementRules($service, required: true));
         $current = $request->session()->get(AccountRegistration::SESSION);
         $row = $current ? $service->submission($current['id'], ['status', 'expires_at']) : null;
-        abort_if($row && $row->status === 'pending' && now()->lt($row->expires_at), 409, 'Pengajuan aktif sedang ditinjau.');
+        abort_if($row && in_array($row->status, ['linking', 'pending'], true) && now()->lt($row->expires_at), 409, 'Selesaikan pengajuan yang masih aktif.');
         $conflicts = $service->identityConflicts($input);
         if ($conflicts) {
             throw ValidationException::withMessages(array_intersect_key([

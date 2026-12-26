@@ -14,7 +14,7 @@ Di bagian **Teks pesan OTP**, Superadmin dapat mengubah judul dan kalimat pembuk
 
 Operator dapat memakai `AREA3_TELEGRAM_OTP_FORCE_ENV=true` untuk sementara kembali memilih kebijakan dari .env ketika pemulihan melalui menu tidak memungkinkan. Muat ulang konfigurasi Laravel setelah mengaktifkan atau melepas override. `php artisan area3:telegram-otp-status` menunjukkan sumber mode dan jumlah akun tertaut. Status koneksi tidak menggantikan uji pengiriman nyata.
 
-Mode `off` menghentikan penegakan OTP secara menyeluruh. Peralihan darurat ke mode ini adalah keputusan operator keamanan server karena semua login kembali memakai kata sandi. Gangguan Telegram sendiri tidak memberi bypass bagi pengguna. Pertahankan app key, token bot, dan keamanan akses SSH sesuai prosedur organisasi.
+Mode `off` menonaktifkan kewajiban OTP global. Akun baru yang dibuat melalui registrasi tetap diwajibkan memakai OTP berdasarkan pengaturan akun. Gangguan Telegram sendiri tidak memberi bypass bagi pengguna. Pertahankan app key, token bot, dan keamanan akses SSH sesuai prosedur organisasi.
 
 ## Pendaftaran dan pemulihan setelah OTP diwajibkan
 

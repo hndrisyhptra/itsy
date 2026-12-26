@@ -71,14 +71,13 @@ final class AccountRegistration
         $applicant['requested_access'] = ['input' => $access, 'label' => $placement['label']];
 
         $row = [
-            'id' => $id, 'status' => 'pending', 'applicant' => Crypt::encryptString(json_encode($applicant, JSON_THROW_ON_ERROR)),
+            'id' => $id, 'status' => 'linking', 'applicant' => Crypt::encryptString(json_encode($applicant, JSON_THROW_ON_ERROR)),
             'created_at' => now(), 'expires_at' => now()->addDays(7),
         ];
         if (Schema::hasColumn('account_registrations', 'username_lookup')) {
             $row['username_lookup'] = self::usernameLookup($input['username']);
         }
         DB::table('account_registrations')->insert($row);
-        $this->queueSuperadminNotification($id);
 
         return ['id' => $id];
     }
@@ -113,7 +112,7 @@ final class AccountRegistration
         return hash_hmac('sha256', 'registration-username:'.Str::lower($username), (string) config('app.key'));
     }
 
-    public function pendingIdForCredentials(string $username, string $password, ?string $sessionId): ?string
+    public function pendingForCredentials(string $username, string $password, ?string $sessionId): ?object
     {
         if (! self::enabled() || strlen($password) > 72 || str_contains($password, "\0")) {
             return null;
@@ -127,9 +126,9 @@ final class AccountRegistration
         $open = DB::table('account_registrations')->useWritePdo()->whereIn('status', ['pending', 'linking'])
             ->where('expires_at', '>', now())->whereNotNull('applicant');
         if ($sessionId) {
-            $row = (clone $open)->where('id', $sessionId)->first(['id', 'applicant']);
+            $row = (clone $open)->where('id', $sessionId)->first(['id', 'status', 'applicant']);
             if ($row && $this->matchesCredentials($row, $username, $password)) {
-                return $row->id;
+                return $row;
             }
         }
 
@@ -137,10 +136,10 @@ final class AccountRegistration
             // Bound decryption and password verification even when a username has multiple submissions.
             $rows = $open->where('username_lookup', self::usernameLookup($username))
                 ->when($sessionId, fn ($query) => $query->where('id', '<>', $sessionId))
-                ->orderByDesc('expires_at')->orderByDesc('id')->limit(3)->get(['id', 'applicant']);
+                ->orderByDesc('expires_at')->orderByDesc('id')->limit(3)->get(['id', 'status', 'applicant']);
             foreach ($rows as $row) {
                 if ($this->matchesCredentials($row, $username, $password)) {
-                    return $row->id;
+                    return $row;
                 }
             }
         }
@@ -197,7 +196,10 @@ final class AccountRegistration
 
     public function telegramDeadline(object $row): ?Carbon
     {
-        $expires = $row->telegram_link_expires_at ?? ($row->status === 'linking' ? $row->expires_at : null);
+        $expires = $row->telegram_link_expires_at;
+        if ($expires === null && $row->status === 'linking' && ($row->link_hash || $row->code_hash)) {
+            $expires = $row->expires_at;
+        }
 
         return $expires ? Carbon::parse($expires) : null;
     }
@@ -232,26 +234,31 @@ final class AccountRegistration
 
     public function confirm(string $id, string $code): bool
     {
-        return DB::transaction(function () use ($id, $code) {
+        $status = DB::transaction(function () use ($id, $code) {
             $query = DB::table('account_registrations')->where('id', $id);
             $row = $query->lockForUpdate()->first();
             if (! $row || ! in_array($row->status, ['linking', 'pending'], true) || ! $row->code_hash || $row->attempts >= 5
                 || ! Carbon::parse($row->expires_at)->isFuture() || ! $this->telegramDeadline($row)?->isFuture()) {
-                return false;
+                return null;
             }
             if (! hash_equals($row->code_hash, $this->codeHash($id, $code))) {
                 $query->increment('attempts');
 
-                return false;
+                return null;
             }
             if (DB::table('user_telegram_accounts')->where('chat_hash', $row->chat_hash)->exists()) {
-                return false;
+                return null;
             }
             $query->update(['status' => 'pending', 'code_hash' => null, 'telegram_link_expires_at' => null,
                 'expires_at' => $row->status === 'linking' ? now()->addDays(7) : $row->expires_at]);
 
-            return true;
+            return $row->status;
         });
+        if ($status === 'linking') {
+            $this->queueSuperadminNotification($id);
+        }
+
+        return $status !== null;
     }
 
     private function telegramLink(string $token, string $chat, array $from): void
@@ -351,36 +358,32 @@ final class AccountRegistration
 
             $userId = null;
             if ($approve) {
-                $linked = $this->telegramVerified($row);
-                $policy = $linked ? null : TelegramOtpPolicy::current();
-                abort_if($policy && ! in_array($policy['mode'], ['off', 'pilot'], true), 422,
-                    'OTP wajib. Pemohon perlu menautkan Telegram melalui halaman pendaftaran sebelum akunnya dapat disetujui.');
+                abort_unless($this->telegramVerified($row), 422,
+                    'Pemohon harus memverifikasi Telegram sebelum akun dapat disetujui.');
+                abort_unless(TelegramOtpPolicy::botConfigured(), 422, 'Konfigurasi bot Telegram diperlukan untuk OTP akun baru.');
                 $access = app(AccountAccess::class);
                 $applicant = $this->applicant($row);
                 $placement = $this->placement($applicant['requested_access']['input'] ?? $input);
                 abort_if($this->identityConflicts($applicant, includeEmail: true)
-                    || ($linked && DB::table('user_telegram_accounts')->where('chat_hash', $row->chat_hash)->exists()), 409, 'Identitas atau akun Telegram sudah digunakan.');
+                    || DB::table('user_telegram_accounts')->where('chat_hash', $row->chat_hash)->exists(), 409, 'Identitas atau akun Telegram sudah digunakan.');
                 $user = new User;
                 $user->fill(array_diff_key($applicant, ['password' => true, 'requested_access' => true]) + array_intersect_key($placement, array_flip(['id_regions', 'id_branch'])));
                 $user->setRawAttributes($user->getAttributes() + ['password' => $applicant['password']]);
                 $user->access_scope = $placement['access_scope'];
                 $user->work_unit_id = $placement['work_unit_id'];
                 $user->active = true;
+                $user->registration_otp_required = true;
                 $user->save();
                 $userId = $user->getKey();
-                abort_if($policy && $policy['mode'] === 'pilot' && in_array((int) $userId, $policy['pilot_user_ids'], true),
-                    422, 'OTP wajib untuk akun pilot ini. Pemohon perlu menautkan Telegram terlebih dahulu.');
                 $access->assign($user, $placement['role'], $placement['branches']);
                 abort_unless($access->context($user), 422, 'Penugasan akun belum valid.');
-                if ($linked) {
-                    DB::table('user_telegram_accounts')->insert([
-                        'id_user_telegram' => (string) Str::uuid(), 'user_id' => $userId,
-                        'chat_hash' => $row->chat_hash, 'chat_cipher' => $row->chat_cipher,
-                        'telegram_name' => $row->telegram_name, 'telegram_username' => $row->telegram_username,
-                        'binding_version' => (string) Str::uuid(), 'confirmed_at' => now(), 'blocked' => false,
-                        'created_at' => now(), 'updated_at' => now(),
-                    ]);
-                }
+                DB::table('user_telegram_accounts')->insert([
+                    'id_user_telegram' => (string) Str::uuid(), 'user_id' => $userId,
+                    'chat_hash' => $row->chat_hash, 'chat_cipher' => $row->chat_cipher,
+                    'telegram_name' => $row->telegram_name, 'telegram_username' => $row->telegram_username,
+                    'binding_version' => (string) Str::uuid(), 'confirmed_at' => now(), 'blocked' => false,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
             }
 
             $decision = [

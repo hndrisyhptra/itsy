@@ -62,6 +62,7 @@ Route::middleware([PrivatePrototype::class, ExpireAuthenticatedSession::class])-
         Route::post('/akun', [AccountController::class, 'save'])->name('accounts.store');
         Route::get('/akun/{user}/edit', [AccountController::class, 'edit'])->name('accounts.edit');
         Route::put('/akun/{user}', [AccountController::class, 'save'])->name('accounts.update');
+        Route::delete('/akun/{user}', [AccountController::class, 'destroy'])->name('accounts.destroy');
         Route::get('/api/finance/payments', FinancePaymentCatalogController::class)->middleware('throttle:120,1');
         Route::match(['get', 'post'], '/api/finance/spk/{spk}/payee', [FinanceDocumentController::class, 'payee'])->where('spk', '[a-zA-Z0-9-]{3,100}')->middleware('throttle:60,1');
         Route::match(['get', 'post'], '/api/finance/terms/{term}/kasbon', [FinanceDocumentController::class, 'kasbon'])->where('term', '[a-zA-Z0-9-]{3,100}')->middleware('throttle:60,1');

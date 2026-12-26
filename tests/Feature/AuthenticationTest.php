@@ -157,6 +157,28 @@ class AuthenticationTest extends TestCase
         $this->put('/akun/'.$admin->getKey(), $input)->assertForbidden();
     }
 
+    public function test_account_deletion_requires_superadmin_and_preserves_historical_references(): void
+    {
+        $target = $this->asRole('Finance');
+        $path = '/akun/'.$target->getKey();
+        $this->delete($path)->assertForbidden();
+
+        $admin = $this->asRole();
+        $this->get('/akun')->assertOk()->assertSee('title="Edit akun"', false)->assertSee('title="Hapus akun"', false);
+        $this->delete('/akun/'.$admin->getKey())->assertUnprocessable();
+        $this->delete($path)->assertRedirect('/akun');
+        $this->assertNotNull($target->fresh()->account_deleted_at);
+        $this->assertFalse($target->fresh()->active);
+        $this->assertDatabaseHas('user_assignments', ['user_id' => $target->getKey()]);
+        $this->get('/akun')->assertOk()->assertDontSee($target->username);
+        $this->get($path.'/edit')->assertNotFound();
+        $this->put($path, ['active' => true])->assertNotFound();
+
+        $this->actingAs($target->fresh())->getJson('/api/prototype/state')->assertUnauthorized();
+        $this->post('/login', ['username' => $target->username, 'password' => 'password'])->assertSessionHasErrors('username');
+        $this->assertGuest();
+    }
+
     public function test_managed_accounts_accept_six_character_passwords_and_reject_shorter_or_unconfirmed_values(): void
     {
         $this->asRole();

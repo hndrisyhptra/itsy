@@ -16,12 +16,15 @@
         <tr><th scope="row">Telegram</th><td>@if($row->telegram_verified) {{ $row->telegram_name }} @if($row->telegram_username) (&#64;{{ $row->telegram_username }})@endif @else Belum terverifikasi @endif</td></tr>
         <tr><th scope="row">ID pengajuan</th><td><code>{{ $row->id }}</code></td></tr>
     </tbody></table></div>
+    @if(!$row->telegram_verified)
+        <p class="access-notice">Pemohon perlu memverifikasi Telegram sebelum akun dapat disetujui.</p>
+    @endif
     <form class="access-form account-form" method="post" action="{{ route('accounts.registrations.decide', $row->id) }}" data-access-form data-registration-placement data-confirm="Setujui identitas dan penugasan ini untuk mengaktifkan akun?">
         @csrf<input type="hidden" name="decision" value="approve">
         @if($requestedAccess === null)
             @include('auth.registration-placement')
         @endif
-        <div class="account-form-actions"><button type="submit" class="access-button primary" data-submit-label="Menyetujui…">Setujui dan aktifkan akun</button></div>
+        <div class="account-form-actions"><button type="submit" class="access-button primary" @if($row->telegram_verified) data-submit-label="Menyetujui…" @else disabled @endif>Setujui dan aktifkan akun</button></div>
     </form>
     <form class="access-form" method="post" action="{{ route('accounts.registrations.decide', $row->id) }}" data-access-form data-confirm="Tolak pengajuan akun ini?">
         @csrf<input type="hidden" name="decision" value="reject">

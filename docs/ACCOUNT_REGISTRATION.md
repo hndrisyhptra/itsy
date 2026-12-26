@@ -1,10 +1,10 @@
 # Registrasi akun IT’S
 
-Registrasi diajukan melalui **Daftar akun** di web. Pemohon mengisi identitas kerja, membuat kata sandi, dan memilih peran, unit kerja, serta cakupan Branch atau Region. Pilihan tersebut menjadi permintaan akses yang baru diberikan setelah disetujui Superadmin. Pengajuan langsung masuk ke daftar Superadmin dan dapat ditinjau hingga 7 hari. Email dan NIK merupakan data yang diperiksa Superadmin melalui sumber internal perusahaan.
+Registrasi diajukan melalui **Daftar akun** di web. Pemohon mengisi identitas kerja, membuat kata sandi, dan memilih peran, unit kerja, serta cakupan Branch atau Region. Pilihan tersebut menjadi permintaan akses yang baru diberikan setelah disetujui Superadmin. Email dan NIK merupakan data yang diperiksa Superadmin melalui sumber internal perusahaan.
 
-Jika bot sudah dikonfigurasi, pemohon dapat memilih **Hubungkan Telegram** dari halaman status pendaftaran. Tekan Start pada bot dan masukkan kode di web. Tautan dan kode pengaitan berlaku 10 menit. Telegram membuktikan kendali atas akun chat; pengaitan tidak diperlukan untuk mengirim pendaftaran.
+Pemohon wajib memilih **Hubungkan Telegram** pada halaman pendaftaran, menekan Start pada bot, lalu memasukkan kode di web. Tautan dan kode pengaitan berlaku 10 menit. Setelah kode benar, pengajuan masuk ke daftar Superadmin dan dapat ditinjau hingga 7 hari. Form registrasi tersedia setelah bot dikonfigurasi.
 
-Akun baru dibuat saat persetujuan. Penyimpanan akun, penugasan, pengaitan Telegram yang sudah diverifikasi, dan keputusan dilakukan dalam satu transaksi. Jika OTP wajib untuk pemohon, akun hanya bisa diaktifkan setelah Telegram terverifikasi. Pada mode Nonaktif atau untuk akun di luar Pilot, Superadmin bisa menyetujui lewat web meski bot belum dikonfigurasi. Role Superadmin tetap dikelola melalui alur administrasi akun.
+Akun baru dibuat saat persetujuan. Penyimpanan akun, penugasan, pengaitan Telegram yang sudah diverifikasi, kewajiban OTP per akun, dan keputusan dilakukan dalam satu transaksi. Akun hasil registrasi menerima OTP di Telegram setiap kali login dengan kata sandi benar, termasuk saat mode global Nonaktif atau Pilot. Akun lama dan akun yang dibuat manual mengikuti kebijakan OTP global. Role Superadmin tetap dikelola melalui alur administrasi akun.
 
 Pemohon dapat membuka **Daftar akun → Cek status pendaftaran**. Saat mencoba login dengan kata sandi pendaftaran yang benar sebelum disetujui, pemohon melihat pemberitahuan **Akun belum disetujui** dan tautan status. Browser lain hanya diberi akses baca status; pengaitan Telegram tetap dilakukan dari browser pendaftaran. Pengecekan lintas browser memakai indeks HMAC username untuk mencari pengajuan yang masih aktif, lalu memverifikasi hash kata sandi. Login akun yang sudah dibuat tidak membaca tabel registrasi. Indeks pengajuan dibersihkan saat keputusan disimpan.
 
@@ -41,8 +41,12 @@ Gunakan `php artisan area3:telegram-webhook --check` untuk memeriksa konfigurasi
 
 ## Deploy ke dua instalasi
 
-- Pull versi yang sama di `its.telkomakses-area3.id` dan `its.telkomakses-borneo.id`, jalankan migrasi aplikasi `php artisan migrate --force`, termasuk `2026_12_25_000003_add_username_lookup_to_account_registrations.php` untuk cek status lintas browser, lalu build/deploy aset dan segarkan cache sesuai prosedur masing-masing server.
+- Pull versi yang sama di `its.telkomakses-area3.id` dan `its.telkomakses-borneo.id`, jalankan `php artisan migrate --force`, termasuk migrasi `2026_12_26_000001_add_registration_otp_and_account_deletion_to_users`. Build ulang aset dan segarkan cache sesuai prosedur masing-masing server.
 - Gunakan database `its` **terpisah di masing-masing server**, `APP_KEY`, sesi, dan konfigurasi Telegram masing-masing. Pemeriksaan migrasi saat ini mensyaratkan nama database `its`. Untuk Area 4, siapkan master Branch/Region yang sesuai dan akun Superadmin sebelum menerima registrasi.
-- `ACCOUNT_REGISTRATION_ENABLED=true` adalah default. Registrasi dan persetujuan web dapat berjalan sebelum bot Area 4 siap selama OTP belum diwajibkan untuk akun tersebut. Ikuti [panduan worker dan bot IT’S Area 4](AREA4_WORKERS_TELEGRAM.md) untuk menyiapkan Supervisor, webhook, dan pengujian OTP serta persetujuan registrasi.
+- `ACCOUNT_REGISTRATION_ENABLED=true` adalah default. Registrasi membutuhkan bot Telegram yang sudah dikonfigurasi. Ikuti [panduan worker dan bot IT’S Area 4](AREA4_WORKERS_TELEGRAM.md) untuk menyiapkan Supervisor, webhook, dan pengujian OTP serta persetujuan registrasi.
 - Untuk notifikasi registrasi, pastikan worker `area3-notifications` berjalan dan restart proses tersebut setelah deploy agar memuat kode baru. Pada server yang memasang stub Supervisor bawaan, periksa dengan `supervisorctl status area3-notifications`. Perubahan notifikasi menggunakan skema database yang sudah ada.
 - Pengajuan sementara dienkripsi, kata sandi disimpan sebagai hash, dan payload sensitif dihapus ketika keputusan selesai. Scheduler Laravel menjalankan pembersihan pengajuan kedaluwarsa setiap hari, maksimal 1.000 baris per eksekusi. Perintah manual `php artisan area3:registration-prune`.
+
+## Kelola akun pengguna
+
+Ikon **Edit akun** membuka formulir akun. Ikon **Hapus akun** meminta konfirmasi Superadmin, mencabut akses login, dan mengeluarkan akun dari daftar. Data akun dan penugasan tetap tersimpan agar riwayat proyek, pembayaran, dan approval dapat merujuk ke pengguna semula. Superadmin tidak dapat menghapus akun yang sedang dipakainya.

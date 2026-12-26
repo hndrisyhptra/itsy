@@ -10,9 +10,9 @@
             @include('auth.errors')
             @if(session('registration_pending'))
                 <div class="access-notice" role="alert" tabindex="-1" data-error-summary>
-                    <strong>Akun belum disetujui.</strong>
+                    <strong>{{ session('registration_linking') ? 'Verifikasi Telegram belum selesai.' : 'Akun belum disetujui.' }}</strong>
                     <p>
-                        Pengajuan Anda masih menunggu persetujuan admin.<br>
+                        {{ session('registration_linking') ? 'Selesaikan verifikasi dari browser pendaftaran.' : 'Pengajuan Anda masih menunggu persetujuan admin.' }}<br>
                         Jika Urgent bisa hubungi
                         <a href="https://t.me/hndrisyhptra" target="_blank" rel="noopener noreferrer">@hndrisyhptra</a> /
                         <a href="https://t.me/aufardp" target="_blank" rel="noopener noreferrer">@aufardp</a>
