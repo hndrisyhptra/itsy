@@ -56,15 +56,23 @@ class AccountRegistrationTest extends TestCase
         return Http::recorded()->last()[0]['text'];
     }
 
-    private function submit(): array
+    private function submit(?array $requestedAccess = null): array
     {
         $this->post('/daftar', [
             'name' => 'Pemohon Uji', 'email' => 'Pemohon@work.example', 'username' => 'Pemohon',
             'nik' => 'DEMO-1234', 'jabatan' => 'Petugas', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
-            'role' => 'SUPERADMIN',
-        ])->assertRedirect('/daftar');
+        ] + ($requestedAccess ?? $this->placement()))->assertRedirect('/daftar');
 
-        return session()->get(AccountRegistration::SESSION);
+        $submission = session()->get(AccountRegistration::SESSION);
+        if ($requestedAccess === null) {
+            // Exercise previously submitted requests that have no requested access.
+            $row = DB::table('account_registrations')->where('id', $submission['id']);
+            $applicant = app(AccountRegistration::class)->applicant($row->first(['applicant']));
+            unset($applicant['requested_access']);
+            $row->update(['applicant' => Crypt::encryptString(json_encode($applicant, JSON_THROW_ON_ERROR))]);
+        }
+
+        return $submission;
     }
 
     private function pendingRegistration(): string
@@ -128,7 +136,7 @@ class AccountRegistrationTest extends TestCase
         config(['telegram_otp.mode' => 'required']);
         $this->post('/login', ['username' => 'pemohon', 'password' => self::PASSWORD])->assertRedirect('/login/telegram');
         $this->assertGuest();
-        Http::assertSent(fn ($request) => $request['chat_id'] === self::APPLICANT_CHAT && str_contains($request['text'], '<pre>'));
+        Http::assertSent(fn ($request) => $request['chat_id'] === self::APPLICANT_CHAT && str_contains($request['text'], '<code>'));
     }
 
     public function test_telegram_approval_confirms_current_superadmin_binding_and_is_single_use(): void
@@ -221,7 +229,7 @@ class AccountRegistrationTest extends TestCase
         $input = [
             'name' => 'Pemohon Uji', 'email' => 'pemohon@work.example', 'username' => 'pemohon',
             'nik' => 'DEMO-1234', 'password' => 'Huruf123', 'password_confirmation' => 'Huruf123',
-        ];
+        ] + $this->placement();
 
         $this->post('/daftar', array_replace($input, ['username' => 'SUDAH_ADA']))
             ->assertSessionHasErrors(['username' => 'Tidak bisa daftar karena username sudah terpakai.']);
@@ -235,13 +243,23 @@ class AccountRegistrationTest extends TestCase
         $this->assertDatabaseCount('account_registrations', 1);
     }
 
+    public function test_registration_rejects_invalid_requested_access(): void
+    {
+        $input = ['name' => 'Pemohon Uji', 'email' => 'pemohon@work.example', 'username' => 'pemohon',
+            'nik' => 'DEMO-1234', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ] + $this->placement();
+        $this->post('/daftar', array_replace($input, ['role' => 'SUPERADMIN']))->assertSessionHasErrors('role');
+        $this->post('/daftar', array_replace($input, ['role' => 'MGR_SS']))->assertSessionHasErrors('access');
+        $this->assertDatabaseCount('account_registrations', 0);
+    }
+
     public function test_registration_rejects_nik_and_username_conflicts_in_one_indexed_read(): void
     {
         User::factory()->create(['username' => 'sudah_ada', 'nik' => '000123', 'active' => false]);
         $input = [
             'name' => 'Pemohon Uji', 'email' => 'pemohon@work.example', 'username' => 'SUDAH_ADA',
             'nik' => '000123', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
-        ];
+        ] + $this->placement();
         DB::flushQueryLog();
         DB::enableQueryLog();
         $this->post('/daftar', $input)->assertSessionHasErrors([
@@ -461,20 +479,44 @@ class AccountRegistrationTest extends TestCase
 
     public function test_operation_regional_approval_can_start_from_a_bot_notification_button(): void
     {
-        $id = $this->submit()['id'];
+        $region = DB::table('regions')->where('is_active', true)->orderBy('name')->first();
+        $id = $this->submit(['role' => 'MGR_SS', 'unit' => 'OPERATION', 'scope' => 'REGION', 'region_id' => $region->id_region])['id'];
         $this->menuAdmin();
         $this->tap('reg_open:'.$id);
-        $this->tap($this->callbackButton('Berikutnya'));
-        $this->tap($this->callbackButton('Berikutnya'));
-        $this->tap($this->callbackButton('Manager SS'));
-        $this->tap($this->callbackButton('Operation'));
-        $this->tap($this->callbackButton('Region'));
-        $region = DB::table('regions')->where('is_active', true)->orderBy('name')->first();
-        $this->tap($this->callbackButton($region->name));
         $this->assertStringContainsString('Manager SS / Operation', $this->lastTelegramText());
+        $this->assertStringContainsString('Region '.$region->name, $this->lastTelegramText());
         $this->tap($this->callbackButton('Setujui akun'));
         $this->assertDatabaseHas('users', ['username' => 'pemohon', 'role' => 'MGR_SS', 'access_scope' => 'REGION',
             'id_regions' => $region->id_region, 'id_branch' => null]);
+    }
+
+    public function test_web_reviews_requested_access_and_approves_without_placement_fields(): void
+    {
+        $access = array_replace($this->placement(), ['role' => 'ADMIN_KONSTRUKSI', 'unit' => 'KONSTRUKSI']);
+        $this->get('/daftar')->assertOk()->assertSee('Cakupan akses')->assertSee('name="role"', false);
+        $id = $this->submit($access)['id'];
+        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
+        $this->asRole();
+        $review = '/akun/pengajuan/'.$id;
+        $this->get($review)->assertOk()->assertSee('Admin Konstruksi / Konstruksi / Branch')->assertDontSee('name="role"', false);
+        $this->post($review, ['decision' => 'approve'])->assertRedirect('/akun/pengajuan');
+        $this->assertDatabaseHas('users', ['username' => 'pemohon', 'role' => 'ADMIN_KONSTRUKSI',
+            'access_scope' => 'BRANCH', 'id_branch' => $access['branch_id']]);
+    }
+
+    public function test_bot_can_reject_requested_access_after_explicit_confirmation(): void
+    {
+        $id = $this->submit($this->placement())['id'];
+        [$admin] = $this->menuAdmin();
+        $this->tap('reg_open:'.$id);
+        $this->tap($this->callbackButton('Tolak pengajuan'));
+        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'pending']);
+        $confirm = $this->callbackButton('Ya, tolak pengajuan');
+        $this->tap($confirm, self::APPLICANT_CHAT);
+        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'pending']);
+        $this->tap($confirm);
+        $this->assertDatabaseHas('account_registrations', ['id' => $id, 'status' => 'rejected', 'decided_by' => $admin->getKey(), 'decision_channel' => 'telegram']);
+        $this->assertDatabaseMissing('users', ['username' => 'pemohon']);
     }
 
     public function test_bot_webhook_registration_accepts_menu_buttons_and_preserves_pending_updates(): void

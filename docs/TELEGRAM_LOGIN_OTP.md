@@ -1,6 +1,6 @@
 # Verifikasi login Telegram IT’S Area 3
 
-Fitur memakai bot dan pengaitan chat pribadi Telegram yang sudah ada. Setelah kata sandi diterima, aplikasi langsung mengirim kode ke chat pribadi pengguna yang wajib OTP dan sudah tertaut. Pesan menampilkan enam digit dalam blok terpisah dengan tombol **Salin Kode OTP** yang menyalin digit tanpa spasi. Halaman verifikasi menerima paste enam digit dan memperbarui hitung mundur tanpa meminta status ke server setiap detik. Pengiriman melalui Telegram Bot API terpisah dari antrean pengingat approval. Mode awal `off` mengizinkan pengguna menautkan Telegram di Profil sebelum mengaktifkan OTP.
+Fitur memakai bot dan pengaitan chat pribadi Telegram yang sudah ada. Setelah kata sandi diterima, aplikasi langsung mengirim kode ke chat pribadi pengguna yang wajib OTP dan sudah tertaut. Pesan menampilkan enam digit dalam satu baris. Halaman verifikasi menerima paste enam digit dan memperbarui hitung mundur tanpa meminta status ke server setiap detik. Pengiriman melalui Telegram Bot API terpisah dari antrean pengingat approval. Mode awal `off` mengizinkan pengguna menautkan Telegram di Profil sebelum mengaktifkan OTP.
 
 ## Tahapan deploy
 
@@ -10,7 +10,7 @@ Fitur memakai bot dan pengaitan chat pribadi Telegram yang sudah ada. Setelah ka
 
 Setelah disimpan, kebijakan dari menu dipakai sebagai sumber utama dan perubahan tidak memerlukan pembersihan cache. Sebelum penyimpanan pertama, sistem membaca `AREA3_TELEGRAM_OTP_MODE` dan `AREA3_TELEGRAM_OTP_PILOT_USER_IDS` seperti sebelumnya. Jika mode sudah aktif, perubahan kebijakan membutuhkan sesi Superadmin yang telah melewati OTP dan kata sandi saat ini. Token serta secret webhook tetap di konfigurasi server.
 
-Di bagian **Teks pesan OTP**, Superadmin dapat mengubah judul dan kalimat pembuka, melihat pratinjau dengan kode contoh, lalu menyimpan dengan kata sandi saat ini. Perubahan berlaku untuk pengiriman berikutnya. Kode, masa berlaku, peringatan keamanan, dan tombol salin diisi oleh aplikasi. Penyimpanan teks tidak mengubah mode OTP dan sebaliknya.
+Di bagian **Teks pesan OTP**, Superadmin dapat mengubah judul dan kalimat pembuka, melihat pratinjau dengan kode contoh, lalu menyimpan dengan kata sandi saat ini. Perubahan berlaku untuk pengiriman berikutnya. Kode, masa berlaku, dan peringatan keamanan diisi oleh aplikasi. Penyimpanan teks tidak mengubah mode OTP dan sebaliknya.
 
 Operator dapat memakai `AREA3_TELEGRAM_OTP_FORCE_ENV=true` untuk sementara kembali memilih kebijakan dari .env ketika pemulihan melalui menu tidak memungkinkan. Muat ulang konfigurasi Laravel setelah mengaktifkan atau melepas override. `php artisan area3:telegram-otp-status` menunjukkan sumber mode dan jumlah akun tertaut. Status koneksi tidak menggantikan uji pengiriman nyata.
 

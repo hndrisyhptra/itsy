@@ -1,6 +1,6 @@
 # Registrasi akun IT’S
 
-Registrasi diajukan melalui **Daftar akun** di web. Pemohon mengisi identitas kerja dan membuat kata sandi. Pengajuan langsung masuk ke daftar Superadmin dan dapat ditinjau hingga 7 hari. Email dan NIK merupakan data yang diperiksa Superadmin melalui sumber internal perusahaan.
+Registrasi diajukan melalui **Daftar akun** di web. Pemohon mengisi identitas kerja, membuat kata sandi, dan memilih peran, unit kerja, serta cakupan Branch atau Region. Pilihan tersebut menjadi permintaan akses yang baru diberikan setelah disetujui Superadmin. Pengajuan langsung masuk ke daftar Superadmin dan dapat ditinjau hingga 7 hari. Email dan NIK merupakan data yang diperiksa Superadmin melalui sumber internal perusahaan.
 
 Jika bot sudah dikonfigurasi, pemohon dapat memilih **Hubungkan Telegram** dari halaman status pendaftaran. Tekan Start pada bot dan masukkan kode di web. Tautan dan kode pengaitan berlaku 10 menit. Telegram membuktikan kendali atas akun chat; pengaitan tidak diperlukan untuk mengirim pendaftaran.
 
@@ -22,8 +22,8 @@ Pengukuran ini berasal dari pengujian lokal SQLite. Pengukuran beban atau latens
 ## Persetujuan melalui web
 
 1. Buka **Kelola Akun → Pengajuan Akun → Tinjau** sebagai Superadmin.
-2. Cocokkan identitas pemohon dengan data internal dan pilih peran, cakupan Branch atau Region, serta unit kerja.
-3. Pilih **Setujui dan aktifkan akun** atau **Tolak pengajuan**. Keputusan berlaku satu kali dan menyimpan ID pengambil keputusan, waktu, serta kanal.
+2. Cocokkan identitas pemohon dengan data internal dan tinjau akses yang diminta. Pengajuan lama yang dibuat sebelum fitur ini tetap meminta Superadmin memilih penugasan.
+3. Pilih **Setujui dan aktifkan akun** atau **Tolak pengajuan**. Saat disetujui, sistem memeriksa kembali peran, unit, cakupan, dan lokasi yang diminta. Keputusan berlaku satu kali dan menyimpan ID pengambil keputusan, waktu, serta kanal.
 
 ## Persetujuan melalui chat pribadi bot
 
@@ -31,13 +31,13 @@ Superadmin perlu menautkan Telegram ke akun IT’S pada instalasi yang sama. Kon
 
 Pengajuan baru menjadwalkan pesan pribadi bagi Superadmin aktif dengan Telegram terkonfirmasi. Pesan berisi ID pengajuan dan tautan untuk meninjau di web jika alamat aplikasi sudah HTTPS. Pengiriman memakai worker `area3-notifications` yang sudah ada. Pengirim memeriksa kembali status pengajuan, akses Superadmin, dan pengaitan Telegram sebelum mengirim. Hasil kirim dicatat di **Riwayat Pengiriman** dengan jenis `registration_notice`. Pengajuan lama tetap bisa dilihat dengan `/registrasi`.
 
-1. Kirim `/setujui_reg` atau `/registrasi`, lalu pilih pengajuan. Pada pemberitahuan pengajuan baru, tombol **Pengaturan Persetujuan** langsung membuka pengajuan terkait.
-2. Pilih peran, unit kerja, lalu cakupan. Pilih nama Region, dan jika cakupannya Branch, pilih nama Branch dari Region tersebut. Pilihan peran dan lokasi ditampilkan maksimal tujuh item per halaman.
-3. Periksa identitas dari halaman **Tinjau** dan lihat kembali ringkasan penugasan di bot. Tekan **Setujui akun** untuk mengaktifkan akun. Tombol lama kedaluwarsa setelah lima menit tanpa aktivitas. Konfirmasi hanya dapat dipakai sekali oleh akun Telegram Superadmin yang memintanya.
+1. Kirim `/setujui_reg` atau `/registrasi`, lalu pilih pengajuan. Pada pemberitahuan pengajuan baru, tombol **Tinjau Pengajuan** langsung membuka pengajuan terkait.
+2. Periksa identitas dari halaman **Tinjau** dan baca ringkasan akses yang diminta di bot. Untuk pengajuan lama, pilih peran, unit kerja, cakupan, dan lokasi melalui tombol.
+3. Tekan **Setujui akun** untuk mengaktifkan akun. Untuk pengajuan yang memuat permintaan akses, tombol **Tolak pengajuan** membuka konfirmasi penolakan. Konfirmasi berlaku lima menit dan hanya dapat dipakai sekali oleh akun Telegram Superadmin yang memintanya.
 
 Teks pesan registrasi dan persetujuan dapat disalin manual dari chat pribadi Telegram. Sintaks lama `/setujui_reg ID PERAN BRANCH|REGION ID_CAKUPAN KONSTRUKSI|OPERATION` dan `/konfirmasi_reg` tetap tersedia.
 
-Setelah deploy, daftarkan ulang webhook bot terkait dengan `php artisan area3:telegram-webhook`. Perintah ini menggunakan URL yang sudah dikonfigurasi serta mengizinkan `message` dan `callback_query`. Gunakan `php artisan area3:telegram-webhook --check` untuk memeriksa konfigurasi. Perubahan tombol tidak memerlukan migrasi.
+Gunakan `php artisan area3:telegram-webhook --check` untuk memeriksa konfigurasi. Jika webhook belum menerima `callback_query`, daftarkan ulang dengan `php artisan area3:telegram-webhook`. Perubahan formulir dan tombol memakai payload registrasi yang sudah ada dan tidak memerlukan migrasi baru.
 
 ## Deploy ke dua instalasi
 

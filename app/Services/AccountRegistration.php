@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use JsonException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -54,9 +55,20 @@ final class AccountRegistration
 
     public function start(array $input): array
     {
+        $access = array_intersect_key($input, array_flip(['role', 'unit', 'scope', 'branch_id', 'region_id']));
+        try {
+            $placement = $this->placement($access);
+        } catch (HttpExceptionInterface $error) {
+            if ($error->getStatusCode() !== 422) {
+                throw $error;
+            }
+            throw ValidationException::withMessages(['access' => $error->getMessage()]);
+        }
+
         $id = (string) Str::uuid();
         $applicant = array_intersect_key($input, array_flip(['name', 'email', 'username', 'nik', 'jabatan']));
         $applicant['password'] = Hash::make($input['password']);
+        $applicant['requested_access'] = ['input' => $access, 'label' => $placement['label']];
 
         $row = [
             'id' => $id, 'status' => 'pending', 'applicant' => Crypt::encryptString(json_encode($applicant, JSON_THROW_ON_ERROR)),
@@ -286,11 +298,13 @@ final class AccountRegistration
 
     private function placement(array $input): array
     {
-        $role = $input['role'];
-        $scope = $input['scope'];
-        $unit = DB::table('work_units')->where('code', $input['unit'])->first(['id_work_unit', 'code', 'name']);
-        abort_unless(isset($this->roles()[$role]) && $unit && WorkUnitAccess::units($role, $unit->code), 422, 'Peran dan unit kerja tidak sesuai.');
+        $role = $input['role'] ?? '';
+        $scope = $input['scope'] ?? '';
+        $unitCode = $input['unit'] ?? '';
+        abort_unless(isset($this->roles()[$role]) && WorkUnitAccess::units($role, $unitCode), 422, 'Peran dan unit kerja tidak sesuai.');
         abort_unless(in_array($scope, $this->scopesForRole($role), true), 422, 'Cakupan penugasan tidak sesuai dengan peran.');
+        $unit = DB::table('work_units')->where('code', $unitCode)->first(['id_work_unit', 'name']);
+        abort_unless($unit, 422, 'Unit kerja tidak tersedia.');
 
         $region = DB::table('regions')->where('is_active', true)->whereNull('deleted_at');
         $branches = DB::table('branches')->where('is_active', true)->whereNull('deleted_at');
@@ -303,7 +317,7 @@ final class AccountRegistration
             'role' => $role, 'access_scope' => $scope, 'branches' => $ids,
             'id_regions' => $region->id_region, 'id_branch' => $branch?->id_branch,
             'work_unit_id' => $unit->id_work_unit,
-            'label' => $this->roles()[$role].' / '.$unit->name.' / '.($branch->name ?? $region->name),
+            'label' => $this->roles()[$role].' / '.$unit->name.' / '.($branch ? 'Branch '.$branch->name : 'Region '.$region->name),
         ];
     }
 
@@ -329,7 +343,7 @@ final class AccountRegistration
                 $grant = json_decode($row->approval_request ?? '[]', true, flags: JSON_THROW_ON_ERROR);
                 $binding = DB::table('user_telegram_accounts')->where('user_id', $actorId)->where('chat_hash', $this->chatHash($telegramChat))
                     ->whereNotNull('confirmed_at')->where('blocked', false)->value('binding_version');
-                abort_unless($row->approval_hash && hash_equals($row->approval_hash, hash('sha256', $input['token']))
+                abort_unless($row->approval_hash && hash_equals($row->approval_hash, hash('sha256', $input['token'] ?? ''))
                     && Carbon::parse($row->approval_expires_at)->isFuture() && ($grant['actor'] ?? null) === $actorId
                     && $binding && $binding === ($grant['binding'] ?? null), 403, 'Konfirmasi bot tidak berlaku.');
                 $input = $grant['input'];
@@ -342,12 +356,12 @@ final class AccountRegistration
                 abort_if($policy && ! in_array($policy['mode'], ['off', 'pilot'], true), 422,
                     'OTP wajib. Pemohon perlu menautkan Telegram melalui halaman pendaftaran sebelum akunnya dapat disetujui.');
                 $access = app(AccountAccess::class);
-                $placement = $this->placement($input);
                 $applicant = $this->applicant($row);
+                $placement = $this->placement($applicant['requested_access']['input'] ?? $input);
                 abort_if($this->identityConflicts($applicant, includeEmail: true)
                     || ($linked && DB::table('user_telegram_accounts')->where('chat_hash', $row->chat_hash)->exists()), 409, 'Identitas atau akun Telegram sudah digunakan.');
                 $user = new User;
-                $user->fill(array_diff_key($applicant, ['password' => true]) + array_intersect_key($placement, array_flip(['id_regions', 'id_branch'])));
+                $user->fill(array_diff_key($applicant, ['password' => true, 'requested_access' => true]) + array_intersect_key($placement, array_flip(['id_regions', 'id_branch'])));
                 $user->setRawAttributes($user->getAttributes() + ['password' => $applicant['password']]);
                 $user->access_scope = $placement['access_scope'];
                 $user->work_unit_id = $placement['work_unit_id'];
@@ -423,23 +437,24 @@ final class AccountRegistration
         return DB::table('account_registrations')->where('status', 'pending')->where('expires_at', '>', now());
     }
 
-    public function prepareTelegramApproval(string $id, object $admin, array $input): array
+    public function prepareTelegramApproval(string $id, object $admin, array $input = []): array
     {
-        $placement = $this->placement($input);
         $token = Str::random(40);
-        $name = DB::transaction(function () use ($id, $admin, $input, $token) {
+
+        return DB::transaction(function () use ($id, $admin, $input, $token) {
             $query = $this->pendingQuery()->where('id', $id);
             $row = $query->lockForUpdate()->first(['id', 'applicant']);
             abort_unless($row, 409, 'Pengajuan sudah diproses atau kedaluwarsa.');
+            $applicant = $this->applicant($row);
+            $label = $applicant['requested_access']['label'] ?? $this->placement($input)['label'];
             $query->update([
                 'approval_hash' => hash('sha256', $token), 'approval_expires_at' => now()->addMinutes(5),
-                'approval_request' => json_encode(['actor' => (int) $admin->user_id, 'binding' => $admin->binding_version, 'input' => $input], JSON_THROW_ON_ERROR),
+                'approval_request' => json_encode(['actor' => (int) $admin->user_id, 'binding' => $admin->binding_version,
+                    'input' => isset($applicant['requested_access']) ? [] : $input], JSON_THROW_ON_ERROR),
             ]);
 
-            return $this->applicant($row)['name'];
+            return ['token' => $token, 'summary' => "Tinjau pengajuan {$applicant['name']}\nPenugasan: $label"];
         });
-
-        return ['token' => $token, 'summary' => "Setujui pengajuan $name?\nPenugasan: {$placement['label']}"];
     }
 
     private function adminCommand(string $chat, object $admin, string $text): void
@@ -471,6 +486,6 @@ final class AccountRegistration
             return;
         }
 
-        $this->reply($chat, 'Kirim /setujui_reg untuk memilih pengajuan dan penugasan.');
+        $this->reply($chat, 'Kirim /setujui_reg untuk meninjau pengajuan akun.');
     }
 }

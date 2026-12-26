@@ -15,7 +15,7 @@ final class TelegramRegistrationMenu
 
     public function open(string $chat, object $admin, ?string $id = null): void
     {
-        $frame = $this->begin($this->key($admin), $id);
+        $frame = $this->begin($this->key($admin), $id, $admin);
         $this->telegram->call('sendMessage', ['chat_id' => $chat] + $frame);
     }
 
@@ -50,7 +50,7 @@ final class TelegramRegistrationMenu
                 if ($matches[1] !== '') {
                     abort_unless(Str::isUuid($matches[1]), 422, 'Pengajuan tidak valid.');
 
-                    return $this->begin($key, $matches[1]);
+                    return $this->begin($key, $matches[1], $admin);
                 }
 
                 $state = Cache::get($key);
@@ -90,23 +90,28 @@ final class TelegramRegistrationMenu
         return 'area3-reg-menu:'.$admin->user_id.':'.$admin->binding_version;
     }
 
-    private function begin(string $key, ?string $id): array
+    private function begin(string $key, ?string $id, object $admin): array
     {
         $state = ['step' => 'request', 'page' => 0, 'input' => []];
         if ($id !== null) {
-            $this->selectRequest($state, $id);
+            $this->selectRequest($state, $id, $admin);
         }
 
         return $this->screen($key, $state);
     }
 
-    private function selectRequest(array &$state, string $id): void
+    private function selectRequest(array &$state, string $id, object $admin): void
     {
         $row = $this->registration->pendingQuery()->where('id', $id)->first(['applicant']);
         abort_unless($row, 409, 'Pengajuan sudah diproses atau kedaluwarsa.');
         $state['id'] = $id;
-        $state['name'] = Str::limit($this->registration->applicant($row)['name'], 100);
+        $applicant = $this->registration->applicant($row);
+        $state['name'] = Str::limit($applicant['name'], 100);
         $state['step'] = 'role';
+        if (isset($applicant['requested_access'])) {
+            $state['approval'] = $this->registration->prepareTelegramApproval($id, $admin);
+            $state['step'] = 'review';
+        }
         $state['page'] = 0;
     }
 
@@ -121,7 +126,7 @@ final class TelegramRegistrationMenu
 
                 return $this->frame('Persetujuan dibatalkan.');
             case 'request':
-                $this->selectRequest($state, $value);
+                $this->selectRequest($state, $value, $admin);
                 break;
             case 'edit':
                 $state['input'] = [];
@@ -154,11 +159,16 @@ final class TelegramRegistrationMenu
                 $state['approval'] = $this->registration->prepareTelegramApproval($state['id'], $admin, $state['input']);
                 $state['step'] = 'confirm';
                 break;
+            case 'reject':
+                $state['step'] = 'reject_confirm';
+                break;
             case 'confirm':
-                $this->registration->decide($state['id'], (int) $admin->user_id, true, ['token' => $state['approval']['token']], 'telegram', $chat);
+            case 'confirm_reject':
+                $approve = $action === 'confirm';
+                $this->registration->decide($state['id'], (int) $admin->user_id, $approve, ['token' => $state['approval']['token']], 'telegram', $chat);
                 Cache::forget($key);
 
-                return $this->frame('Pengajuan disetujui. Akun aktif.');
+                return $this->frame($approve ? 'Pengajuan disetujui. Akun aktif.' : 'Pengajuan ditolak.');
         }
 
         return $this->screen($key, $state);
@@ -247,7 +257,14 @@ final class TelegramRegistrationMenu
             return ["$name — Pilih Branch.", $shown];
         }
 
-        return [$state['approval']['summary'], [['Setujui akun', 'confirm', null], ['Ubah penugasan', 'edit', null]]];
+        if ($step === 'reject_confirm') {
+            return ["Tolak pengajuan $name?", [['Ya, tolak pengajuan', 'confirm_reject', null]]];
+        }
+
+        return [$state['approval']['summary'], [
+            ['Setujui akun', 'confirm', null],
+            $step === 'review' ? ['Tolak pengajuan', 'reject', null] : ['Ubah penugasan', 'edit', null],
+        ]];
     }
 
     private function frame(string $title, array $buttons = []): array

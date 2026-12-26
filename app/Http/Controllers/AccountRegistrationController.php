@@ -33,9 +33,12 @@ final class AccountRegistrationController extends Controller
             ? 'https://t.me/'.config('telegram.username').'?start=reg_'.$session['token'] : null;
         $retry = $row?->status === 'rejected' && $request->boolean('baru');
 
+        $showForm = $ready && ! $open && ! $statusOnly && $row?->status !== 'approved'
+            && ($row?->status !== 'rejected' || $retry);
+
         return view('auth.register', compact('ready', 'row', 'open', 'telegramVerified', 'telegramReady', 'deadline', 'link', 'retry', 'statusOnly', 'originalSession') + [
             'passwordMinimum' => self::PASSWORD_MINIMUM,
-        ]);
+        ] + ($showForm ? $this->placementOptions($service) : []));
     }
 
     public function start(Request $request, AccountRegistration $service)
@@ -53,7 +56,7 @@ final class AccountRegistrationController extends Controller
             'nik' => ['required', 'string', 'max:50', 'regex:/\A[A-Za-z0-9._-]+\z/'],
             'jabatan' => ['nullable', 'string', 'max:120', 'regex:/\A[^\p{C}<>]+\z/u'],
             'password' => [...AuthController::passwordRules(minimum: self::PASSWORD_MINIMUM), 'not_regex:/\x00/'],
-        ]);
+        ] + $this->placementRules($service, required: true));
         $current = $request->session()->get(AccountRegistration::SESSION);
         $row = $current ? $service->submission($current['id'], ['status', 'expires_at']) : null;
         abort_if($row && $row->status === 'pending' && now()->lt($row->expires_at), 409, 'Pengajuan aktif sedang ditinjau.');
@@ -64,8 +67,9 @@ final class AccountRegistrationController extends Controller
                 'nik' => 'Tidak bisa daftar karena NIK sudah terdaftar.',
             ], array_flip($conflicts)));
         }
+        $submission = $service->start($input);
         $request->session()->regenerate(true);
-        $request->session()->put(AccountRegistration::SESSION, $service->start($input));
+        $request->session()->put(AccountRegistration::SESSION, $submission);
 
         return redirect()->route('register');
     }
@@ -123,6 +127,14 @@ final class AccountRegistrationController extends Controller
         $display = ['id' => $row->id, 'telegram_name' => $row->telegram_name, 'telegram_username' => $row->telegram_username,
             'telegram_verified' => $service->telegramVerified($row)];
 
+        $requestedAccess = $applicant['requested_access'] ?? null;
+
+        return view('auth.registration-review', ['row' => (object) $display, 'applicant' => $applicant, 'requestedAccess' => $requestedAccess]
+            + ($requestedAccess === null ? $this->placementOptions($service) : []));
+    }
+
+    private function placementOptions(AccountRegistration $service): array
+    {
         $options = app(AccountPlacement::class)->options(includeServiceAreas: false);
         $roles = [];
         foreach ($service->roles() as $code => $name) {
@@ -133,19 +145,26 @@ final class AccountRegistrationController extends Controller
             ];
         }
 
-        return view('auth.registration-review', ['row' => (object) $display, 'applicant' => $applicant, 'roles' => $roles] + $options);
+        return ['roles' => $roles] + $options;
+    }
+
+    private function placementRules(AccountRegistration $service, bool $required): array
+    {
+        $presence = $required ? ['required'] : ['sometimes', 'required'];
+
+        return [
+            'role' => [...$presence, Rule::in(array_keys($service->roles()))],
+            'scope' => [...$presence, 'in:BRANCH,REGION'],
+            'branch_id' => 'required_if:scope,BRANCH|nullable|integer|min:1',
+            'region_id' => 'required_if:scope,REGION|nullable|integer|min:1',
+            'unit' => [...$presence, 'in:KONSTRUKSI,OPERATION'],
+        ];
     }
 
     public function decide(Request $request, AccountRegistration $service, string $registration)
     {
         $this->authorizeAdmin($request);
-        $rules = $request->input('decision') === 'approve' ? [
-            'role' => ['required', Rule::in(array_keys($service->roles()))],
-            'scope' => 'required|in:BRANCH,REGION',
-            'branch_id' => 'required_if:scope,BRANCH|nullable|integer|min:1',
-            'region_id' => 'required_if:scope,REGION|nullable|integer|min:1',
-            'unit' => 'required|in:KONSTRUKSI,OPERATION',
-        ] : [];
+        $rules = $request->input('decision') === 'approve' ? $this->placementRules($service, required: false) : [];
         $input = $request->validate(['decision' => 'required|in:approve,reject'] + $rules);
         abort_unless(AccountRegistration::ready(), 503, 'Migrasi registrasi belum diterapkan.');
         try {

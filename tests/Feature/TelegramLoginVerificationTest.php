@@ -55,8 +55,8 @@ class TelegramLoginVerificationTest extends TestCase
     private function sentCode(): string
     {
         $message = Http::recorded()->last()[0]['text'];
-        $this->assertMatchesRegularExpression('/<pre>([0-9](?: [0-9]){5})<\/pre>/', $message);
-        preg_match('/<pre>([0-9](?: [0-9]){5})<\/pre>/', $message, $match);
+        $this->assertMatchesRegularExpression('/<code>([0-9](?: [0-9]){5})<\/code>/', $message);
+        preg_match('/<code>([0-9](?: [0-9]){5})<\/code>/', $message, $match);
 
         return str_replace(' ', '', $match[1]);
     }
@@ -84,9 +84,8 @@ class TelegramLoginVerificationTest extends TestCase
             && str_starts_with($request['text'], '<b>🔐 Verifikasi Login IT’S Area 3</b>')
             && str_contains($request['text'], 'Kode berlaku selama 3 menit.')
             && str_contains($request['text'], 'Jangan bagikan kode OTP kepada siapa pun, termasuk administrator.')
-            && $request['reply_markup']['inline_keyboard'][0][0]['text'] === 'Salin Kode OTP'
-            && $request['reply_markup']['inline_keyboard'][0][0]['copy_text']['text'] === $code
-            && ! isset($request['reply_markup']['inline_keyboard'][0][0]['url']));
+            && ! isset($request['reply_markup'])
+            && ! str_contains($request['text'], '<pre>'));
         $pending = session()->get(TelegramLoginVerification::PENDING);
         $this->travel(179)->seconds();
         $this->assertNotSame($code, DB::table('telegram_login_challenges')->value('code_mac'));
@@ -288,7 +287,7 @@ class TelegramLoginVerificationTest extends TestCase
             && str_contains($message['text'], '&lt;b&gt;Masukkan kode&lt;/b&gt; untuk masuk.')
             && str_contains($message['text'], 'Kode berlaku selama 3 menit.')
             && str_contains($message['text'], TelegramLoginVerification::CODE_SAFETY_NOTICE)
-            && $message['reply_markup']['inline_keyboard'][0][0]['copy_text']['text'] === $code);
+            && ! isset($message['reply_markup']));
         $this->post('/login/telegram/verify', ['otp_code' => $code])->assertRedirect('/dashboard');
     }
 }

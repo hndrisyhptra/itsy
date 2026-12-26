@@ -176,13 +176,12 @@ final class TelegramLoginVerification
 
                 $intro
 
-                <pre>$displayCode</pre>
+                <code>$displayCode</code>
 
                 Kode berlaku selama $validMinutes menit.
 
                 $notice
                 HTML,
-            'reply_markup' => ['inline_keyboard' => [[['text' => 'Salin Kode OTP', 'copy_text' => ['text' => $code]]]]],
         ]);
         if (! $result['ok']) {
             // A transport timeout may mean Telegram already received the message.

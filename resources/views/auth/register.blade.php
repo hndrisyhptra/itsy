@@ -42,13 +42,14 @@
                 @if($row)<p class="registration-link"><a class="access-button" href="{{ route('register') }}">Daftar kembali</a></p>@endif
             @else
                 <p class="form-intro">{{ $row && !$retry ? 'Pengajuan sebelumnya telah kedaluwarsa. Ajukan kembali.' : 'Silahkan isi data dan buat kata sandi. Akun aktif setelah disetujui oleh Admin' }}</p>
-                <form method="post" action="{{ route('register.start') }}" class="access-form" data-access-form data-confirm="Ajukan pendaftaran akun dengan data ini?">
+                <form method="post" action="{{ route('register.start') }}" class="access-form" data-access-form data-registration-placement data-confirm="Ajukan pendaftaran akun dengan data ini?">
                     @csrf
                     <div class="access-field"><label for="name">Nama lengkap</label><input id="name" name="name" value="{{ old('name') }}" autocomplete="name" maxlength="120" required></div>
                     <div class="access-field"><label for="username">Username</label><input id="username" name="username" value="{{ old('username') }}" autocomplete="username" minlength="3" maxlength="50" @error('username') aria-invalid="true" @enderror required></div>
                     <div class="access-field"><label for="email">Email</label><input id="email" name="email" value="{{ old('email') }}" type="email" autocomplete="email" maxlength="255" required></div>
                     <div class="access-field"><label for="nik">NIK</label><input id="nik" name="nik" value="{{ old('nik') }}" maxlength="50" required></div>
                     <div class="access-field"><label for="jabatan">Jabatan</label><input id="jabatan" name="jabatan" value="{{ old('jabatan') }}" maxlength="120"></div>
+                    @include('auth.registration-placement')
                     <div class="access-field"><label for="password">Kata sandi</label>@include('auth.password', ['autocomplete'=>'new-password','minimum'=>$passwordMinimum])</div>
                     <div class="access-field"><label for="password_confirmation">Ulangi kata sandi</label>@include('auth.password', ['field'=>'password_confirmation','autocomplete'=>'new-password','minimum'=>$passwordMinimum])</div>
                     <p id="password-help" class="field-help">Minimal {{ $passwordMinimum }} karakter dengan huruf dan angka.</p>
